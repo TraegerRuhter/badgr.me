@@ -2,7 +2,7 @@
 appId: me.badgr.app
 ---
 - launchApp:
-    permissions: { notifications: allow, location: allow }
+    permissions: { notifications: unset, location: always }
 - assertVisible: "Nothing to bug you about."
 - takeScreenshot: 01-empty
 - tapOn: { id: "add" }
@@ -10,6 +10,9 @@ appId: me.badgr.app
 - assertVisible: ".*Rings tomorrow 9:00.*"
 - takeScreenshot: 02-new
 - tapOn: { id: "save" }
+# The first alarm is when it asks: to notify, and on newer phones to set real alarms.
+- tapOn: { text: "Allow", optional: true }
+- tapOn: { text: "Allow", optional: true }
 - assertVisible: ".*Call the vet.*"
 - takeScreenshot: 03-list
 - tapOn: "Settings"
