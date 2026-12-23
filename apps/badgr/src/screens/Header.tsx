@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { clockParts, glance, isLive, isOpen, minuteOfDay, sayThen, viewTimer } from '@alarmed/core';
-import { permission } from '../device/notify';
 import { useNow } from '../state/clock';
+import { useMay } from '../state/may';
 import { setting, use, useSettings } from '../state/store';
 import { open, setUi, useUi, type Tab } from '../state/ui';
 import { Badger } from '../ui/Badger';
@@ -94,15 +93,11 @@ function Notice() {
   const unsaved = use((x) => x.unsaved);
   const has = use((x) => x.doc.reminders.some(isOpen) || x.doc.timers.some(isLive));
   const missed = useUi((u) => u.missed.length);
-  const overlays = useUi((u) => u.overlays.length);
-  const [may, setMay] = useState('yes');
-  useEffect(() => {
-    void permission().then(setMay);
-  }, [overlays]);
+  const may = useMay();
   if (unsaved) return <Strip icon="warning" bad text="There's no room to save. Your last change isn't stored." label="Fix it" onPress={() => open({ kind: 'backups' })} />;
   if (s['alerts.paused']) return <Strip icon="mute" bad text="Everything is paused. Nothing will ring." label="Turn it on" onPress={() => setting('alerts.paused', false)} />;
   if (missed) return <Strip icon="bell" text={`${missed} went off while badgr was closed.`} label="See" onPress={() => open({ kind: 'missed' })} />;
-  if (has && may !== 'yes') return <Strip icon="bell" bad={may === 'no'} text={may === 'ask' ? "badgr isn't allowed to notify you yet." : "Notifications are blocked, so it only rings while it's open."} label="Fix it" onPress={() => open({ kind: 'checkup' })} />;
+  if (has && may !== null && may !== 'yes') return <Strip icon="bell" bad={may === 'no'} text={may === 'ask' ? "badgr isn't allowed to notify you yet." : "Notifications are blocked, so it only rings while it's open."} label="Fix it" onPress={() => open({ kind: 'checkup' })} />;
   return null;
 }
 function Strip({ icon, text, label, onPress, bad }: { icon: IconName; text: string; label: string; onPress: () => void; bad?: boolean }) {

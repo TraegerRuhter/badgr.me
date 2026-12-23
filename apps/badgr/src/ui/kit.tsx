@@ -7,6 +7,8 @@ import { Icon } from './Icon';
 import type { IconName } from './icons';
 import { T, textStyle, useTheme, type Size, type Weight } from './theme';
 
+const WEB = Platform.OS === 'web';
+
 export const HIT = 44;
 
 type KeyTone = 'key' | 'plain' | 'accent' | 'late' | 'ghost';
@@ -264,7 +266,8 @@ export function Chips<V extends string | number>({ label, options, value, onChan
 export const FocusCtx = createContext<((e: { target: unknown }) => void) | null>(null);
 
 export function Field({ label, style, big, onFocus, ...rest }: TextInputProps & { label: string; big?: boolean }) {
-  // A long title wraps and pushes the rest down, instead of sliding off sideways.
+  // A long title wraps and pushes the rest down, instead of sliding off sideways. Phones do that by
+  // themselves, and `numberOfLines` would stop them; a browser has to be told its height.
   const [tall, setTall] = useState(0);
   const t = useTheme();
   const tell = useContext(FocusCtx);
@@ -277,7 +280,8 @@ export function Field({ label, style, big, onFocus, ...rest }: TextInputProps & 
       keyboardAppearance={t.color.dark ? 'dark' : 'light'}
       allowFontScaling={t.followPhone}
       {...rest}
-      {...(big ? { multiline: true, submitBehavior: 'blurAndSubmit' as const, blurOnSubmit: true, numberOfLines: 1, scrollEnabled: false, onContentSizeChange: (e) => setTall(e.nativeEvent.contentSize.height) } : {})}
+      {...(big ? { multiline: true, submitBehavior: 'blurAndSubmit' as const, blurOnSubmit: true, scrollEnabled: false } : {})}
+      {...(big && WEB ? { numberOfLines: 1, onContentSizeChange: (e) => setTall(e.nativeEvent.contentSize.height) } : {})}
       onFocus={(e) => {
         setFocus(true);
         tell?.(e as never);
@@ -291,7 +295,7 @@ export function Field({ label, style, big, onFocus, ...rest }: TextInputProps & 
         textStyle(t, big ? 'title' : 'body', big ? 'heavy' : 'text'),
         // Under 16, iPhones zoom the whole page in when you tap a field.
         { color: t.color.text, fontSize: Math.max(16, big ? t.type.title : t.type.body), lineHeight: undefined, minHeight: HIT, paddingVertical: 10, outlineWidth: 0 },
-        big ? { paddingHorizontal: 0, lineHeight: Math.round(t.type.title * 1.18), height: Math.max(HIT, tall), resize: 'none' } as object : { paddingHorizontal: 14, backgroundColor: t.color.key, borderRadius: t.radius.medium, borderWidth: 1.5, borderColor: focus ? t.color.accent : 'transparent' },
+        big ? { paddingHorizontal: 0, lineHeight: Math.round(t.type.title * 1.18), ...(WEB ? { height: Math.max(HIT, tall), resize: 'none' } : {}) } as object : { paddingHorizontal: 14, backgroundColor: t.color.key, borderRadius: t.radius.medium, borderWidth: 1.5, borderColor: focus ? t.color.accent : 'transparent' },
         rest.multiline && !big && { minHeight: 96, textAlignVertical: 'top' },
         style,
       ]}
@@ -346,7 +350,7 @@ export function Fold({ open, children }: { open: boolean; children: ReactNode })
 
 export const Line = ({ inset = 0 }: { inset?: number }) => {
   const t = useTheme();
-  return <View style={{ height: StyleSheet.hairlineWidth, minHeight: Platform.OS === 'web' ? 1 : undefined, backgroundColor: t.color.line, marginLeft: inset }} />;
+  return <View style={{ height: StyleSheet.hairlineWidth, minHeight: WEB ? 1 : undefined, backgroundColor: t.color.line, marginLeft: inset }} />;
 };
 
 export function useSpring(): (to: number) => number {

@@ -77,7 +77,7 @@ async function content(a: Alert, doc: Doc, s: Settings, fresh: Record<string, Fr
 
 const SIGNED = 'badgr.armed';
 let want: { doc: Doc; s: Settings; fresh: Record<string, FreshLine> } | null = null;
-let full = false;
+let until: number | null = null;
 
 /**
  * Make what the phone holds match the plan, touching only what's different. Clearing it all and
@@ -87,7 +87,7 @@ const run = createCoalescedRunner(async () => {
   if (!want) return;
   const { doc, s, fresh } = want;
   const plan = planAlerts(doc, s, Date.now(), IOS_LIMIT);
-  full = plan.full;
+  until = plan.until;
   // Alarms have a permission of their own. Without this one they still ring, and still have to be cleared.
   const real = await armReal(plan.alerts.filter((a) => phoneAlert(a, s).real), doc, s, fresh);
   if ((await permission()) !== 'yes') return;
@@ -102,7 +102,6 @@ const run = createCoalescedRunner(async () => {
   const next = Object.fromEntries(rows.map(({ a, content: c }) => [a.key, JSON.stringify(c)]));
   const held = new Set((await Notifications.getAllScheduledNotificationsAsync()).map((n) => n.identifier));
   for (const id of held) if (next[id] === undefined || next[id] !== signed[id]) await Notifications.cancelScheduledNotificationAsync(id);
-  let refused = 0;
   for (const { a, content: c } of rows) {
     if (held.has(a.key) && signed[a.key] === next[a.key]) continue;
     if (a.at <= Date.now()) continue;
@@ -110,17 +109,17 @@ const run = createCoalescedRunner(async () => {
       await Notifications.scheduleNotificationAsync({ identifier: a.key, content: c, trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: a.at } });
     } catch {
       delete next[a.key];
-      refused++;
+      until = Math.min(until ?? Infinity, a.at);
     }
   }
   kv.set(SIGNED, JSON.stringify(next));
-  if (refused) full = true;
 });
 
-export async function armPhone(doc: Doc, s: Settings, fresh: Record<string, FreshLine>): Promise<boolean> {
+/** Gives back when the phone runs out, if it does. */
+export async function armPhone(doc: Doc, s: Settings, fresh: Record<string, FreshLine>): Promise<number | null> {
   want = { doc, s, fresh };
   await run();
-  return full;
+  return until;
 }
 export async function heldByPhone(): Promise<number | null> {
   return (await Notifications.getAllScheduledNotificationsAsync()).length;

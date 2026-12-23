@@ -5,10 +5,10 @@ import {
   DAY_NAMES, HOUR, NO_REPEAT, REGISTRY, addDays, appRules, blankReminder, fireTime, iso, isLive, melodyName, ms, nagPlan, notesMode, ownColor, parseEntry, parts, preview, put, roundPreview, sayDate, sayDuration,
   sayHeadsUp, sayNag, sayRepeat, sayRounds, sayWhen, setDue, shortDay, startNotes, startOfDay, tidyTitle, togglePause, words, type Escalate, type HeadsUp, type Nag, type Reminder, type Repeat, type Rounds,
 } from '@alarmed/core';
-import { askPermission } from '../device/notify';
 import { askWhere } from '../device/position';
 import { copyReminder, done, drop, undone } from '../state/do';
 import { useNow } from '../state/clock';
+import { askMay } from '../state/may';
 import { use, useSettings } from '../state/store';
 import { act, addPlace, open, say } from '../state/ui';
 import { Chips, Field, Fold, Key, Segments, Switch } from '../ui/kit';
@@ -96,7 +96,7 @@ export function ReminderEditor({ draft: from, isNew, start, onClose, under }: { 
     act(isNew ? (at !== null && at > now ? `${title}: ${sayWhen(at, now, s)}` : `“${title}” added`) : `“${title}” saved`, (d, n) => put(d, 'reminders', final, n));
     onClose();
     // Asked now, when it's plain why, and never before there's something to ring about.
-    void askPermission();
+    void askMay();
     if (final.place) void askWhere();
   };
   const leave = () => {

@@ -24,10 +24,10 @@ export const openPhoneSettings = (): void => {};
 
 let pushed = false;
 let latest: Doc | null = null;
-export async function armPhone(doc: Doc, s: Settings, fresh: Record<string, FreshLine>): Promise<boolean> {
+export async function armPhone(doc: Doc, s: Settings, fresh: Record<string, FreshLine>): Promise<number | null> {
   latest = doc;
   pushed = await armPush(doc, s, fresh);
-  return false;
+  return null;
 }
 export const heldByPhone = async (): Promise<number | null> => null;
 

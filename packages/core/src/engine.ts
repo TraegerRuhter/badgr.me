@@ -307,8 +307,8 @@ export const IOS_LIMIT = 64;
 
 export interface Plan {
   alerts: Alert[];
-  /** Something was left out for lack of room. */
-  full: boolean;
+  /** When the first alarm that didn't fit would have rung. Null when they all did. */
+  until: number | null;
 }
 
 /**
@@ -322,44 +322,51 @@ export function planAlerts(doc: Doc, s: Settings, now: number, limit = IOS_LIMIT
   const perItem = s["nag.budget"];
   const must: Alert[] = [];
   const nice: Alert[] = [];
-  let full = false;
+  const soonest = (a: Alert, b: Alert) => a.at - b.at;
+  let missing = Infinity;
+  const leave = (a: Alert | undefined) => {
+    if (a) missing = Math.min(missing, a.at);
+  };
+  // Past this there are already enough sooner ones, so there's no need to look.
+  let horizon = Infinity;
 
   for (const item of [...doc.reminders, ...doc.timers]) {
     let nags = 0;
     let mains = 0;
     for (const a of itemAlerts(item, s, now + 1)) {
-      const soft = a.kind === "nag" || a.kind === "timerNag" || a.kind === "heads";
-      if (soft) {
-        if (nags >= perItem) {
-          full = true;
-          // Relentless nags never end by themselves; look a little further for a real alarm, then stop.
-          if (++nags > perItem + 500) break;
-          continue;
-        }
-        nags++;
-        nice.push(a);
-      } else {
-        (mains === 0 ? must : nice).push(a);
-        mains++;
-      }
-      if (mains > slots || nice.length > slots * 40) {
-        full = true;
+      if (mains && a.at > horizon) {
+        leave(a);
         break;
       }
+      if (a.kind === "nag" || a.kind === "timerNag" || a.kind === "heads") {
+        if (++nags <= perItem && a.at <= horizon) nice.push(a);
+        else leave(a);
+        // Relentless nags never end by themselves; look a little further for a real alarm, then stop.
+        if (nags > perItem + 500) break;
+      } else {
+        (mains++ ? nice : must).push(a);
+        if (mains > slots) break;
+      }
+    }
+    if (nice.length > slots * 4) {
+      leave(nice.sort(soonest).splice(slots)[0]);
+      horizon = nice[slots - 1].at;
     }
   }
 
-  const soonest = (a: Alert, b: Alert) => a.at - b.at;
   must.sort(soonest);
   nice.sort(soonest);
-  const room = slots - (s["alerts.refill"] && must.length + nice.length > slots ? 1 : 0);
-  const chosen = [...must.slice(0, room), ...nice.slice(0, Math.max(0, room - must.length))].sort(soonest);
-  full ||= must.length + nice.length > room;
+  const tight = missing < Infinity || must.length + nice.length > slots;
+  const room = slots - (tight && s["alerts.refill"] ? 1 : 0);
+  leave(must[room]);
+  leave(nice[Math.max(0, room - must.length)]);
+  const chosen = [...must.slice(0, room), ...nice.slice(0, Math.max(0, room - must.length))];
+  const until = missing < Infinity ? missing : null;
 
-  if (full && s["alerts.refill"] && chosen.length) {
-    const at = chosen[chosen.length - 1].at + MIN;
-    if (chosen.length >= slots) chosen.pop();
+  if (until !== null && s["alerts.refill"] && chosen.length) {
+    // It rings in place of the first one that's missing. Any later and there's a hole nobody hears about.
+    const at = Math.max(until, now + MIN);
     chosen.push({ key: `app|refill|${at.toString(36)}`, at, kind: "refill", type: "app", itemId: "", nag: 0, level: 0, round: 0, due: at, hushed: false });
   }
-  return { alerts: chosen, full };
+  return { alerts: chosen.sort(soonest), until };
 }

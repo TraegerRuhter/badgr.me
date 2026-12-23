@@ -23,7 +23,7 @@ export function Queue({ onClose, under }: { onClose: () => void; under: boolean 
   const plan = planAlerts(doc, s, now);
   return (
     <Sheet title="Alarm queue" onClose={onClose} under={under} short>
-      <T ink="quiet">{plan.alerts.length} lined up{held !== null ? `, ${held} held by the phone` : ''}.{plan.full ? ' There’s more than fits, so badgr will ask to be opened before these run out.' : ''}</T>
+      <T ink="quiet">{plan.alerts.length} lined up{held !== null ? `, ${held} held by the phone` : ''}.{plan.until !== null ? ` That’s all of them until ${sayWhen(plan.until, now, s)}. Opening badgr sets more, and it asks if you haven’t.` : ''}</T>
       {plan.alerts.map((a) => {
         const text = alertText(a, doc, s, freshLines());
         const tune = alertMelody(a, doc, s);

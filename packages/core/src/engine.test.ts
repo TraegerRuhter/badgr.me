@@ -103,8 +103,33 @@ describe("the phone's 64 places", () => {
     expect(new Set(plan.alerts.filter((a) => a.kind === "main").map((a) => a.itemId)).size).toBe(55);
   });
   it("says so when it ran out of room, and doesn't when it didn't", () => {
-    expect(planAlerts(doc([rem(at(14, 9))]), S(), NOW)).toMatchObject({ full: false });
+    expect(planAlerts(doc([rem(at(14, 9))]), S(), NOW)).toMatchObject({ until: null });
     expect(planAlerts(doc([rem(at(14, 9), { nag: nag(1, null) })]), S(), NOW).alerts.at(-1)?.kind).toBe("refill");
+  });
+  it("keeps the soonest ones, whatever order they're in, and knows exactly what it left out", () => {
+    const r = rng(99);
+    for (let i = 0; i < 40; i++) {
+      const d = doc(Array.from({ length: 5 + r(90) }, () => randomReminder(r)));
+      const s = S({ "alerts.slots": 20 + r(45) });
+      const { alerts, until } = planAlerts(d, s, NOW);
+      const rest = d.reminders.flatMap((x) => {
+        let nags = 0;
+        return take(itemAlerts(x, s, NOW + 1), 700).filter((a) => !["nag", "heads"].includes(a.kind) || ++nags <= s["nag.budget"]);
+      }).filter((a) => !alerts.some((x) => x.key === a.key));
+      const first = Math.min(...rest.map((a) => a.at));
+      if (until === null) expect(rest).toEqual([]);
+      else {
+        expect(until).toBeLessThanOrEqual(first);
+        // Nothing that could wait was kept ahead of something sooner.
+        const seen = new Set<string>();
+        for (const a of alerts) {
+          if (a.kind === "refill") continue;
+          const next = !["nag", "heads"].includes(a.kind) && !seen.has(a.itemId);
+          if (next) seen.add(a.itemId);
+          else expect(a.at).toBeLessThanOrEqual(first);
+        }
+      }
+    }
   });
   it("is quick with a thousand reminders", () => {
     const r = rng(3);

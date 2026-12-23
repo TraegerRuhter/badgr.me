@@ -6,6 +6,8 @@ appId: me.badgr.app
 - assertVisible: "Nothing to bug you about."
 - takeScreenshot: 01-empty
 - tapOn: { id: "add" }
+# A new phone explains its keyboard first.
+- tapOn: { text: "Continue", optional: true }
 - inputText: "Call the vet tomorrow 9am every month"
 - assertVisible: ".*Rings tomorrow 9:00.*"
 - takeScreenshot: 02-new
@@ -14,6 +16,7 @@ appId: me.badgr.app
 - tapOn: { text: "Allow", optional: true }
 - tapOn: { text: "Allow", optional: true }
 - assertVisible: ".*Call the vet.*"
+- extendedWaitUntil: { notVisible: "badgr isn't allowed to notify you yet.", timeout: 5000 }
 - takeScreenshot: 03-list
 - tapOn: "Settings"
 - assertVisible: "Basic"
@@ -34,7 +37,7 @@ appId: me.badgr.app
 - tapOn: { id: "close" }
 # Closed and opened again, it's all still there.
 - stopApp
-- launchApp
+- launchApp: { permissions: { location: always } }
 - tapOn: "Reminders"
 - assertVisible: ".*Call the vet.*"
 # In the background, the phone does the ringing.

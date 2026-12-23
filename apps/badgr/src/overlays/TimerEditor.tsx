@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { canStart, isLive, iso, melodyName, ms, notesMode, ownColor, parseTimer, put, sayClock, sayDuration, sayTimer, startNotes, startOfDay, tidyTitle, uid, viewTimer, words, type Step, type Timer } from '@alarmed/core';
-import { askPermission } from '../device/notify';
 import { copyTimer, drop, runNow } from '../state/do';
 import { useNow } from '../state/clock';
+import { askMay } from '../state/may';
 import { use, useSettings } from '../state/store';
 import { act, open, say } from '../state/ui';
 import { Chips, Field, IconKey, Key, Segments, Switch } from '../ui/kit';
@@ -88,7 +88,7 @@ export function TimerEditor({ draft: from, isNew, onClose, under }: { draft: Tim
   const go = () => {
     runNow(final);
     onClose();
-    void askPermission();
+    void askMay();
   };
   const leave = () => {
     const changed = !isNew || text.trim() || x.steps.length ? JSON.stringify(final) !== JSON.stringify(from) : false;

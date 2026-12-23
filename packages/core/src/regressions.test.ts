@@ -73,8 +73,10 @@ describe("the audit", () => {
     const plan = planAlerts(doc([loud, quietOne]), S(), NOW);
     expect(plan.alerts.some((a) => a.itemId === quietOne.id && a.kind === "main")).toBe(true);
     expect(plan.alerts.length).toBeLessThanOrEqual(60);
-    expect(plan.full).toBe(true);
-    expect(plan.alerts.at(-1)?.kind).toBe("refill");
+    // The phone runs out of nags long before the 16th, and says so then, not afterwards.
+    const nags = plan.alerts.filter((a) => a.kind === "nag" && a.itemId === loud.id);
+    expect(plan.until).toBe(nags.at(-1)!.at + MIN);
+    expect(plan.alerts.find((a) => a.kind === "refill")?.at).toBe(plan.until);
   });
 
   it("B1: a reminder that never nags still rings after a snooze", () => {

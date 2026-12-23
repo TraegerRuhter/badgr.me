@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { REGISTRY, SEC, glance, iso, isLive, newReminder, put, sayThen } from '@alarmed/core';
-import { askPermission, heldByPhone, openPhoneSettings, permission, pushState, type Permission } from '../device/notify';
+import { DAY, REGISTRY, SEC, glance, iso, isLive, newReminder, put, sayThen } from '@alarmed/core';
+import { heldByPhone, openPhoneSettings, pushState } from '../device/notify';
 import { askWhere, wherePermission, type WherePermission } from '../device/position';
 import { keepForever } from '../device/disk';
 import { canHear, wakeSound } from '../device/sound';
@@ -10,7 +10,8 @@ import { useNow } from '../state/clock';
 import { commit, setting, use, useSettings } from '../state/store';
 import { goTab, open, say, setUi } from '../state/ui';
 import { TEST, clearTest } from '../state/do';
-import { arm, phoneIsFull } from '../state/watch';
+import { askMay, lookMay, useMay } from '../state/may';
+import { arm, phoneRunsOut } from '../state/watch';
 import { useSync } from '../state/sync';
 import { Badger } from '../ui/Badger';
 import { Icon } from '../ui/Icon';
@@ -35,13 +36,13 @@ export function Checkup({ onClose, under }: { onClose: () => void; under: boolea
   const unsaved = use((x) => x.unsaved);
   const now = useNow();
   const sync = useSync();
-  const [may, setMay] = useState<Permission | null>(null);
+  const may = useMay();
   const [where, setWhere] = useState<WherePermission | null>(null);
   const [push, setPush] = useState<Awaited<ReturnType<typeof pushState>> | null>(null);
   const [held, setHeld] = useState<number | null>(null);
   const [kept, setKept] = useState<boolean | null>(true);
   const look = useCallback(async () => {
-    setMay(await permission());
+    await lookMay();
     setWhere(await wherePermission());
     setPush(await pushState());
     setHeld(await heldByPhone());
@@ -65,13 +66,15 @@ export function Checkup({ onClose, under }: { onClose: () => void; under: boolea
     goTab('settings');
     setUi({ settingQuery: REGISTRY[key].label });
   };
+  const out = phoneRunsOut();
+  const soon = out !== null && out < now + 3 * DAY ? out : null;
   const list: Finding[] = [];
   if (s['alerts.paused']) list.push({ id: 'paused', ok: false, title: 'Everything is paused', text: 'Nothing will ring until you turn it back on.', fix: { label: 'Turn it on', run: () => setting('alerts.paused', false) } });
   if (unsaved) list.push({ id: 'full', ok: false, title: 'No room to save', text: 'Delete some backups, or free up space on this device.', fix: { label: 'Backups', run: () => open({ kind: 'backups' }) } });
   if (may) {
     list.push(
-      may === 'yes' ? { id: 'may', ok: true, title: 'badgr may notify you', text: held !== null ? `Your phone is holding ${held} ${held === 1 ? 'alarm' : 'alarms'}.` : 'Allowed.' }
-      : may === 'ask' ? { id: 'may', ok: false, title: 'badgr may not notify you yet', text: 'Without it, alarms only ring while badgr is open.', fix: { label: 'Allow', run: () => void askPermission().then(() => { arm(0); void look(); }) } }
+      may === 'yes' ? { id: 'may', ok: true, title: 'badgr may notify you', text: held !== null ? `Your phone is holding ${held} ${held === 1 ? 'alarm' : 'alarms'}${out !== null && soon === null ? `, enough until ${sayThen(out, now, s)}` : ''}.` : 'Allowed.' }
+      : may === 'ask' ? { id: 'may', ok: false, title: 'badgr may not notify you yet', text: 'Without it, alarms only ring while badgr is open.', fix: { label: 'Allow', run: () => void askMay().then(look) } }
       : may === 'no' ? { id: 'may', ok: false, title: 'Notifications are blocked', text: WEB ? 'Your browser remembers a “no”. Change it in the site settings, by the address.' : 'Turn them on in the phone’s Settings.', fix: WEB ? undefined : { label: 'Settings', run: openPhoneSettings } }
       : { id: 'may', ok: false, title: 'This browser can’t notify', text: 'On an iPhone, add badgr to the Home Screen first: Share, then Add to Home Screen.' },
     );
@@ -86,7 +89,7 @@ export function Checkup({ onClose, under }: { onClose: () => void; under: boolea
     );
   }
   if (WEB && !canHear()) list.push({ id: 'sound', ok: null, title: 'No sound until you touch the page', text: 'Browsers keep pages quiet until then.', fix: { label: 'Wake it', run: () => void wakeSound().then(look) } });
-  if (!WEB && phoneIsFull()) list.push({ id: 'room', ok: null, title: 'More alarms than the phone can hold', text: 'iPhones hold 64. badgr will ask to be opened before they run out.' });
+  if (soon !== null) list.push({ id: 'room', ok: null, title: `Open badgr by ${sayThen(soon, now, s)}`, text: 'iPhones hold 64 alarms at a time, and you have plenty. Opening badgr sets the next ones. It asks you to if you forget.' });
   if (!WEB && hasRealAlarms() && !s['alerts.real']) list.push({ id: 'real', ok: null, title: 'Silent mode silences alarms', text: 'badgr can use the phone’s real alarms instead.', fix: { label: 'Use them', run: () => void askRealAlarms().then((ok) => ok && setting('alerts.real', true)) } });
   if (places && where && where !== 'always') {
     list.push({

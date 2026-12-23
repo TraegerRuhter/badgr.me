@@ -101,6 +101,7 @@ jobs:
             xcrun simctl io "$ID" screenshot shots/failed.png
             xcrun simctl spawn "$ID" log show --last 5m --predicate 'process == "badgr"' --style compact > shots/app.log
             cp -R ~/.maestro/tests shots/maestro || true
+            cp ~/Library/Logs/DiagnosticReports/*badgr* shots/ 2>/dev/null || true
             exit 1
           }
       - if: always()

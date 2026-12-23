@@ -16,6 +16,7 @@ import { askRealAlarms, hasRealAlarms } from '../device/realAlarm';
 import { play, stop, tick } from '../device/sound';
 import { onPosition, watchRegions } from '../device/position';
 import { backUp, lastBackupAt } from './backups';
+import { onMay, watchMay } from './may';
 import { beat, onTick } from './clock';
 import { arrived, clearTest, done, freshLines, quiet, snooze, whenFresh } from './do';
 import { edit, getUi, goTab, open, say, setUi } from './ui';
@@ -136,15 +137,16 @@ function everyMinute(now: number): void {
 }
 
 let armTimer: ReturnType<typeof setTimeout> | null = null;
-let phoneFull = false;
-export const phoneIsFull = (): boolean => phoneFull;
+let runsOut: number | null = null;
+/** The first moment the phone has nothing for, because it holds only so many. */
+export const phoneRunsOut = (): number | null => runsOut;
 /** Hand the next alarms to the phone. Waits for a pause, so ten quick changes are one hand-over. */
 export function arm(wait = 350): void {
   if (armTimer) clearTimeout(armTimer);
   armTimer = setTimeout(async () => {
     armTimer = null;
     const { doc, s } = get();
-    phoneFull = await armPhone(doc, s, freshLines()).catch(() => phoneFull);
+    runsOut = await armPhone(doc, s, freshLines()).catch(() => runsOut);
     const watched = watchedPlaces(doc, s, null);
     await watchRegions(watched, s).catch(() => {});
   }, wait);
@@ -214,6 +216,9 @@ export function startWatching(): void {
   onTick(look);
   whenFresh(() => arm(0));
   onAlertTap(tapped);
+  watchMay();
+  // Whatever was waiting for a yes can go to the phone now.
+  onMay((may) => may === 'yes' && arm(0));
 
   let last = get();
   subscribe(() => {
