@@ -2,7 +2,6 @@
 appId: me.badgr.app
 ---
 - launchApp:
-    clearState: true
     permissions: { notifications: allow, location: allow }
 - assertVisible: "Nothing to bug you about."
 - takeScreenshot: 01-empty
@@ -32,7 +31,7 @@ appId: me.badgr.app
 - tapOn: { id: "close" }
 # Closed and opened again, it's all still there.
 - stopApp
-- launchApp: { clearState: false }
+- launchApp
 - tapOn: "Reminders"
 - assertVisible: ".*Call the vet.*"
 # In the background, the phone does the ringing.
