@@ -48,8 +48,8 @@ export function Ring() {
   const text = alertText(a, doc, s, freshLines());
   const level = a.level;
   const cross = mood(level) >= 3 || r?.priority === 3;
-  const face = cross ? t.color.late : t.color.accent;
-  const ink = cross ? t.color.onLate : t.color.onAccent;
+  const face = cross ? t.color.late : t.color.fill;
+  const ink = cross ? t.color.onLate : t.color.onFill;
   const c = clockParts(minuteOfDay(a.due), s);
   const small = height < 700;
   const answer = (f: () => void) => () => {
@@ -70,7 +70,7 @@ export function Ring() {
           <View style={styles.middle}>
             {t.face && <Animated.View style={head}><Badger size={small ? 120 : Math.min(210, height * 0.24)} level={level} /></Animated.View>}
           </View>
-          <ScrollView style={styles.words} contentContainerStyle={{ gap: 4 }}>
+          <ScrollView tabIndex={0} style={styles.words} contentContainerStyle={{ gap: 4 }}>
             <T weight="heavy" size="huge" color={ink} role="heading" aria-level={1} style={{ fontSize: t.type.huge * 0.82, lineHeight: t.type.huge * 0.9 }}>{text.title}</T>
             <T size="head" weight="strong" color={ink}>{text.body}</T>
             {heldSound() && <T size="small" weight="strong" color={ink}>Your browser is holding the sound back. Tap anywhere to hear it.</T>}
@@ -130,7 +130,7 @@ function DoneKey({ label, hold, onDone }: { label: string; hold: number; onDone:
       onPressOut={hold ? cancel : undefined}
     >
       {hold > 0 && <Animated.View style={[styles.fill, { backgroundColor: t.color.good }, fill]} />}
-      <T size="title" weight="heavy" color={t.color.onAccent}>{hold ? (down ? 'Keep holding' : `Hold for ${label.toLowerCase()}`) : label}</T>
+      <T size="title" weight="heavy" color={t.color.onFill}>{hold ? (down ? 'Keep holding' : `Hold for ${label.toLowerCase()}`) : label}</T>
     </Key>
   );
 }

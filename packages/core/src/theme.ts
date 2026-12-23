@@ -14,6 +14,10 @@ export interface Palette {
   /** Second-rank text. Still readable: 4.5 to 1 on every surface. */
   quiet: string;
   accent: string;
+  /** The accent as a solid block: the big button, the ringing screen. On paper it can be brighter than text may be. */
+  fill: string;
+  onFill: string;
+  /** On a switch. */
   onAccent: string;
   /** Accent as a wash behind something. */
   accentWash: string;
@@ -85,6 +89,9 @@ export function theme(s: Settings, phone: { dark: boolean; reduceMotion: boolean
   if (s["look.chroma"] !== 1) accent = tune(accent, (x) => ({ ...x, c: x.c * s["look.chroma"] }));
   accent = readable(accent, worst, 4.5);
 
+  const amber = !dark && s["look.hue"] < 0 && coat.accent === "#b26a00" && s["look.chroma"] === 1;
+  const fill = amber ? "#f0a32f" : accent;
+
   const push = s["look.contrast"];
   const quiet = readable(
     push === 1 ? coat.quiet : tune(coat.quiet, (x) => ({ ...x, l: x.l + (hexToOklch(coat.text).l - x.l) * (push - 1) * 1.6 })),
@@ -106,7 +113,7 @@ export function theme(s: Settings, phone: { dark: boolean; reduceMotion: boolean
 
   return {
     color: {
-      ...coat, quiet, line, accent, onAccent: ink(accent), accentWash: mix(coat.ground, accent, dark ? 0.06 : 0.14),
+      ...coat, quiet, line, accent, fill, onFill: ink(fill), onAccent: ink(accent), accentWash: mix(coat.ground, accent, dark ? 0.06 : 0.14),
       late, lateWash: mix(coat.ground, late, dark ? 0.06 : 0.12), onLate: ink(late), good, dark: luminance(coat.ground) < 0.18,
     },
     type: { huge: size(44), title: size(26), head: size(17), body: size(15.5), small: size(13), time: size(23) },

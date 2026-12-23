@@ -133,7 +133,7 @@ export function ReminderEditor({ draft: from, isNew, start, onClose, under }: { 
           {read.understood.map((u, i) => (
             <View key={i} style={[styles.tag, { backgroundColor: t.color.accentWash, borderColor: t.color.accent }]}><T size="small" weight="strong">{u.text}</T></View>
           ))}
-          <Key label="Just the words" say="Don't read anything into it, keep it as typed" size="small" tone="plain" onPress={() => setLiteral(true)} style={styles.literal} />
+          <Key label="Just the words" say="Just the words. Don't read anything into them" size="small" tone="plain" onPress={() => setLiteral(true)} style={styles.literal} />
         </View>
       )}
 

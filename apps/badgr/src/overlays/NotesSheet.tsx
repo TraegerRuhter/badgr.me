@@ -20,6 +20,7 @@ export function NotesSheet({ id, of, onClose, under }: { id: string; of: 'remind
       title={row.title || 'Notes'}
       onClose={onClose}
       under={under}
+      short
       footer={
         <>
           <Key label="Edit all of it" icon="pencil" onPress={() => { onClose(); openEditor(id); }} style={{ flex: 1 }} />

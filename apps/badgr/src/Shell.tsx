@@ -76,8 +76,8 @@ export function Shell() {
   const now = TABS.find((x) => x.id === tab) as (typeof TABS)[number];
   const addKey = now.add ? (
     <Key label={now.add} tone="accent" onPress={() => add(tab)} style={styles.add} testID="add">
-      <Icon name="plus" size={22} color={t.color.onAccent} />
-      <T size="head" weight="heavy" color={t.color.onAccent}>{now.add}</T>
+      <Icon name="plus" size={22} color={t.color.onFill} />
+      <T size="head" weight="heavy" color={t.color.onFill}>{now.add}</T>
     </Key>
   ) : null;
   const pages = (

@@ -1,0 +1,72 @@
+# Builds the iPhone app twice: once for a simulator, where it is opened and used, and once for a real
+# phone without a signature, for SideStore or AltStore to sign with your own free Apple ID.
+name: iPhone
+
+on:
+  pull_request:
+    paths: ['apps/badgr/**', 'packages/**', 'pnpm-lock.yaml', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: apps/badgr
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: npx expo prebuild --platform ios --no-install
+      - name: Pods
+        working-directory: apps/badgr/ios
+        run: pod install
+      - name: Build for a real phone, unsigned
+        working-directory: apps/badgr/ios
+        run: |
+          set -o pipefail
+          xcodebuild -workspace badgr.xcworkspace -scheme badgr -configuration Release -sdk iphoneos \
+            -derivedDataPath ../dd CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | tee ../phone.log | grep -E "error:|warning: .*RealAlarm|BUILD" || { tail -60 ../phone.log; exit 1; }
+      - name: Pack it
+        run: |
+          mkdir Payload
+          cp -R dd/Build/Products/Release-iphoneos/badgr.app Payload/
+          zip -qr badgr-unsigned.ipa Payload
+          ls Payload/badgr.app | grep -c -E "\.(wav|caf)$"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: badgr-unsigned-ipa
+          path: apps/badgr/badgr-unsigned.ipa
+      - name: Build for a simulator
+        working-directory: apps/badgr/ios
+        run: |
+          set -o pipefail
+          xcodebuild -workspace badgr.xcworkspace -scheme badgr -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath ../dd build | tee ../sim.log | grep -E "error:|BUILD" || { tail -60 ../sim.log; exit 1; }
+      - name: Open it and use it
+        run: |
+          export MAESTRO_VERSION=2.0.10 PATH="$PATH:$HOME/.maestro/bin"
+          curl -fsSL https://get.maestro.mobile.dev | bash
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS-26' in k or 'iOS-27' in k for x in d[k] if 'iPhone' in x['name'] and 'Pro' in x['name']][-1])")
+          xcrun simctl boot "$ID"
+          xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" dd/Build/Products/Release-iphonesimulator/badgr.app
+          mkdir -p shots
+          (cd shots && maestro --udid "$ID" test ../e2e/iphone.yaml) || { xcrun simctl io "$ID" screenshot shots/failed.png; xcrun simctl spawn "$ID" log show --last 3m --predicate 'process == "badgr"' --style compact | grep -iE "error|fault|exception" | tail -60; exit 1; }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iphone-screens
+          path: apps/badgr/shots

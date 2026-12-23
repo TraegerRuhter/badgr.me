@@ -8,9 +8,9 @@ import { clockParts, sayAway, sayClock, sayDate, sayDay, sayDuration, sayNag, sa
 import { alertText, line, mood } from "./voice";
 import { crossings, metersBetween, planImport, splitMissed, tidyTitle } from "./behave";
 import { parseChecklist, resetChecklist, toChecklist, toPlain, toggleItem } from "./checklist";
-import { sections } from "./list";
+import { row, sections } from "./list";
 import { itemAlerts, nagPlan, take } from "./engine";
-import { NO_REPEAT, stamp } from "./model";
+import { NO_REPEAT, newReminder, stamp } from "./model";
 import { NOW, S, at, doc, rem } from "./test/kit";
 import { DAY, HOUR, MIN, SEC, iso } from "./time";
 
@@ -205,5 +205,16 @@ describe("the sound a locked phone plays", () => {
     const f = (n: number) => phoneSound("chime", { "sound.loops": n });
     expect([1, 2, 3, 4, 5, 10, 0].map(f)).toEqual(["chime.wav", "chime-2.caf", "chime-4.caf", "chime-4.caf", "chime-long.caf", "chime-long.caf", "chime-long.caf"]);
     expect(phoneSound("none", { "sound.loops": 1 })).toBe(false);
+  });
+});
+
+describe("a finished row", () => {
+  it("says when it was finished, not when it was due", () => {
+    const now = Date.UTC(2026, 11, 14, 16);
+    const r = newReminder(now, { title: "Bill", dueAt: "2026-12-10T20:00:00.000Z", completedAt: "2026-12-13T17:30:00.000Z" });
+    const x = row(r, { categories: [] }, DEFAULTS, now);
+    expect(x.spoken).toMatch(/^Bill, done /);
+    expect(x.spoken).toContain(sayWhen(Date.parse("2026-12-13T17:30:00.000Z"), now, DEFAULTS));
+    expect(x.late).toBe(false);
   });
 });

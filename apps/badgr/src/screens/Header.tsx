@@ -34,12 +34,12 @@ export function Header({ tab }: { tab: Tab }) {
 
   const word = (label: string, on: boolean, go?: () => void) => (
     <Pressable key={label} role={go ? 'tab' : undefined} aria-selected={go ? on : undefined} aria-label={label} disabled={!go} onPress={go} hitSlop={6} style={styles.word}>
-      <T size="title" weight="heavy" ink={on ? 'text' : 'quiet'} style={{ opacity: on ? 1 : 0.62 }} role={on ? 'heading' : undefined} aria-level={on ? 1 : undefined}>{label}</T>
+      <T size="title" weight="heavy" ink={on ? 'text' : 'quiet'} style={{ opacity: on ? 1 : 0.8 }} role={on ? 'heading' : undefined} aria-level={on ? 1 : undefined}>{label}</T>
     </Pressable>
   );
   const line =
     tab === 'reminders' ? (
-      showDone ? <T size="small" ink="quiet">Tap one to put it back.</T> : (
+      showDone ? <T size="small" ink="quiet">Untick one to put it back.</T> : (
         <T size="small" ink="quiet" numberOfLines={1}>
           {g.late > 0 && <T size="small" weight="strong" ink="late">{g.late} late</T>}
           {g.late > 0 && (g.next || g.today) ? ' · ' : ''}

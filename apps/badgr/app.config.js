@@ -20,6 +20,7 @@ module.exports = {
       supportsTablet: true,
       infoPlist: {
         ITSAppUsesNonExemptEncryption: false,
+        NSAlarmKitUsageDescription: 'badgr can ring with the ringer off, for the things you really can’t miss.',
         CADisableMinimumFrameDurationOnPhone: true,
       },
     },
@@ -35,6 +36,7 @@ module.exports = {
       ['expo-notifications', { enableRemoteNotifications: false, sounds }],
       ['expo-location', {
         locationAlwaysAndWhenInUsePermission: 'badgr rings when you reach a place, or leave it, even while it’s closed.',
+        locationAlwaysPermission: 'badgr rings when you reach a place, or leave it, even while it’s closed.',
         locationWhenInUsePermission: 'badgr puts you on the map and rings when you reach a place.',
         isIosBackgroundLocationEnabled: true,
       }],

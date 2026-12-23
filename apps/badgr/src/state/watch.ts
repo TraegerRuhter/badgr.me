@@ -12,13 +12,14 @@ import { feel } from '../device/feel';
 import { kv } from '../device/disk';
 import { claim } from '../device/tabs';
 import { armPhone, onAlertTap, setBadge, showNow, type Tap } from '../device/notify';
+import { askRealAlarms, hasRealAlarms } from '../device/realAlarm';
 import { play, stop, tick } from '../device/sound';
 import { onPosition, watchRegions } from '../device/position';
 import { backUp, lastBackupAt } from './backups';
 import { beat, onTick } from './clock';
 import { arrived, clearTest, done, freshLines, quiet, snooze, whenFresh } from './do';
 import { edit, getUi, goTab, open, say, setUi } from './ui';
-import { flush, get, housekeeping, subscribe } from './store';
+import { flush, get, housekeeping, setting, subscribe } from './store';
 
 const SEEN = 'badgr.seen';
 const WHERE = 'badgr.where';
@@ -198,6 +199,13 @@ export function crossedRegion(placeId: string, inside: boolean): void {
   if (p) moved({ lat: inside ? p.lat : p.lat > 0 ? p.lat - 5 : p.lat + 5, lng: p.lng, accuracy: 0 }, [p]);
 }
 
+/** The switch only stays on if the phone agrees. */
+async function wantRealAlarms(): Promise<void> {
+  if (await askRealAlarms()) return arm(0);
+  setting('alerts.real', false);
+  say(hasRealAlarms() ? 'Your phone said no. Allow alarms for badgr in its Settings.' : 'That needs iOS 26 or newer.', { bad: true });
+}
+
 export function startWatching(): void {
   if (started) return;
   started = true;
@@ -212,6 +220,7 @@ export function startWatching(): void {
     const cur = get();
     if (cur.doc === last.doc) return;
     const looks = cur.s !== last.s;
+    if (cur.s['alerts.real'] && !last.s['alerts.real']) void wantRealAlarms();
     last = cur;
     findNext();
     arm();

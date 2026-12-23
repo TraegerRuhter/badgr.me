@@ -111,9 +111,9 @@ export function parseEntry(input: string, now: number, s: Settings, doc: Pick<Do
   grab("(?:no|don'?t|without) nag(?:ging)?(?: me)?", "nag", () => {
     out.nag = { ...nagOn(s["nag.every"]), mode: "off" };
   }) ||
-    grab(`(?:and )?(?:nag|bug|badger|pester)(?: me)? every(?: ${NUM})? ?(min(?:ute)?s?|m|h(?:ou)?rs?|h)(?: ${NUM} times| (\\d+)x)?`, "nag", (m) => {
-      const n = m[1] ? num(m[1]) : 1;
-      out.nag = { ...nagOn(Math.max(1, n * (unit(m[2]) === "hour" ? 60 : 1))), times: m[3] ? num(m[3]) : m[4] ? Number(m[4]) : null };
+    grab(`(?:and )?(?:nag|bug|badger|pester)(?: me)?(?: every(?: ${NUM})?| ${NUM}) ?(min(?:ute)?s?|m|h(?:ou)?rs?|h)(?: ${NUM} times| (\\d+)x)?`, "nag", (m) => {
+      const n = num(m[1] ?? m[2] ?? "1");
+      out.nag = { ...nagOn(Math.max(1, n * (unit(m[3]) === "hour" ? 60 : 1))), times: m[4] ? num(m[4]) : m[5] ? Number(m[5]) : null };
     }) ||
     grab("(?:and )?(?:nag|badger|pester) me", "nag", () => {
       out.nag = nagOn(s["nag.every"]);

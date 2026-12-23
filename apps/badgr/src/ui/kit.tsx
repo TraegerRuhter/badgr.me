@@ -44,8 +44,8 @@ export function Key({
   const c = t.color;
   const [over, setOver] = useState(false);
   const lit = on === true;
-  const ink = tone === 'accent' ? c.onAccent : tone === 'late' ? c.late : lit ? c.ground : c.text;
-  const face = tone === 'accent' ? c.accent : lit ? c.text : tone === 'plain' || tone === 'ghost' ? 'transparent' : c.key;
+  const ink = tone === 'accent' ? c.onFill : tone === 'late' ? c.late : lit ? c.ground : c.text;
+  const face = tone === 'accent' ? c.fill : lit ? c.text : tone === 'plain' || tone === 'ghost' ? 'transparent' : c.key;
   return (
     <Pressable
       testID={testID}

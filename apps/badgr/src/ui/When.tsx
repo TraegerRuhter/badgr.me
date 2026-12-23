@@ -104,6 +104,7 @@ export function WhenPicker({ at, onChange }: { at: number | null; onChange: (at:
   const { quickTimes } = appRules(s);
   const today = dayNumber(now);
   const gone = at !== null && at <= now;
+  const dayName = at === null ? 'No day yet' : dayNumber(at) === today ? 'Today' : dayNumber(at) === today + 1 ? 'Tomorrow' : DAY_NAMES[parts(at).dow];
   /** A usual time that has already passed today means tomorrow. */
   const quick = (minute: number) => {
     let to = atMinute(at ?? now, minute);
@@ -117,8 +118,8 @@ export function WhenPicker({ at, onChange }: { at: number | null; onChange: (at:
           <T size="huge" weight="digits" color={at === null ? t.color.quiet : gone ? t.color.late : t.color.text} style={{ fontSize: t.type.huge * 1.3, lineHeight: t.type.huge * 1.3 }}>{c.digits}</T>
           {c.suffix ? <T size="head" weight="digits" ink="quiet" style={{ marginBottom: 8 }}>{c.suffix}</T> : null}
         </Key>
-        <Key label={`Date, ${sayDate(shown, now, s)}. Change it`} tone="plain" expanded={open === 'month'} onPress={() => setOpen(open === 'month' ? null : 'month')} style={styles.date}>
-          <T size="head" weight="strong" numberOfLines={1}>{at === null ? 'No day yet' : dayNumber(at) === today ? 'Today' : dayNumber(at) === today + 1 ? 'Tomorrow' : DAY_NAMES[parts(at).dow]}</T>
+        <Key label={`Date, ${dayName}, ${sayDate(shown, now, s, false)}. Change it`} tone="plain" expanded={open === 'month'} onPress={() => setOpen(open === 'month' ? null : 'month')} style={styles.date}>
+          <T size="head" weight="strong" numberOfLines={1}>{dayName}</T>
           <T size="small" ink={gone ? 'late' : 'quiet'} numberOfLines={1}>{gone ? 'Already past' : sayDate(shown, now, s, false)}</T>
         </Key>
       </View>
@@ -136,7 +137,7 @@ export function WhenPicker({ at, onChange }: { at: number | null; onChange: (at:
           const p = parts(d);
           const on = at !== null && dayNumber(at) === dayNumber(d);
           return (
-            <Key key={i} label={i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : `${DAY_NAMES[p.dow]} ${MONTH_NAMES[p.mo]} ${p.d}`} on={on ? true : undefined} role="button" onPress={() => onChange(onDay(d, at, s))} style={styles.stripKey}>
+            <Key key={i} label={i === 0 ? 'Today' : i === 1 ? `Tomorrow, ${DAY_NAMES[p.dow]}` : `${DAY_NAMES[p.dow]} ${MONTH_NAMES[p.mo]} ${p.d}`} on={on ? true : undefined} role="button" onPress={() => onChange(onDay(d, at, s))} style={styles.stripKey}>
               <T size="small" color={on ? t.color.ground : t.color.quiet}>{i === 0 ? 'Today' : p.d === 1 ? shortMonth(p.mo) : shortDay(p.dow)}</T>
               <T size="time" weight="digits" color={on ? t.color.ground : undefined}>{p.d}</T>
             </Key>

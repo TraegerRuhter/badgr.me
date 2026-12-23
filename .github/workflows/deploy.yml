@@ -25,25 +25,21 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
 
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      # The Supabase values below are the *public* anon key + URL — safe in a
-      # client bundle by design (RLS gates access, not key secrecy). Swap them
-      # here if the Supabase project ever changes.
+      # The project page lives in a folder named after the repo.
       - name: Build
-        run: pnpm --filter @alarmed/web build
+        run: pnpm --filter @alarmed/badgr build:web
         env:
-          CI: "true"
-          VITE_SUPABASE_URL: https://bdunfycunehryhwbkbbk.supabase.co
-          VITE_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJkdW5meWN1bmVocnlod2JrYmJrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI1NzA0OTYsImV4cCI6MjA5ODE0NjQ5Nn0.GxgmiHe6qZPyt28Sn_M-tnP99cO4xktR3NCo-Y_4b60
+          BADGR_BASE: /badgr.me
 
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: apps/web/dist
+          path: apps/badgr/dist
 
   deploy:
     needs: build

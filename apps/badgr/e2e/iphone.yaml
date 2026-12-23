@@ -1,0 +1,44 @@
+# The real iPhone app, in a simulator: opens, saves, rings, and every tab draws.
+appId: me.badgr.app
+---
+- launchApp:
+    clearState: true
+    permissions: { notifications: allow, location: allow }
+- assertVisible: "Nothing to bug you about."
+- takeScreenshot: 01-empty
+- tapOn: { id: "add" }
+- inputText: "Call the vet tomorrow 9am every month"
+- assertVisible: ".*Rings tomorrow 9:00.*"
+- takeScreenshot: 02-new
+- tapOn: { id: "save" }
+- assertVisible: ".*Call the vet.*"
+- takeScreenshot: 03-list
+- tapOn: "Settings"
+- assertVisible: "Basic"
+- takeScreenshot: 04-settings
+- tapOn: "Check-up"
+- takeScreenshot: 05-checkup
+- tapOn: { id: "test-alarm" }
+- extendedWaitUntil: { visible: "Testing, testing", timeout: 25000 }
+- takeScreenshot: 06-ringing
+- tapOn: { id: "ring-done" }
+- tapOn: { id: "close" }
+- tapOn: "Timers"
+- tapOn: "Start 1 min now"
+- takeScreenshot: 07-timers
+- tapOn: "Places"
+- tapOn: "Add a place"
+- takeScreenshot: 08-place
+- tapOn: { id: "close" }
+# Closed and opened again, it's all still there.
+- stopApp
+- launchApp: { clearState: false }
+- tapOn: "Reminders"
+- assertVisible: ".*Call the vet.*"
+# In the background, the phone does the ringing.
+- tapOn: "Settings"
+- tapOn: "Check-up"
+- tapOn: { id: "test-alarm" }
+- pressKey: Home
+- extendedWaitUntil: { visible: ".*Testing, testing.*", timeout: 25000 }
+- takeScreenshot: 09-notification

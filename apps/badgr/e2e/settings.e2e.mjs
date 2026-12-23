@@ -8,7 +8,7 @@ const now = new Date('2026-12-14T19:05:00-08:00').getTime();
 
 async function drive(page, row, key) {
   const d = REGISTRY[key];
-  const opens = () => row.getByRole('button', { name: new RegExp(`^${d.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}: `) }).first().click();
+  const opens = () => row.getByRole('button', { name: new RegExp(`^${d.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} `) }).first().click();
   switch (d.kind) {
     case 'toggle':
       return row.getByRole('switch').click();

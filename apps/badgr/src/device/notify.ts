@@ -60,14 +60,14 @@ async function categoryFor(a: Alert, doc: Doc, s: Settings): Promise<string | un
   ]);
 }
 
-async function content(a: Alert, doc: Doc, s: Settings, fresh: Record<string, FreshLine>): Promise<Notifications.NotificationContentInput> {
+async function content(a: Alert, doc: Doc, s: Settings, fresh: Record<string, FreshLine>, rung = false): Promise<Notifications.NotificationContentInput> {
   const text = alertText(a, doc, s, fresh);
   const how = phoneAlert(a, s);
   const tune = alertMelody(a, doc, s);
   return {
     title: text.title,
     body: text.body || undefined,
-    sound: tune ? phoneSound(tune, s) : false,
+    sound: tune && !rung ? phoneSound(tune, s) : false,
     categoryIdentifier: await categoryFor(a, doc, s),
     threadIdentifier: how.thread,
     interruptionLevel: how.level,
@@ -88,7 +88,7 @@ const run = createCoalescedRunner(async () => {
   const { doc, s, fresh } = want;
   const plan = planAlerts(doc, s, Date.now(), IOS_LIMIT);
   full = plan.full;
-  await armReal(plan.alerts.filter((a) => phoneAlert(a, s).real), doc, s, fresh);
+  const real = await armReal(plan.alerts.filter((a) => phoneAlert(a, s).real), doc, s, fresh);
 
   let signed: Record<string, string> = {};
   try {
@@ -96,7 +96,7 @@ const run = createCoalescedRunner(async () => {
   } catch {
     /* start clean */
   }
-  const rows = await Promise.all(plan.alerts.map(async (a) => ({ a, content: await content(a, doc, s, fresh) })));
+  const rows = await Promise.all(plan.alerts.map(async (a) => ({ a, content: await content(a, doc, s, fresh, real.has(a.key)) })));
   const next = Object.fromEntries(rows.map(({ a, content: c }) => [a.key, JSON.stringify(c)]));
   const held = new Set((await Notifications.getAllScheduledNotificationsAsync()).map((n) => n.identifier));
   for (const id of held) if (next[id] === undefined || next[id] !== signed[id]) await Notifications.cancelScheduledNotificationAsync(id);

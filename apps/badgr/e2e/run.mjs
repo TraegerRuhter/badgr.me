@@ -23,7 +23,7 @@ for (const { name, f, where } of tests) {
     console.log(`✓ ${name} (${((Date.now() - at) / 1000).toFixed(1)}s)`);
   } catch (e) {
     bad++;
-    console.log(`✗ ${name}\n    ${String(e.message ?? e).split('\n').slice(0, 9).join('\n    ')}\n    ${(e.stack ?? '').split('\n').find((l) => l.includes('.e2e.mjs'))?.trim() ?? ''}`);
+    console.log(`✗ ${name}\n    ${String(e.message ?? e).split('\n').slice(0, 40).join('\n    ')}\n    ${(e.stack ?? '').split('\n').find((l) => l.includes('.e2e.mjs'))?.trim() ?? ''}`);
   }
   for (const g of ends) await g().catch(() => {});
 }

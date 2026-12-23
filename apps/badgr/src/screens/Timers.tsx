@@ -111,7 +111,7 @@ const TimerRow = memo(function TimerRow({ timer, expanded, onExpand }: { timer: 
           <View style={styles.drawer}>
             <View style={styles.line}>
               {timer.kind !== 'up' && <Key label={plus} onPress={() => moreTime(timer.id)} style={styles.grid} />}
-              {timer.kind !== 'up' && !over && <Key label={plus.replace('+', '−')} say={`Take off ${plus.slice(1)}`} onPress={() => moreTime(timer.id, true)} style={styles.grid} />}
+              {timer.kind !== 'up' && !over && <Key label={plus.replace('+', '−')} say={`${plus.replace('+', '−')}, take it off`} onPress={() => moreTime(timer.id, true)} style={styles.grid} />}
               {timer.kind === 'queue' && !over && <Key label="Next" onPress={() => nextStep(timer.id)} style={styles.grid} />}
               <Key label="Reset" onPress={() => rewind(timer.id)} disabled={v.state === 'ready'} style={styles.grid} />
             </View>

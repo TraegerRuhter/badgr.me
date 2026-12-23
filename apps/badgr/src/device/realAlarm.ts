@@ -1,8 +1,26 @@
-import type { Alert, Doc, FreshLine, Settings } from '@alarmed/core';
+/** The phone's own alarm system (AlarmKit, iOS 26 and later): rings with the ringer off and through Focus. */
+import { requireOptionalNativeModule } from 'expo';
+import { alertMelody, alertText, phoneSound, type Alert, type Doc, type FreshLine, type Settings } from '@alarmed/core';
 
-/** The phone's own alarm system. Filled in by the native module; without it the switch says so. */
-export const hasRealAlarms = (): boolean => false;
-export async function askRealAlarms(): Promise<boolean> {
-  return false;
+interface Native {
+  state(): 'yes' | 'no' | 'ask' | 'never';
+  ask(): Promise<'yes' | 'no' | 'ask' | 'never'>;
+  arm(alarms: { key: string; at: number; title: string; sound: string | null }[]): Promise<string[]>;
 }
-export async function armReal(_alerts: Alert[], _doc: Doc, _s: Settings, _fresh: Record<string, FreshLine>): Promise<void> {}
+const native = requireOptionalNativeModule<Native>('RealAlarm');
+
+export const hasRealAlarms = (): boolean => native !== null && native.state() !== 'never';
+export const askRealAlarms = async (): Promise<boolean> => (native ? (await native.ask()) === 'yes' : false);
+
+/** The ones the phone took. Those don't need a noise from their notification as well. */
+export async function armReal(alerts: Alert[], doc: Doc, s: Settings, fresh: Record<string, FreshLine>): Promise<ReadonlySet<string>> {
+  if (!native || native.state() === 'never') return new Set();
+  try {
+    return new Set(await native.arm(alerts.map((a) => {
+      const tune = alertMelody(a, doc, s);
+      return { key: a.key, at: a.at, title: alertText(a, doc, s, fresh).title, sound: (tune && phoneSound(tune, s)) || null };
+    })));
+  } catch {
+    return new Set();
+  }
+}

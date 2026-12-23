@@ -63,7 +63,7 @@ test('snoozing from the ringing screen comes back when it said', async ({ engine
   const { page } = await start({ engine, now, onEnd, doc: one() });
   await page.clock.runFor(2 * M + 1_000);
   await ring(page).waitFor();
-  await button(page, /^Snooze 30 min/).click();
+  await button(page, /^30 min .*snooze$/).click();
   const r = await until('snoozed', async () => { const x = await byTitle(page, 'Feed the cat'); return x.snoozedUntil && x; });
   assert.equal(r.snoozes, 1);
   assert.equal(r.dueAt, new Date(now + 2 * M).toISOString(), 'the schedule itself moved');
@@ -89,7 +89,7 @@ test('nudge, pause, copy, delete, and out of the trash again', async ({ engine, 
   const { page } = await start({ engine, now, onEnd });
   const before = Date.parse((await byTitle(page, 'Switch the laundry')).dueAt);
   await button(page, /^Switch the laundry/).click();
-  await button(page, 'Later by 5m').click();
+  await button(page, '+5m, later').click();
   await until('nudged', async () => Date.parse((await byTitle(page, 'Switch the laundry')).dueAt) === before + 5 * M);
   await button(page, 'Pause', { exact: true }).click();
   await until('paused', async () => (await byTitle(page, 'Switch the laundry')).pausedAt);

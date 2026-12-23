@@ -16,7 +16,7 @@ export function Rule({ label, value, open, onToggle, children, off }: { label: s
   const t = useTheme();
   return (
     <View style={{ borderBottomWidth: 1, borderBottomColor: t.color.line }}>
-      <Pressable role="button" aria-expanded={open} aria-label={`${label}: ${value}`} onPress={() => { feel('tap'); onToggle(); }} style={styles.rule}>
+      <Pressable role="button" aria-expanded={open} onPress={() => { feel('tap'); onToggle(); }} style={styles.rule}>
         <T weight="strong" size="head">{label}</T>
         <T ink={open ? 'text' : 'quiet'} style={[styles.value, off && { opacity: 0.75 }]} numberOfLines={open ? 4 : 2}>{value}</T>
         <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}><Icon name="chevron" size={18} color={t.color.quiet} /></View>

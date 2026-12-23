@@ -95,6 +95,15 @@ describe("quick add: repeats, nags and the rest", () => {
     ["meditate every morning", ["meditate", "15 08:00", "Every day"]],
   ])("%s", (text, want) => expect(say(text)).toEqual(want));
 
+  it("reads the example in the README", () => {
+    expect(p("trash every tue 7pm nag 5m")).toMatchObject({ title: "trash", repeat: { unit: "week", days: [2] }, nag: { mode: "on", everyMin: 5 } });
+  });
+  it("reads short nagging, and leaves words that only look like it", () => {
+    expect(p("oven 5pm nag 90 sec")).toMatchObject({ title: "oven nag 90 sec", nag: null });
+    expect(p("oven 5pm nag me 2h 4x")).toMatchObject({ title: "oven", nag: { everyMin: 120, times: 4 } });
+    expect(p("nag mom 5pm")).toMatchObject({ title: "nag mom", nag: null });
+    expect(p("oven 5pm nag every hour")).toMatchObject({ title: "oven", nag: { everyMin: 60 } });
+  });
   it("reads nagging", () => {
     expect(p("oven 5pm nag me every 2 min").nag).toMatchObject({ mode: "on", everyMin: 2, times: null });
     expect(p("oven 5pm bug me every 10 minutes 3 times")).toMatchObject({ title: "oven", nag: { everyMin: 10, times: 3 } });

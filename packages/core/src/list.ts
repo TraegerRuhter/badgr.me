@@ -115,7 +115,8 @@ export interface Row {
 }
 
 export function row(r: Reminder, doc: Pick<Doc, "categories">, s: Settings, now: number): Row {
-  const t = fireTime(r);
+  // Once it's done, when you did it is worth more than when it was due.
+  const t = ms(r.completedAt) ?? fireTime(r);
   const w = words(s);
   const late = t !== null && t <= now && !r.completedAt;
   const clock = t === null ? { digits: "", suffix: "" } : clockParts(minuteOfDay(t), s);
@@ -150,7 +151,7 @@ export function row(r: Reminder, doc: Pick<Doc, "categories">, s: Settings, now:
     checklist: list,
     color: cat?.color ?? null,
     notes: s["list.notes"] && !list ? (r.notes.split("\n").find((l) => l.trim()) ?? "") : "",
-    spoken: [r.title, t === null ? "no date" : sayWhen(t, now, s), late ? sayAway(t as number, now) : "", ...facts, cat?.name ?? "", list ? `${list.done} of ${list.total} checked` : ""].filter(Boolean).join(", "),
+    spoken: [r.title, t === null ? "no date" : `${r.completedAt ? "done " : ""}${sayWhen(t, now, s)}`, late ? sayAway(t as number, now) : "", ...facts, cat?.name ?? "", list ? `${list.done} of ${list.total} checked` : ""].filter(Boolean).join(", "),
   };
 }
 

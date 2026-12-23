@@ -4,6 +4,7 @@ import math
 import os
 import random
 import struct
+import subprocess
 import wave
 
 SR = 22050
@@ -63,6 +64,16 @@ def write_wav(name: str, buf, loud=0.9):
         wf.setsampwidth(2)
         wf.setframerate(SR)
         wf.writeframes(pcm)
+
+
+def longer(name: str):
+    """Repeats for the lock screen, where a notification plays its file once. iOS stops at 30 seconds."""
+    with wave.open(os.path.join(OUT, f"{name}.wav"), "rb") as wf:
+        once = wf.readframes(wf.getnframes()) + b"\0\0" * int(SR * 0.25)
+    whole = max(1, int(28 * SR * 2 / len(once)))
+    for tag, times in (("2", min(2, whole)), ("4", min(4, whole)), ("long", whole)):
+        path = os.path.join(OUT, f"{name}-{tag}.caf")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "s16le", "-ar", str(SR), "-ac", "1", "-i", "-", "-c:a", "adpcm_ima_qt", "-bitexact", path], input=once * times, check=True)
 
 
 def build_all():
@@ -209,6 +220,8 @@ def build_all():
     }
     for name, fn in melodies.items():
         write_wav(name, render(fn), 0.35 if name == "tick" else 0.9)
+        if name != "tick":
+            longer(name)
     print(f"Generated {len(melodies)} WAV sounds in {OUT}")
 
 

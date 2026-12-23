@@ -56,7 +56,7 @@ function Drawer({ r }: { r: Reminder }) {
           {([-1, 1] as const).map((dir) => (
             <View key={dir} style={styles.line}>
               {nudges.map((m, i) => (
-                <Nudge key={`${dir}${m}${i}`} label={`${dir < 0 ? '−' : '+'}${sayShort(m)}`} say={`${dir < 0 ? 'Earlier' : 'Later'} by ${sayShort(m)}`} onPress={() => shift([r.id], dir * m)} />
+                <Nudge key={`${dir}${m}${i}`} label={`${dir < 0 ? '−' : '+'}${sayShort(m)}`} say={`${dir < 0 ? '−' : '+'}${sayShort(m)}, ${dir < 0 ? 'earlier' : 'later'}`} onPress={() => shift([r.id], dir * m)} />
               ))}
               {dir < 0 ? <Key label="Edit" onPress={() => edit(r.id)} style={styles.gridKey} /> : <Key label="Notes" onPress={() => openNotes(r.id)} style={styles.gridKey} />}
             </View>

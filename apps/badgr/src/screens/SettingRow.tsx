@@ -36,7 +36,7 @@ export const SettingRow = memo(function SettingRow({ id, from }: { id: SettingKe
   const v = s[id];
   const set = (x: unknown) => setting(id, x as Settings[typeof id]);
   const reset = changed ? (
-    <Pressable role="button" aria-label={`Reset ${d.label} to ${sayValue(id, DEFAULTS)}`} onPress={() => { feel('tick'); set(DEFAULTS[id]); }} hitSlop={6} style={styles.reset}>
+    <Pressable role="button" aria-label={`Reset to ${sayValue(id, DEFAULTS)}: ${d.label}`} onPress={() => { feel('tick'); set(DEFAULTS[id]); }} hitSlop={6} style={styles.reset}>
       <Icon name="reopen" size={14} color={t.color.accent} />
       <T size="small" weight="strong" ink="accent">Reset to {sayValue(id, DEFAULTS)}</T>
     </Pressable>
