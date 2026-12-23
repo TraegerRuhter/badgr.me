@@ -1,6 +1,6 @@
 # Design research, and what each piece changed
 
-Ten collections, read in December 2026. Each entry says what it argues and what badgr does about it.
+Ten collections, read in December 2026. Each entry says what it argues and what badgr.me does about it.
 A rule that changed nothing isn't listed.
 
 ## 1. Apple Human Interface Guidelines
@@ -15,7 +15,7 @@ A rule that changed nothing isn't listed.
 - At most four actions, short and in title case → Done, the default snooze, and at most two more.
 - Don't put private text on a lock screen → `alerts.private`.
 - A badge is for a count, nothing else → `alerts.badge` counts what's late.
-- Translucent material belongs to bars, never content → badgr uses none; solid surfaces keep text readable at every contrast setting.
+- Translucent material belongs to bars, never content → badgr.me uses none; solid surfaces keep text readable at every contrast setting.
 - Haptics are short, match something visible, and can be turned off → `sound.haptics`, `sound.strength`.
 - Edit in place rather than sending people to another screen → the date and time pickers open inside the editor.
 

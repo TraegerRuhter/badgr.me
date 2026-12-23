@@ -144,14 +144,14 @@ describe("by file", () => {
     await importDoc(b.ctx, text);
     expect(b.titles()).toEqual(["carried by hand"]);
   });
-  it("still opens a badgr 1 snapshot", async () => {
+  it("still opens a badgr.me 1 snapshot", async () => {
     const b = await device("browser");
-    const old = await sealWith(toVaultRecord(vault), nobleAead(vault.dataKey), [makeTask({ title: "from badgr 1" })], 3n);
+    const old = await sealWith(toVaultRecord(vault), nobleAead(vault.dataKey), [makeTask({ title: "from badgr.me 1" })], 3n);
     await importDoc(b.ctx, armor(old));
-    expect(b.titles()).toEqual(["from badgr 1"]);
+    expect(b.titles()).toEqual(["from badgr.me 1"]);
   });
   it("says so when the contents aren't a document", () => {
-    expect(() => decodeDoc('{"badgr":2}\n{"nope":1}', T)).toThrow(/isn't a badgr document/);
+    expect(() => decodeDoc('{"badgr":2}\n{"nope":1}', T)).toThrow(/isn't a badgr.me document/);
     expect(decodeDoc(encodeDoc(emptyDoc(T)), T)).toEqual(emptyDoc(T));
   });
 });

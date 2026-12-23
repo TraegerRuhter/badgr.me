@@ -14,11 +14,11 @@ export class Crash extends Component<{ children: ReactNode }, { error: Error | n
     if (!error) return this.props.children;
     return (
       <View style={styles.box}>
-        <Text style={styles.big}>Something in badgr broke.</Text>
+        <Text style={styles.big}>Something in badgr.me broke.</Text>
         <Text style={styles.text}>Your reminders are safe on this device.</Text>
         <Text selectable style={styles.code}>{error.message}</Text>
         <Pressable role="button" style={styles.key} onPress={() => this.setState({ error: null })}><Text style={styles.keyText}>Try again</Text></Pressable>
-        <Pressable role="button" style={styles.key} onPress={() => void giveFile('badgr-rescue.json', JSON.stringify(get().doc), 'application/json')}><Text style={styles.keyText}>Save a copy</Text></Pressable>
+        <Pressable role="button" style={styles.key} onPress={() => void giveFile('badgr.me-rescue.json', JSON.stringify(get().doc), 'application/json')}><Text style={styles.keyText}>Save a copy</Text></Pressable>
       </View>
     );
   }

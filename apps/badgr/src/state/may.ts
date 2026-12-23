@@ -1,4 +1,4 @@
-/** Whether badgr may notify, kept in one place so every screen hears the moment it changes. */
+/** Whether badgr.me may notify, kept in one place so every screen hears the moment it changes. */
 import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { askPermission, permission, type Permission } from '../device/notify';

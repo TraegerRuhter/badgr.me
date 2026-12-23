@@ -1,4 +1,4 @@
-/** The service worker is the only thing awake when badgr is closed, so it gets tested on its own. */
+/** The service worker is the only thing awake when badgr.me is closed, so it gets tested on its own. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
@@ -70,10 +70,10 @@ describe('the service worker', () => {
   it('says something is due even when it can’t read what', async () => {
     const w = await worker();
     await w.fire('push', { data: { text: () => 'rubbish' } });
-    expect(w.shown[0].title).toBe('badgr');
+    expect(w.shown[0].title).toBe('badgr.me');
     expect(w.shown[0].o.body).toMatch(/Something is due/);
   });
-  it('stays out of the way while badgr is on screen, except where iPhones insist', async () => {
+  it('stays out of the way while badgr.me is on screen, except where iPhones insist', async () => {
     const page = [{ visibilityState: 'visible' }];
     const a = await worker(page);
     await a.fire('push', { data: { text: () => 'x' } });

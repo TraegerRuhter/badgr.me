@@ -1,4 +1,4 @@
-# badgr home
+# badgr.me home
 
 A small server for two jobs the browser can't do alone. It has no dependencies and no database.
 

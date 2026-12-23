@@ -73,40 +73,40 @@ export function Checkup({ onClose, under }: { onClose: () => void; under: boolea
   if (unsaved) list.push({ id: 'full', ok: false, title: 'No room to save', text: 'Delete some backups, or free up space on this device.', fix: { label: 'Backups', run: () => open({ kind: 'backups' }) } });
   if (may) {
     list.push(
-      may === 'yes' ? { id: 'may', ok: true, title: 'badgr may notify you', text: held !== null ? `Your phone is holding ${held} ${held === 1 ? 'alarm' : 'alarms'}${out !== null && soon === null ? `, enough until ${sayThen(out, now, s)}` : ''}.` : 'Allowed.' }
-      : may === 'ask' ? { id: 'may', ok: false, title: 'badgr may not notify you yet', text: 'Without it, alarms only ring while badgr is open.', fix: { label: 'Allow', run: () => void askMay().then(look) } }
+      may === 'yes' ? { id: 'may', ok: true, title: 'badgr.me may notify you', text: held !== null ? `Your phone is holding ${held} ${held === 1 ? 'alarm' : 'alarms'}${out !== null && soon === null ? `, enough until ${sayThen(out, now, s)}` : ''}.` : 'Allowed.' }
+      : may === 'ask' ? { id: 'may', ok: false, title: 'badgr.me may not notify you yet', text: 'Without it, alarms only ring while badgr.me is open.', fix: { label: 'Allow', run: () => void askMay().then(look) } }
       : may === 'no' ? { id: 'may', ok: false, title: 'Notifications are blocked', text: WEB ? 'Your browser remembers a “no”. Change it in the site settings, by the address.' : 'Turn them on in the phone’s Settings.', fix: WEB ? undefined : { label: 'Settings', run: openPhoneSettings } }
-      : { id: 'may', ok: false, title: 'This browser can’t notify', text: 'On an iPhone, add badgr to the Home Screen first: Share, then Add to Home Screen.' },
+      : { id: 'may', ok: false, title: 'This browser can’t notify', text: 'On an iPhone, add badgr.me to the Home Screen first: Share, then Add to Home Screen.' },
     );
   }
   if (WEB && push && may === 'yes') {
     list.push(
-      push === 'on' ? { id: 'push', ok: true, title: 'Rings when badgr is closed', text: 'Your home server has the next alarms, sealed.' }
-      : push === 'install' ? { id: 'push', ok: false, title: 'Only rings while it’s open', text: 'Add badgr to the Home Screen and open it from there: Share, then Add to Home Screen.' }
+      push === 'on' ? { id: 'push', ok: true, title: 'Rings when badgr.me is closed', text: 'Your home server has the next alarms, sealed.' }
+      : push === 'install' ? { id: 'push', ok: false, title: 'Only rings while it’s open', text: 'Add badgr.me to the Home Screen and open it from there: Share, then Add to Home Screen.' }
       : push === 'unsupported' ? { id: 'push', ok: false, title: 'Only rings while it’s open', text: 'This browser can’t be woken up from outside.' }
-      : push === 'noserver' ? { id: 'push', ok: false, title: 'Only rings while it’s open', text: 'No home server answered, and that’s what does the ringing when badgr is closed.', fix: { label: 'Set it', run: toSetting('sync.url') } }
+      : push === 'noserver' ? { id: 'push', ok: false, title: 'Only rings while it’s open', text: 'No home server answered, and that’s what does the ringing when badgr.me is closed.', fix: { label: 'Set it', run: toSetting('sync.url') } }
       : { id: 'push', ok: false, title: 'Only rings while it’s open', text: 'Ringing when closed is switched off.', fix: { label: 'Turn it on', run: () => { setting('alerts.push', true); setTimeout(() => void look(), 1500); } } },
     );
   }
   if (WEB && !canHear()) list.push({ id: 'sound', ok: null, title: 'No sound until you touch the page', text: 'Browsers keep pages quiet until then.', fix: { label: 'Wake it', run: () => void wakeSound().then(look) } });
-  if (soon !== null) list.push({ id: 'room', ok: null, title: `Open badgr by ${sayThen(soon, now, s)}`, text: 'iPhones hold 64 alarms at a time, and you have plenty. Opening badgr sets the next ones. It asks you to if you forget.' });
-  if (!WEB && hasRealAlarms() && !s['alerts.real']) list.push({ id: 'real', ok: null, title: 'Silent mode silences alarms', text: 'badgr can use the phone’s real alarms instead.', fix: { label: 'Use them', run: () => void askRealAlarms().then((ok) => ok && setting('alerts.real', true)) } });
+  if (soon !== null) list.push({ id: 'room', ok: null, title: `Open badgr.me by ${sayThen(soon, now, s)}`, text: 'iPhones hold 64 alarms at a time, and you have plenty. Opening badgr.me sets the next ones. It asks you to if you forget.' });
+  if (!WEB && hasRealAlarms() && !s['alerts.real']) list.push({ id: 'real', ok: null, title: 'Silent mode silences alarms', text: 'badgr.me can use the phone’s real alarms instead.', fix: { label: 'Use them', run: () => void askRealAlarms().then((ok) => ok && setting('alerts.real', true)) } });
   if (places && where && where !== 'always') {
     list.push({
-      id: 'where', ok: where === 'open' && WEB ? null : false, title: where === 'open' ? 'Places only work while it’s open' : 'badgr can’t see where you are',
+      id: 'where', ok: where === 'open' && WEB ? null : false, title: where === 'open' ? 'Places only work while it’s open' : 'badgr.me can’t see where you are',
       text: where === 'open' ? (WEB ? 'A web page can’t watch for places in the background. The phone app can.' : 'Choose Always for location in the phone’s Settings.') : 'Reminders at places need it.',
       fix: where === 'ask' ? { label: 'Allow', run: () => void askWhere().then(() => { arm(0); void look(); }) } : WEB ? undefined : { label: 'Settings', run: openPhoneSettings },
     });
   }
   if (lost.length) list.push({ id: 'pin', ok: false, title: `${lost.length === 1 ? `${lost[0].name} has` : `${lost.length} places have`} no pin`, text: 'They came in with a name but no spot on the map, so they can’t ring.', fix: { label: 'Put it in', run: () => open({ kind: 'place', draft: lost[0], isNew: false }) } });
-  if (kept === false) list.push({ id: 'keep', ok: null, title: 'The browser might clear this out', text: 'If it runs low on space, or you don’t visit for a while. Installing badgr, or syncing, prevents that.' });
+  if (kept === false) list.push({ id: 'keep', ok: null, title: 'The browser might clear this out', text: 'If it runs low on space, or you don’t visit for a while. Installing badgr.me, or syncing, prevents that.' });
   if (sync.vault) list.push({ id: 'sync', ok: sync.trouble === null, title: sync.trouble ? 'Sync is stuck' : 'Sync is working', text: sync.trouble ?? (sync.lastAt ? `Last at ${sayThen(sync.lastAt, now, s)}.` : 'About to go.'), fix: sync.trouble ? { label: 'Look', run: () => open({ kind: 'sync' }) } : undefined });
 
   const bad = list.filter((x) => x.ok === false).length;
   const test = () => {
     commit(null, (d, n) => put(d, 'reminders', newReminder(n, { id: TEST, title: 'Testing, testing', notes: 'If you can see this, it works.', dueAt: iso(n + 10 * SEC), nag: { mode: 'off', everyMin: 5, times: 1, escalate: 'none', until: null }, source: 'test' }), n));
     arm(0);
-    say('Coming in 10 seconds. Close badgr to try it for real.', { ms: 9_000 });
+    say('Coming in 10 seconds. Close badgr.me to try it for real.', { ms: 9_000 });
   };
   return (
     <Sheet title="Check-up" onClose={onClose} under={under} short footer={<Key label="Ring me in 10 seconds" icon="bell" tone="accent" onPress={test} style={{ flex: 1, minHeight: 50 }} testID="test-alarm" />}>

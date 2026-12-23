@@ -75,7 +75,7 @@ export function Sync({ onClose, under }: { onClose: () => void; under: boolean }
     say('In. Your devices will keep up with each other now.');
   });
   const saveFile = () => run(async () => {
-    const how = await giveFile(`badgr-${new Date().toISOString().slice(0, 10)}.badgr`, await sealedFile(), 'text/plain');
+    const how = await giveFile(`badgr.me-${new Date().toISOString().slice(0, 10)}.badgr`, await sealedFile(), 'text/plain');
     if (how === 'saved') say('Saved to your downloads. It’s locked with your passphrase.');
   });
   const openFile = () => run(async () => {

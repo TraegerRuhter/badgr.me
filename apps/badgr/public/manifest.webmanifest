@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "badgr",
-  "short_name": "badgr",
+  "name": "badgr.me",
+  "short_name": "badgr.me",
   "description": "Reminders that don't let it go.",
   "start_url": "./",
   "scope": "./",

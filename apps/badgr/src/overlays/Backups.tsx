@@ -33,7 +33,7 @@ export function Backups({ onClose, under }: { onClose: () => void; under: boolea
   const out = async () => {
     const day = new Date().toISOString().slice(0, 10);
     // Passwords and addresses belong to this device. They don't go in a file you might send someone.
-    const how = await giveFile(`badgr-${day}.json`, JSON.stringify(shareable(get().doc, true), null, 1), 'application/json');
+    const how = await giveFile(`badgr.me-${day}.json`, JSON.stringify(shareable(get().doc, true), null, 1), 'application/json');
     if (how === 'saved') say('Saved to your downloads.');
   };
   const pick = async () => {

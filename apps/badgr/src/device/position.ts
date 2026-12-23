@@ -1,4 +1,4 @@
-/** Places on the phone: iOS watches the circles by itself, even with badgr closed. */
+/** Places on the phone: iOS watches the circles by itself, even with badgr.me closed. */
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import type { Place, Settings } from '@alarmed/core';
@@ -16,7 +16,7 @@ const WATCHED = 'badgr.watched';
 let tell: ((placeId: string, inside: boolean) => void) | null = null;
 const early: [string, boolean][] = [];
 
-// Has to be here, not in a component: iOS may start badgr just to deliver this.
+// Has to be here, not in a component: iOS may start badgr.me just to deliver this.
 TaskManager.defineTask<{ eventType: Location.GeofencingEventType; region: Location.LocationRegion }>(TASK, async ({ data, error }) => {
   const id = data?.region?.identifier;
   if (error || !id) return;

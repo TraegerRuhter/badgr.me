@@ -1,4 +1,4 @@
-# badgr 2 — the merge
+# badgr.me 2 — the merge
 
 **What this is.** badgr.me and the Alarmed rebuild become one app. One Expo codebase
 (`apps/badgr`) produces the iPhone app and the web app; one tested engine
@@ -6,7 +6,7 @@
 
 ## 1. Why one codebase
 
-There were four UIs (badgr web, badgr mobile, Alarmed web, Alarmed iPhone) and three
+There were four UIs (badgr.me web, badgr.me mobile, Alarmed web, Alarmed iPhone) and three
 schedulers. They had already drifted: the same reminder fired differently depending
 on where you opened it. One UI means parity by construction, and it means the real
 screens can be rendered and tested in a browser here, which the old mobile app never was.
@@ -19,7 +19,7 @@ or is designed out.
 | # | Where | Defect | What the user saw |
 | --- | --- | --- | --- |
 | A1 | Alarmed, both | Snooze overwrote the due time | Snooze a daily 9:00 for 15 min and it is a daily 9:15 forever |
-| A2 | Alarmed, both; badgr | Monthly clamps and forgets | The 31st becomes the 28th after February, for good |
+| A2 | Alarmed, both; badgr.me | Monthly clamps and forgets | The 31st becomes the 28th after February, for good |
 | A3 | Alarmed web | `inside` map updated inside the per-reminder loop | Two reminders at one place: only the first ever fires |
 | A4 | Alarmed web | Overlay keeps only the last alert of a tick | Three alarms at 9:00, two vanish |
 | A5 | Alarmed web | Anything >90 s late is marked fired, silently | Laptop asleep at alarm time: no alarm, no trace |
@@ -38,10 +38,10 @@ or is designed out.
 | A18 | Alarmed, both | Delete is immediate and permanent | One wrong tap |
 | A19 | Alarmed web | Two tabs both write the whole file | Last tab wins, edits lost, alarms double-ring |
 | A20 | Alarmed iPhone | One nag-until-done reminder can take all 64 notification slots | Tomorrow's alarms are never scheduled |
-| B1 | badgr | Snoozes count against the nag cap, including the main alarm | Snooze a "Just once" reminder and it never rings again |
-| B2 | badgr | No Rounds "after I finish" mode | Specified, never built |
-| B3 | badgr | `taskSchema` missing lead time and rounds fields | Validation would drop them |
-| B4 | badgr | Vault carries tasks only | Settings and everything else never sync |
+| B1 | badgr.me | Snoozes count against the nag cap, including the main alarm | Snooze a "Just once" reminder and it never rings again |
+| B2 | badgr.me | No Rounds "after I finish" mode | Specified, never built |
+| B3 | badgr.me | `taskSchema` missing lead time and rounds fields | Validation would drop them |
+| B4 | badgr.me | Vault carries tasks only | Settings and everything else never sync |
 
 ## 3. What decides what
 
@@ -70,9 +70,9 @@ fails to compile if a setting has no probe; the browser suite then drives the re
 
 ## 5. Vocabulary
 
-badgr's words win; the old Alarmed names work in search, and one setting switches the labels back.
+badgr.me's words win; the old Alarmed names work in search, and one setting switches the labels back.
 
-| badgr | Alarmed |
+| badgr.me | Alarmed |
 | --- | --- |
 | Nag | Nag-Me |
 | Rounds | DayMinder |

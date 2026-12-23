@@ -17,14 +17,14 @@ Everything either old app could do, and where it is now. "Tested" means a unit o
 | Repeat end: forever, now, on a date, after a count | Alarmed | Never, This one, On a day, After |
 | AutoComplete | Alarmed | Same, for repeats and for Rounds |
 | Nag-Me: interval, count, until done | both | Nag; also escalation, shrinking gaps, and a day to give up |
-| DayMinder / Rounds: every N, by count, by length, until the end of the day, live preview | both | Rounds; also "after I finish", which badgr specified and never built |
+| DayMinder / Rounds: every N, by count, by length, until the end of the day, live preview | both | Rounds; also "after I finish", which badgr.me specified and never built |
 | Pre-Alarm / Lead Time, with its own melody, sound and message | both | Heads-up |
 | Actionable Snooze, per reminder | both | Same, plus next hour, tonight, tomorrow, custom |
 | Alert Message and Sound per reminder, 19 melodies | Alarmed | Same, 21 sounds |
 | Checklists and notes, auto-reset, auto-view from an alert | Alarmed | Same |
 | Categories with colours | Alarmed | Same |
-| Quick add | badgr | Understands dates, repeats, nags and places as you type |
-| Voices, tones and AI rewrites | badgr | Six voices plus lines you wrote, three speeds of losing patience; AI through your own server |
+| Quick add | badgr.me | Understands dates, repeats, nags and places as you type |
+| Voices, tones and AI rewrites | badgr.me | Six voices plus lines you wrote, three speeds of losing patience; AI through your own server |
 
 ## Places
 
@@ -47,9 +47,9 @@ Everything either old app could do, and where it is now. "Tested" means a unit o
 | --- | --- | --- |
 | Local snapshots, JSON export and import | Alarmed | Backups: automatic, checked before they are restored, undoable |
 | Apple Reminders import with its five options | Alarmed iPhone | Same, and it remembers what it already brought in |
-| Encrypted portable file, passphrase, recovery sheet, rollback guard | badgr | Same format; it now carries everything, not just tasks |
+| Encrypted portable file, passphrase, recovery sheet, rollback guard | badgr.me | Same format; it now carries everything, not just tasks |
 | Old data on the web | both | Read once from either old app at the same address, snapshots included; the originals are never written to or removed |
-| Old data on the iPhone | both | badgr 2 installs beside the old app. Export JSON from Alarmed, then Backups → Open a file |
+| Old data on the iPhone | both | badgr.me 2 installs beside the old app. Export JSON from Alarmed, then Backups → Open a file |
 
 ## Settings
 

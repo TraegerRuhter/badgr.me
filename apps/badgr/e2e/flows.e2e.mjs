@@ -194,7 +194,7 @@ test('places: pin one from a search, then walk there', async ({ assert, onEnd })
 
 test('what went off while it was closed is listed, not lost', async ({ engine, assert, onEnd }) => {
   const { page } = await start({ engine, now, onEnd, storage: { 'badgr.head': 'a', 'badgr.doc.a': JSON.stringify(one({ dueAt: new Date(now - 3 * 60 * M).toISOString(), nag: { mode: 'off' } })), 'badgr.seen': String(now - 5 * 60 * M) } });
-  await page.getByText('1 went off while badgr was closed.').waitFor();
+  await page.getByText('1 went off while badgr.me was closed.').waitFor();
   assert.equal(await ring(page).count(), 0);
   await button(page, 'See').click();
   await button(page, 'Done', { exact: true }).last().click();
@@ -240,7 +240,7 @@ test('backups: make one, change things, go back, and change your mind', async ({
   writeFileSync(join(dir, 'junk.json'), '{"hello":1}');
   const [pick] = await Promise.all([page.waitForEvent('filechooser'), button(page, 'Open a file').click()]);
   await pick.setFiles(join(dir, 'junk.json'));
-  await page.getByText("isn't a badgr or Alarmed backup").waitFor();
+  await page.getByText("isn't a badgr.me or Alarmed backup").waitFor();
 });
 
 test('two tabs agree, and only one makes the noise', async ({ engine, assert, onEnd }) => {
@@ -358,10 +358,10 @@ test('takes over from the old app quietly, and says so when there is a newer one
   await button(page, /^Take the trash/).waitFor();
   await until('our worker takes over', () => page.evaluate(async () => { const k = await caches.keys(); return k.length === 1 && k[0].startsWith('badgr-'); }), 20_000);
   await page.waitForTimeout(600);
-  assert.equal(await page.getByText('There’s a new badgr.').count(), 0);
+  assert.equal(await page.getByText('There’s a new version of badgr.me.').count(), 0);
   age = 'newer';
   await page.evaluate(async () => void (await navigator.serviceWorker.getRegistration()).update());
-  await page.getByText('There’s a new badgr.').waitFor({ timeout: 20_000 });
+  await page.getByText('There’s a new version of badgr.me.').waitFor({ timeout: 20_000 });
   await button(page, 'Use it').click();
   await until('the newer one is running', () => page.evaluate(() => document.querySelector('script[src*="_expo"]')?.getAttribute('src').endsWith('?newer')), 10_000);
   await button(page, /^Take the trash/).waitFor();

@@ -1,4 +1,4 @@
-/** Hands the next alarms to the home server, sealed, so they ring with badgr shut. */
+/** Hands the next alarms to the home server, sealed, so they ring with badgr.me shut. */
 import { alertMelody, alertText, homeServer, planAlerts, wantsPush, type Doc, type FreshLine, type Settings } from '@alarmed/core';
 import { get } from '../state/store';
 import { hello } from './home';

@@ -61,7 +61,7 @@ describe("armor / dearmor", () => {
 
 describe("dearmor fails closed on junk (§9 parser fuzzing)", () => {
   it("rejects a file that isn't ours", () => {
-    expect(() => dearmor("hello world")).toThrow(/Not a badgr sync file/);
+    expect(() => dearmor("hello world")).toThrow(/Not a badgr.me sync file/);
   });
 
   it("rejects a header with no body", () => {
@@ -69,7 +69,7 @@ describe("dearmor fails closed on junk (§9 parser fuzzing)", () => {
   });
 
   it("rejects a wrong version label", () => {
-    expect(() => dearmor("badgr-sync/2\nAAAA")).toThrow(/Not a badgr sync file/);
+    expect(() => dearmor("badgr-sync/2\nAAAA")).toThrow(/Not a badgr.me sync file/);
   });
 
   it("rejects non-alphabet characters rather than skipping them", () => {

@@ -8,7 +8,7 @@ export async function importApple(): Promise<string> {
   const { s } = get();
   const list = importRules(s).list;
   const got = await readApple(list).catch(() => null);
-  if (!got) return 'badgr isn’t allowed to see your Reminders.';
+  if (!got) return 'badgr.me isn’t allowed to see your Reminders.';
   const plan = planImport(got.found, get().doc, s, Date.now());
   if (plan.reminders.length) {
     commit(`${plan.reminders.length} brought in`, (d) => ({ ...d, reminders: [...d.reminders, ...plan.reminders], places: [...d.places, ...plan.places] }));

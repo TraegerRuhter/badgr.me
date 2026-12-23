@@ -37,4 +37,4 @@ const version = hash.digest('hex').slice(0, 12);
 const files = ['./', ...all.filter((f) => !/^icon-(512|mask)\.png$|^apple-touch/.test(f)).map((f) => `./${f}`)];
 writeFileSync(join(dist, 'sw.js'), sw.replace('__VERSION__', version).replace('/*__FILES__*/', files.map((f) => JSON.stringify(f)).join(',')));
 const bytes = all.reduce((n, f) => n + statSync(join(dist, f)).size, 0);
-console.log(`badgr ${version}: ${all.length} files, ${(bytes / 1e6).toFixed(1)} MB`);
+console.log(`badgr.me ${version}: ${all.length} files, ${(bytes / 1e6).toFixed(1)} MB`);

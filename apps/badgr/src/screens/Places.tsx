@@ -47,7 +47,7 @@ export function Places() {
           <View style={[styles.ask, { borderBottomColor: t.color.line }]}>
             <Icon name="here" size={22} color={t.color.accent} />
             <T size="small" style={styles.fill}>
-              {may === 'open' ? 'Works while badgr is open. For the rest, it needs the phone app with location set to Always.' : may === 'no' ? 'Location is switched off for badgr, so places can’t ring.' : may === 'never' ? 'This browser can’t tell badgr where you are.' : 'badgr doesn’t know where you are yet.'}
+              {may === 'open' ? 'Works while badgr.me is open. For the rest, it needs the phone app with location set to Always.' : may === 'no' ? 'Location is switched off for badgr.me, so places can’t ring.' : may === 'never' ? 'This browser can’t tell badgr.me where you are.' : 'badgr.me doesn’t know where you are yet.'}
             </T>
             {may === 'ask' && <Key label="Let it" size="small" onPress={() => void askWhere().then((x) => { setMay(x); arm(0); })} />}
             {may === 'no' && process.env.EXPO_OS !== 'web' && <Key label="Settings" size="small" onPress={openPhoneSettings} />}

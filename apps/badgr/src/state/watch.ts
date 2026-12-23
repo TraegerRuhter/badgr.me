@@ -205,7 +205,7 @@ export function crossedRegion(placeId: string, inside: boolean): void {
 async function wantRealAlarms(): Promise<void> {
   if (await askRealAlarms()) return arm(0);
   setting('alerts.real', false);
-  say(hasRealAlarms() ? 'Your phone said no. Allow alarms for badgr in its Settings.' : 'That needs iOS 26 or newer.', { bad: true });
+  say(hasRealAlarms() ? 'Your phone said no. Allow alarms for badgr.me in its Settings.' : 'That needs iOS 26 or newer.', { bad: true });
 }
 
 export function startWatching(): void {

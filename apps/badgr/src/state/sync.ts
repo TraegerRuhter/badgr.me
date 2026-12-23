@@ -54,7 +54,7 @@ const context = (v: DeviceVault): DocSyncContext => ({
   },
 });
 
-const plain = (e: unknown): string => (e instanceof SyncHttpError && e.status === 404 ? 'That address answered, but it isn’t a badgr server.' : e instanceof Error ? e.message : 'Something went wrong.');
+const plain = (e: unknown): string => (e instanceof SyncHttpError && e.status === 404 ? 'That address answered, but it isn’t a badgr.me server.' : e instanceof Error ? e.message : 'Something went wrong.');
 
 const run = createCoalescedRunner(async () => {
   const { s } = get();

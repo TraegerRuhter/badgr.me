@@ -50,7 +50,7 @@ export function PlaceEditor({ draft: from, isNew, then, onClose, under }: { draf
     setBusy('here');
     const at = await whereAmI();
     setBusy(null);
-    if (!at) return setTrouble('Couldn’t find out where you are. Check that badgr may use your location.');
+    if (!at) return setTrouble('Couldn’t find out where you are. Check that badgr.me may use your location.');
     await pinTo(at);
     setFit((n) => n + 1);
   };

@@ -89,7 +89,7 @@ export const REGISTRY = {
   "alerts.timersSound": toggle(2, "alerts", "Timers: play sound", true),
   "alerts.timersNag": toggle(2, "alerts", "Timers: nag until I stop them", false, { words: "nag-me" }),
   "alerts.auto": toggle(3, "alerts", "Ring for ones that finish themselves", true, { words: "include autocomplete items" }),
-  "alerts.push": toggle(2, "alerts", "Ring when badgr is closed", true, { on: "web", local: true, help: "Needs your home server. It only ever sees when, never what.", words: "push notifications background server closed" }),
+  "alerts.push": toggle(2, "alerts", "Ring when badgr.me is closed", true, { on: "web", local: true, help: "Needs your home server. It only ever sees when, never what.", words: "push notifications background server closed" }),
   "alerts.badge": pick(2, "alerts", "Number on the app icon", "late", [
     { value: "late", label: "Late" },
     { value: "today", label: "Late and today" },
@@ -184,7 +184,7 @@ export const REGISTRY = {
   "import.undated": toggle(3, "import", "Bring in ones with no date", true, { on: "ios", local: true, words: "import undated tasks" }),
   "import.places": toggle(3, "import", "Bring in ones with a place", false, { on: "ios", local: true, words: "import location tasks" }),
   "import.delete": toggle(3, "import", "Delete the original afterwards", false, { on: "ios", local: true, words: "delete after import" }),
-  "import.auto": toggle(3, "import", "Import every time I open badgr", false, { on: "ios", local: true, words: "auto import" }),
+  "import.auto": toggle(3, "import", "Import every time I open badgr.me", false, { on: "ios", local: true, words: "auto import" }),
 
   /* --------------------------------------------------------- 4. Are you sure? */
   "alerts.real": toggle(4, "alerts", "Ring through silent mode", false, { on: "ios", local: true, help: "Uses the phone's real alarm system for the main alarm.", words: "alarmkit focus loud break through" }),
@@ -208,7 +208,7 @@ export const REGISTRY = {
   "nag.snoozeCounts": toggle(4, "nag", "Snoozing uses up nags", false, { help: "On: six nags means six in total, however often you snooze.", words: "budget cap" }),
   "nag.budget": num(4, "nag", "Most nags one reminder can queue", 20, "count", [1, 2, 3, 5, 8, 10, 15, 20, 30, 40], { words: "per task cap slots" }),
   "alerts.slots": num(4, "alerts", "Alarms to keep queued", 60, "count", [4, 8, 16, 24, 32, 40, 48, 56, 60, 64], { help: "iPhones allow 64 at once.", words: "global budget limit" }),
-  "alerts.refill": toggle(4, "alerts", "Warn me when the queue runs dry", true, { help: "One last alert asking you to open badgr so it can line up more.", words: "refill" }),
+  "alerts.refill": toggle(4, "alerts", "Warn me when the queue runs dry", true, { help: "One last alert asking you to open badgr.me so it can line up more.", words: "refill" }),
   "voice.ai": toggle(4, "voice", "Ask an AI for fresh insults", false, { help: "Only after a snooze. Sends that reminder's title to your server.", words: "ai rewrites llm" }),
   "voice.aiUrl": text(4, "voice", "AI server", { check: "url", placeholder: "https://…/v1/nag-copy", local: true, words: "nag-ai endpoint" }),
   "voice.aiKey": text(4, "voice", "AI server password", { secret: true, local: true, words: "nag-ai shared secret" }),
@@ -218,7 +218,7 @@ export const REGISTRY = {
     { value: "roomy", label: "Roomy" },
   ], { words: "density compact spacing" }),
   "look.font": pick(4, "look", "Letters", "badgr", [
-    { value: "badgr", label: "Badgr" },
+    { value: "badgr", label: "badgr.me" },
     { value: "phone", label: "The phone's own" },
     { value: "legible", label: "Extra legible" },
     { value: "mono", label: "Typewriter" },

@@ -49,7 +49,7 @@ Set `BADGR_BASE=/some/path` when building for a site that isn't at the root of i
 
 The **iPhone** workflow builds an unsigned `.ipa` on a Mac runner. Download it from the run's
 artifacts and install it with SideStore or AltStore, which sign it with your own free Apple ID. On
-iOS 26 and later, badgr can use real alarms that ring through silent mode.
+iOS 26 and later, badgr.me can use real alarms that ring through silent mode.
 
 ## On the web
 

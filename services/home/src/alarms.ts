@@ -1,4 +1,4 @@
-/** Rings phones that have badgr shut. Holds times and sealed messages, and can't read a word of them. */
+/** Rings phones that have badgr.me shut. Holds times and sealed messages, and can't read a word of them. */
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createHash } from "node:crypto";

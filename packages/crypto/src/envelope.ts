@@ -122,7 +122,7 @@ export function encodeHeader(h: EnvelopeHeader): Uint8Array {
 export function decodeHeader(blob: Uint8Array): EnvelopeHeader {
   if (blob.length < HEADER_BYTES) throw new Error("Envelope is shorter than its header");
   for (let i = 0; i < MAGIC.length; i++) {
-    if (blob[OFF.magic + i] !== MAGIC[i]) throw new Error("Not a badgr sync envelope");
+    if (blob[OFF.magic + i] !== MAGIC[i]) throw new Error("Not a badgr.me sync envelope");
   }
   const version = blob[OFF.version];
   if (version !== FORMAT_VERSION) {
@@ -243,7 +243,7 @@ export function unlockWithRecoveryCode(blob: Uint8Array, code: string): VaultKey
   };
 
   try {
-    // Only authentication matters here; what's inside may be tasks or a badgr 2 document.
+    // Only authentication matters here; what's inside may be tasks or a badgr.me 2 document.
     gcm(vault.dataKey, h.payloadNonce, blob.slice(0, HEADER_BYTES)).decrypt(blob.slice(HEADER_BYTES));
   } catch {
     throw new Error(
@@ -395,7 +395,7 @@ export async function sealWith(
 /**
  * The same envelope around any text. The header, padding, nonce and AAD rules
  * do not depend on what is inside, so the payload can change without touching
- * the format: badgr 2 puts a whole document here instead of a task list.
+ * the format: badgr.me 2 puts a whole document here instead of a task list.
  */
 export async function sealTextWith(
   record: VaultRecord,

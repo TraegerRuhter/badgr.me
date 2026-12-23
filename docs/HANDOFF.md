@@ -4,7 +4,7 @@ For someone starting cold. Read this, then `docs/plans/badgr-2.md` for why it is
 
 ## Where things stand
 
-badgr 2 merged two apps: badgr (this repo) and Alarmed (a private rebuild of a discontinued iPhone
+badgr.me 2 merged two apps: badgr.me (this repo) and Alarmed (a private rebuild of a discontinued iPhone
 app). The four old UIs are gone. `apps/badgr` is one Expo app for iPhone and web, and `packages/core`
 makes every decision for both. `docs/parity.md` says where each old feature went.
 

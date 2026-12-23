@@ -17,8 +17,8 @@ import { assertNotRollback } from "./rollback";
 import type { SeqStore } from "./store";
 
 /**
- * badgr 2's payload: everything, not just tasks. A first line that no task
- * list can start with, then the document. Snapshots written by badgr 1 are
+ * badgr.me 2's payload: everything, not just tasks. A first line that no task
+ * list can start with, then the document. Snapshots written by badgr.me 1 are
  * still read, and come out as a document.
  */
 const MARK = '{"badgr":2}\n';
@@ -30,7 +30,7 @@ export function encodeDoc(doc: Doc): string {
 export function decodeDoc(text: string, now: number): Doc {
   if (!text.startsWith(MARK)) return fromTasks(parseNdjson(text), null, now);
   const parsed: unknown = JSON.parse(text.slice(MARK.length));
-  if (!isDoc(parsed)) throw new Error("The vault opened, but what's inside isn't a badgr document");
+  if (!isDoc(parsed)) throw new Error("The vault opened, but what's inside isn't a badgr.me document");
   return cleanDoc(parsed, now);
 }
 

@@ -51,7 +51,7 @@ export async function showNow(a: Alert, text: { title: string; body: string }, s
 }
 
 export async function setBadge(n: number): Promise<void> {
-  document.title = n ? `(${n}) badgr` : 'badgr';
+  document.title = n ? `(${n}) badgr.me` : 'badgr.me';
   try {
     await (n ? navigator.setAppBadge?.(n) : navigator.clearAppBadge?.());
   } catch {

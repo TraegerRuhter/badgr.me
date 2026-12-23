@@ -96,8 +96,8 @@ function Notice() {
   const may = useMay();
   if (unsaved) return <Strip icon="warning" bad text="There's no room to save. Your last change isn't stored." label="Fix it" onPress={() => open({ kind: 'backups' })} />;
   if (s['alerts.paused']) return <Strip icon="mute" bad text="Everything is paused. Nothing will ring." label="Turn it on" onPress={() => setting('alerts.paused', false)} />;
-  if (missed) return <Strip icon="bell" text={`${missed} went off while badgr was closed.`} label="See" onPress={() => open({ kind: 'missed' })} />;
-  if (has && may !== null && may !== 'yes') return <Strip icon="bell" bad={may === 'no'} text={may === 'ask' ? "badgr isn't allowed to notify you yet." : "Notifications are blocked, so it only rings while it's open."} label="Fix it" onPress={() => open({ kind: 'checkup' })} />;
+  if (missed) return <Strip icon="bell" text={`${missed} went off while badgr.me was closed.`} label="See" onPress={() => open({ kind: 'missed' })} />;
+  if (has && may !== null && may !== 'yes') return <Strip icon="bell" bad={may === 'no'} text={may === 'ask' ? "badgr.me isn't allowed to notify you yet." : "Notifications are blocked, so it only rings while it's open."} label="Fix it" onPress={() => open({ kind: 'checkup' })} />;
   return null;
 }
 function Strip({ icon, text, label, onPress, bad }: { icon: IconName; text: string; label: string; onPress: () => void; bad?: boolean }) {

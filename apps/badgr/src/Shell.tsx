@@ -96,7 +96,7 @@ export function Shell() {
       <View style={[styles.fill, wide && styles.across]} aria-hidden={hideBehind || undefined}>
         {wide && (
           <View role="navigation" aria-label="Pages" style={[styles.side, { borderRightColor: t.color.line, paddingTop: inset.top + 20 }]}>
-            <View style={styles.name}>{t.face && <Badger size={34} />}<T size="title" weight="heavy">badgr</T></View>
+            <View style={styles.name}>{t.face && <Badger size={34} />}<T size="title" weight="heavy">badgr.me</T></View>
             {TABS.map((x) => (
               <Key key={x.id} label={x.label} role="tab" on={x.id === tab} tone="plain" onPress={() => goTab(x.id)} style={styles.sideKey} icon={x.icon} size="head" />
             ))}

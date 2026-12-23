@@ -37,7 +37,7 @@ function load(): Doc {
   return fromBefore(now) ?? emptyDoc(now);
 }
 
-/** First run where Alarmed or the first badgr used to live. Their own storage is left as it was. */
+/** First run where Alarmed or the first badgr.me used to live. Their own storage is left as it was. */
 function fromBefore(now: number): Doc | null {
   const parse = (key: string): unknown => {
     try {

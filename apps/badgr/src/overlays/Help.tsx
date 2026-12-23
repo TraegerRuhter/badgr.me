@@ -20,7 +20,7 @@ export function Help({ onClose, under }: { onClose: () => void; under: boolean }
   );
   return (
     <Sheet title="Help" onClose={onClose} under={under} short>
-      <T ink="quiet">The short version: tell badgr something and when. It rings, and it keeps at it until you deal with it.</T>
+      <T ink="quiet">The short version: tell badgr.me something and when. It rings, and it keeps at it until you deal with it.</T>
       <View style={{ marginTop: 8 }}>
         {item('type', 'Just type it', 'It reads times', ['“Trash Tuesday 7pm every week” fills in the rest. So does “call mom tomorrow noon nag every 5 min”, “pills in 20 min”, “dentist Dec 28 9:30 1 day before”.', 'Put # before a category and ! for how much it matters, up to three. It shows what it understood before you save. If it’s wrong, tap “Just the words”.'])}
         {item('row', 'Rows', 'Tap, swipe, hold', ['Tap one to move it, snooze it, edit it. Swipe right when it’s done and left for the rest. Hold to pick several at once.', 'The scratches are how many times it has nagged you.'])}
@@ -28,7 +28,7 @@ export function Help({ onClose, under }: { onClose: () => void; under: boolean }
         {item('rounds', w.rounds, 'Several times a day', ['For pills, water, stretching. It starts at the time you set and comes round every so often: all day, so many times, or for so long.'])}
         {item('heads', w.headsUp, 'A warning first', ['A quieter alert before the real one: ten minutes to leave, a day to buy a card.'])}
         {item('snooze', w.snooze, 'Later, not never', ['It moves only this ring. A daily 9:00 is still 9:00 tomorrow.'])}
-        {item('places', 'Places', 'When you get there', [WEB ? 'In a browser this works while the page is open. The phone app does it in your pocket.' : 'Your phone watches the circle even with badgr closed, if location is set to Always. It can watch twenty places.', 'Circles under 100 metres get missed. 150 is a good size.'])}
+        {item('places', 'Places', 'When you get there', [WEB ? 'In a browser this works while the page is open. The phone app does it in your pocket.' : 'Your phone watches the circle even with badgr.me closed, if location is set to Always. It can watch twenty places.', 'Circles under 100 metres get missed. 150 is a good size.'])}
         {item('timers', 'Timers', 'And queues', ['Tap a number to start one right now. A queue runs steps one after another, for workouts and recipes. Counting up is for “days since”.'])}
         {item('keys', 'Keyboard', 'On a computer', ['N new, / search, 1 to 4 to change page, ? for this, Esc to close, Ctrl or Cmd Z to undo.'])}
         {item('private', 'Who can see this', 'Nobody', ['Everything lives on this device. If you sync, it’s locked with your passphrase before it leaves, and the server can’t open it.', 'Searching for an address asks OpenStreetMap or Apple. The AI voice, if you turn it on, sends that one title to the server you gave it. That’s all of it.'])}

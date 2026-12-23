@@ -1,4 +1,4 @@
-/** The phone's own notifications: the alarms that ring when badgr is closed. */
+/** The phone's own notifications: the alarms that ring when badgr.me is closed. */
 import * as Notifications from 'expo-notifications';
 import { IosAuthorizationStatus } from 'expo-notifications';
 import { AppState, Linking } from 'react-native';
@@ -18,7 +18,7 @@ export interface Tap {
   level: number;
 }
 
-// While badgr is on screen it does its own ringing.
+// While badgr.me is on screen it does its own ringing.
 Notifications.setNotificationHandler({
   handleNotification: async (n) => {
     const ours = typeof (n.request.content.data as { itemId?: unknown } | null)?.itemId === 'string';
@@ -47,7 +47,7 @@ async function category(id: string, actions: Notifications.NotificationAction[])
   }
   return id;
 }
-/** These open the app on purpose: an action that doesn't is lost if the phone had closed badgr. */
+/** These open the app on purpose: an action that doesn't is lost if the phone had closed badgr.me. */
 const opens = { opensAppToForeground: true };
 async function categoryFor(a: Alert, doc: Doc, s: Settings): Promise<string | undefined> {
   if (a.type === 'timer') return a.kind === 'step' ? undefined : category('timer', [{ identifier: 'done', buttonTitle: 'Stop', options: opens }]);
@@ -125,7 +125,7 @@ export async function heldByPhone(): Promise<number | null> {
   return (await Notifications.getAllScheduledNotificationsAsync()).length;
 }
 
-/** Something went off while badgr was in the background and no alarm could be set ahead: a place. */
+/** Something went off while badgr.me was in the background and no alarm could be set ahead: a place. */
 export async function showNow(a: Alert, _text: { title: string; body: string }, s: Settings): Promise<void> {
   if (AppState.currentState === 'active' || a.kind !== 'place' || !want || (await permission()) !== 'yes') return;
   await Notifications.scheduleNotificationAsync({ identifier: a.key, content: await content(a, want.doc, s, want.fresh), trigger: null });

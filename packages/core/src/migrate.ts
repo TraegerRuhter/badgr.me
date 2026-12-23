@@ -147,7 +147,7 @@ export function fromTasks(tasks: readonly Task[], oldSettings: unknown, now: num
   );
 }
 
-/** Anything someone might paste or pick: a badgr 2 backup, an Alarmed backup. Throws in plain words. */
+/** Anything someone might paste or pick: a badgr.me 2 backup, an Alarmed backup. Throws in plain words. */
 export function readBackup(text: string, now: number): Doc {
   let v: unknown;
   try {
@@ -157,5 +157,5 @@ export function readBackup(text: string, now: number): Doc {
   }
   if (isDoc(v)) return cleanDoc(v, now);
   if (isAlarmed(v)) return fromAlarmed(v, now);
-  throw new Error("That file is readable, but it isn't a badgr or Alarmed backup.");
+  throw new Error("That file is readable, but it isn't a badgr.me or Alarmed backup.");
 }

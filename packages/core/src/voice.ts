@@ -87,7 +87,7 @@ function notesText(notes: string): string {
 }
 
 export function alertText(a: Alert, doc: Pick<Doc, "reminders" | "timers" | "places">, s: Settings, fresh: Record<string, FreshLine> = {}): AlertText {
-  if (a.kind === "refill") return { title: "badgr is out of alarms", body: "Your phone only holds so many. Open badgr to line up the rest." };
+  if (a.kind === "refill") return { title: "badgr.me is out of alarms", body: "Your phone only holds so many. Open badgr.me to line up the rest." };
   const hide = s["alerts.private"];
   if (a.type === "timer") {
     const t = doc.timers.find((x) => x.id === a.itemId) as Timer | undefined;

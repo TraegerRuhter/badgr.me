@@ -8,13 +8,13 @@ import { addReminder, addTimer, say } from './ui';
 import { get } from './store';
 import { crossedRegion, startWatching } from './watch';
 
-/** Everything that runs whether or not a screen is showing. iOS may start badgr with none. */
+/** Everything that runs whether or not a screen is showing. iOS may start badgr.me with none. */
 export function startApp(): void {
   startWatching();
   onRegion(crossedRegion);
   void startSync();
   void install();
-  onNewVersion(() => say('There’s a new badgr.', { action: { label: 'Use it', run: reload }, ms: 20_000 }));
+  onNewVersion(() => say('There’s a new version of badgr.me.', { action: { label: 'Use it', run: reload }, ms: 20_000 }));
   void importOnOpen();
   AppState.addEventListener('change', (to) => to === 'active' && void importOnOpen());
   // The first copy is taken straight away: whatever came over from Alarmed is worth keeping as it arrived.

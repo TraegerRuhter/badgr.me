@@ -1,4 +1,4 @@
-/* badgr's service worker: opens without a network, and rings when no page is open.
+/* badgr.me's service worker: opens without a network, and rings when no page is open.
    FILES and VERSION are filled in by scripts/build-web.mjs. */
 const VERSION = '__VERSION__';
 const FILES = [/*__FILES__*/];
@@ -79,7 +79,7 @@ self.addEventListener('push', (e) => {
       m = await unseal(e.data.text());
     } catch {
       // Something is due and we can't say what. Say that much: silence would be worse.
-      m = { title: 'badgr', body: 'Something is due. Open badgr to see what.', tag: 'badgr', silent: false, tap: null };
+      m = { title: 'badgr.me', body: 'Something is due. Open badgr.me to see what.', tag: 'badgr', silent: false, tap: null };
     }
     const pages = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     // It's on screen and already ringing. iPhones insist on a notification anyway, so there it's a quiet one.

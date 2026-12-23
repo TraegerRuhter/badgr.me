@@ -166,7 +166,7 @@ describe("moving in from Alarmed", () => {
     expect(readBackup(JSON.stringify(ALARMED), NOW).reminders).toHaveLength(4);
     expect(readBackup(JSON.stringify(d), NOW)).toEqual(d);
     expect(() => readBackup("{", NOW)).toThrow(/isn't a backup/);
-    expect(() => readBackup('{"reminders":[]}', NOW)).toThrow(/isn't a badgr or Alarmed backup/);
+    expect(() => readBackup('{"reminders":[]}', NOW)).toThrow(/isn't a badgr.me or Alarmed backup/);
   });
   it("copes with a half-empty old file", () => expect(fromAlarmed({ version: 1, reminders: [{ id: "x" }] }, NOW).reminders).toHaveLength(1));
 });

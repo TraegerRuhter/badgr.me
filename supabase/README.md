@@ -1,4 +1,4 @@
-> **Not used by badgr 2.** Encrypted sync through `services/home` or a file replaced this. Kept for anyone still running the old app.
+> **Not used by badgr.me 2.** Encrypted sync through `services/home` or a file replaced this. Kept for anyone still running the old app.
 
 # Supabase setup
 
