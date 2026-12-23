@@ -128,3 +128,15 @@ export function theme(s: Settings, phone: { dark: boolean; reduceMotion: boolean
 
 /** A category colour, made readable on this theme. */
 export const ownColor = (hex: string, t: Theme): string => (/^#[0-9a-f]{6}$/i.test(hex) ? readable(hex, t.color.raised, 3) : t.color.quiet);
+
+/** The burrow: each layer of Settings is a shade further underground. Everything on it stays readable. */
+export function underground(t: Theme, depth: 1 | 2 | 3 | 4 | 5): Theme {
+  if (depth === 1) return t;
+  const c = t.color;
+  const ground = c.dark
+    ? [mix(c.ground, "#5a3818", 0.16), mix(c.ground, "#5a3818", 0.3), mix("#0a0705", "#5a3818", 0.16), "#070403"][depth - 2]
+    : [mix(c.ground, "#b07a3c", 0.1), mix(c.ground, "#b07a3c", 0.18), mix(c.ground, "#8a5a2b", 0.24), mix(c.ground, "#6b4420", 0.3)][depth - 2];
+  const key = mix(ground, c.text, c.dark ? 0.03 : 0.12);
+  const fix = (hex: string) => readable(hex, key, 4.5);
+  return { ...t, color: { ...c, ground, raised: mix(ground, c.text, c.dark ? 0.012 : 0.05), key, line: mix(ground, c.text, c.dark ? 0.05 : 0.2), quiet: fix(c.quiet), accent: fix(c.accent), late: fix(c.late), good: fix(c.good) } };
+}

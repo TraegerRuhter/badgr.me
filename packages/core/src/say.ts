@@ -69,6 +69,18 @@ export function sayDay(t: number, now: number, s: Pick<Settings, "time.order" | 
 
 type WhenSettings = Pick<Settings, "time.clock" | "time.zero" | "time.order" | "time.rollover">;
 export const sayWhen = (t: number, now: number, s: WhenSettings): string => `${sayDay(t, now, s)} ${sayTime(t, s)}`;
+/** The same, inside a sentence: "tomorrow 7:00 PM", and nothing at all for today. */
+export function sayThen(t: number, now: number, s: WhenSettings): string {
+  const day = sayDay(t, now, s);
+  if (day === "Today") return sayTime(t, s);
+  return `${/^(Tomorrow|Yesterday)$/.test(day) ? day.toLowerCase() : day} ${sayTime(t, s)}`;
+}
+/** Short enough for the column under the time. */
+export function sayDayShort(t: number, now: number, s: Pick<Settings, "time.order" | "time.rollover">): string {
+  const day = sayDay(t, now, s);
+  const d = dayOf(t, s) - dayOf(now, s);
+  return d > 1 && d < 7 ? day.slice(0, 3) : d >= 7 || d < -1 ? sayDate(t, now, s, false) : day;
+}
 
 const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
@@ -215,7 +227,7 @@ export function preview(r: Reminder, s: Settings, now: number, show = 4): Previe
   let lastDay = dayOf(now, s);
   const times = found.slice(0, show).map((a) => {
     const day = dayOf(a.at, s);
-    const text = day === lastDay ? sayTime(a.at, s) : sayWhen(a.at, now, s);
+    const text = day === lastDay ? sayTime(a.at, s) : sayThen(a.at, now, s);
     lastDay = day;
     return text;
   });

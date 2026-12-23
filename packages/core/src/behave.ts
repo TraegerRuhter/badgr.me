@@ -179,6 +179,14 @@ const running = (doc: Doc, now: number) => doc.timers.some((t) => isLive(t) && [
 export const stayAwake = (doc: Doc, s: Settings, now: number): boolean => s["timers.awake"] && running(doc, now);
 export const ticking = (doc: Doc, s: Settings, now: number): boolean => s["sound.tick"] && running(doc, now);
 
+/** Where the home server is: the address you gave, or a folder beside the page itself. */
+export function homeServer(s: Settings, pageUrl: string | null): { url: string; headers: Record<string, string> } | null {
+  const own = s["sync.url"].trim().replace(/\/+$/, "");
+  const url = /^https?:\/\//.test(own) ? own : own ? null : pageUrl && /^https?:/.test(pageUrl) ? `${pageUrl.replace(/[?#].*$/, "").replace(/[^/]*$/, "")}api` : null;
+  return url ? { url, headers: s["sync.key"] ? { authorization: `Bearer ${s["sync.key"]}` } : {} } : null;
+}
+export const wantsPush = (s: Settings): boolean => s["alerts.push"] && !s["alerts.paused"];
+
 export const syncRules = (s: Settings) => ({ on: !s["sync.paused"], everyMs: s["sync.every"] * MIN, withSettings: s["sync.settings"] });
 
 export function backupDue(lastAt: number | null, now: number, s: Settings): boolean {

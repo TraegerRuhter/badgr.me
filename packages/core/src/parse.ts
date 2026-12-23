@@ -301,6 +301,8 @@ export function parseEntry(input: string, now: number, s: Settings, doc: Pick<Do
     .replace(/^(?:please )?(?:remind me|don'?t let me forget|remember)(?: to| about)? /i, "")
     .replace(/ (?:at|on|by|and|in|@)$/i, "")
     .trim();
+  // Shown in the order they were typed.
+  out.understood.sort((a, b) => input.indexOf(a.text) - input.indexOf(b.text));
   // Nothing left but a time: the words were the title after all.
   out.title = title || input.trim();
   return out;

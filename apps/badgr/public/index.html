@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <title>badgr</title>
+    <meta name="description" content="Reminders that don't let it go." />
+    <meta name="theme-color" content="#141517" />
+    <meta name="color-scheme" content="dark light" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="./favicon-32.png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="badgr" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <style>
+      html, body { height: 100%; margin: 0; background: #141517; color-scheme: dark; -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
+      body { overflow: hidden; }
+      #root { display: flex; height: 100%; height: 100dvh; flex: 1; }
+      /* Only for the keyboard: a tap or a click never draws a ring. */
+      :focus { outline: none; }
+      :focus-visible { outline: 3px solid #f0a32f; outline-offset: 2px; border-radius: 8px; }
+      [role="dialog"]:focus-visible { outline: none; }
+      [role="button"], [role="switch"], [role="radio"], [role="checkbox"], [role="tab"] { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+      * { scrollbar-width: thin; scrollbar-color: #4a4d54 transparent; }
+      input[type="search"]::-webkit-search-cancel-button { display: none; }
+    </style>
+  </head>
+  <body>
+    <noscript>badgr needs JavaScript to run.</noscript>
+    <div id="root"></div>
+  </body>
+</html>

@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { contrast, hexToOklch, oklch } from "./color";
-import { ownColor, theme } from "./theme";
+import { ownColor, theme, underground } from "./theme";
+import { phoneSound } from "./melodies";
 import { CATEGORY_COLORS } from "./model";
-import { REGISTRY, searchSettings, step } from "./settings";
+import { DEFAULTS, REGISTRY, searchSettings, step } from "./settings";
 import { clockParts, sayAway, sayClock, sayDate, sayDay, sayDuration, sayNag, sayRepeat, sayWhen, setDevice24h } from "./say";
 import { alertText, line, mood } from "./voice";
 import { crossings, metersBetween, planImport, splitMissed, tidyTitle } from "./behave";
@@ -176,5 +177,33 @@ describe("odds and ends", () => {
     for (const g of ["time", "category", "priority", "none"] as const) for (const week of [true, false]) {
       expect(sections(d, S({ "list.group": g, "list.week": week }), NOW).flatMap((x) => x.items)).toHaveLength(7);
     }
+  });
+});
+
+describe("the burrow", () => {
+  it("stays readable all the way down, in every coat", () => {
+    for (const coat of ["badger", "oled", "graphite", "honey", "alarmed"] as const) {
+      for (const mode of ["dark", "light"] as const) {
+        const top = theme({ ...DEFAULTS, "look.coat": coat, "look.mode": mode }, { dark: true, reduceMotion: false });
+        const seen = new Set<string>();
+        for (const depth of [1, 2, 3, 4, 5] as const) {
+          const { color: c } = underground(top, depth);
+          seen.add(c.ground);
+          for (const on of [c.ground, c.raised, c.key]) {
+            expect(contrast(c.text, on), `${coat} ${mode} ${depth} text`).toBeGreaterThanOrEqual(7);
+            for (const ink of [c.quiet, c.accent, c.late]) expect(contrast(ink, on), `${coat} ${mode} ${depth} ${ink} on ${on}`).toBeGreaterThanOrEqual(4.49);
+          }
+        }
+        expect(seen.size).toBe(5);
+      }
+    }
+  });
+});
+
+describe("the sound a locked phone plays", () => {
+  it("comes as close to the number asked for as one file can", () => {
+    const f = (n: number) => phoneSound("chime", { "sound.loops": n });
+    expect([1, 2, 3, 4, 5, 10, 0].map(f)).toEqual(["chime.wav", "chime-2.caf", "chime-4.caf", "chime-4.caf", "chime-long.caf", "chime-long.caf", "chime-long.caf"]);
+    expect(phoneSound("none", { "sound.loops": 1 })).toBe(false);
   });
 });

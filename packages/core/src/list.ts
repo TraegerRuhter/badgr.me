@@ -4,7 +4,7 @@ import { checklistProgress, isChecklist } from "./checklist";
 import { itemAlerts, nagPlan, nagsSoFar, take } from "./engine";
 import type { Category, Doc, Reminder, Timer } from "./model";
 import { isLive, isOpen } from "./model";
-import { clockParts, dayOf, sayAway, sayDate, sayDay, sayDuration, sayHeadsUp, sayRepeat, sayWhen, words } from "./say";
+import { clockParts, dayOf, sayAway, sayDate, sayDayShort, sayDuration, sayHeadsUp, sayRepeat, sayWhen, words } from "./say";
 import type { Settings } from "./settings";
 import { DAY, addDays, minuteOfDay, ms } from "./time";
 
@@ -140,7 +140,7 @@ export function row(r: Reminder, doc: Pick<Doc, "categories">, s: Settings, now:
   const claws = s["list.claws"] && !r.completedAt ? nagsSoFar(r, s, now) : 0;
   return {
     ...clock,
-    day: t === null || sameDay ? "" : sayDay(t, now, s),
+    day: t === null || sameDay ? "" : sayDayShort(t, now, s),
     away,
     late,
     snoozed: r.snoozedUntil !== null,

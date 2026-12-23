@@ -39,3 +39,13 @@ export const melodyName = (id: string): string =>
 /** iOS wants a bundled file name; anything unknown falls back to one that exists. */
 export const melodyFile = (id: string): string | null =>
   id === NO_MELODY ? null : `${MELODIES.some((m) => m.id === id) ? id : "alarmed"}.wav`;
+
+/** Copies rendered with the sound repeated, because a notification plays its file once and stops. */
+export const LONGER = [2, 4, 0] as const;
+/** Which file a phone notification plays to come closest to "this many times". iOS cuts off at 30 seconds. */
+export function phoneSound(id: string, s: { readonly "sound.loops": number }): string | false {
+  if (id === NO_MELODY || !isMelody(id)) return false;
+  const n = s["sound.loops"];
+  const tag = n === 1 ? "" : n === 0 || n > 4 ? "-long" : n === 2 ? "-2" : "-4";
+  return tag ? `${id}${tag}.caf` : `${id}.wav`;
+}

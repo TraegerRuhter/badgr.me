@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type Doc, change, edit, emptyDoc, mergeDocs, newReminder, put, remove } from "@alarmed/core";
-import { armor, createVault, importDataKey, nobleAead, sealWith, toVaultRecord, webCryptoAead } from "@alarmed/crypto";
+import { armor, changePassphrase, createVault, importDataKey, nobleAead, sealWith, toVaultRecord, unlockVault, webCryptoAead } from "@alarmed/crypto";
 import { TEST_KDF, makeTask } from "../../crypto/src/testing";
 import { type BlobStore, type DocSyncContext, decodeDoc, encodeDoc, exportDoc, httpBlobStore, importDoc, syncDoc } from "./docSync";
 import { RollbackRejectedError } from "./rollback";
@@ -111,6 +111,27 @@ describe("syncing by address", () => {
     s.blob[s.blob.length - 20] ^= 1;
     await expect(syncDoc(b.ctx, s, now)).rejects.toThrow(/authentication/);
     expect(b.titles()).toEqual([]);
+  });
+});
+
+describe("a new passphrase", () => {
+  it("reaches the server at once, and no other device puts the old one back", async () => {
+    const [a, b, s] = [await device("phone"), await device("browser"), shelf()];
+    a.set(add("x"));
+    for (const d of [a, b, a]) await syncDoc(d.ctx, s, now);
+    const next = toVaultRecord(changePassphrase(vault, "battery staple"));
+    let waiting = true;
+    const changed: DocSyncContext = { ...a.ctx, record: next, rotated: () => waiting, settled: () => { waiting = false; } };
+    expect(await syncDoc(changed, s, now)).toBe("sent");
+    expect(waiting).toBe(false);
+    expect(await syncDoc(changed, s, now)).toBe("up to date");
+
+    const theirs: DocSyncContext = { ...b.ctx, adopt: async (r) => { (theirs as { record: typeof r }).record = r; } };
+    await syncDoc(theirs, s, now);
+    b.set(add("from the other one", T + 9000));
+    expect(await syncDoc(theirs, s, now)).toBe("sent");
+    expect(() => unlockVault("correct horse", s.blob as Uint8Array)).toThrow();
+    expect(unlockVault("battery staple", s.blob as Uint8Array).dataKey).toEqual(vault.dataKey);
   });
 });
 

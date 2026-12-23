@@ -1,0 +1,76 @@
+import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { Platform, StyleSheet, Text, useColorScheme, useWindowDimensions, type TextProps, type TextStyle } from 'react-native';
+import { theme, type Palette, type Theme } from '@alarmed/core';
+import { useReducedMotion } from 'react-native-reanimated';
+import { useSettings } from '../state/store';
+import { useTextScale } from '../device/textScale';
+
+const Ctx = createContext<Theme | null>(null);
+
+export function useTheme(): Theme {
+  const t = useContext(Ctx);
+  if (!t) throw new Error('No theme here');
+  return t;
+}
+
+export function ThemeProvider({ children }: { children: ReactNode }) {
+  const s = useSettings();
+  const dark = useColorScheme() !== 'light';
+  const reduceMotion = useReducedMotion();
+  const scale = useTextScale();
+  const value = useMemo(() => {
+    const t = theme(s, { dark, reduceMotion });
+    if (!t.followPhone || scale === 1) return t;
+    const type = Object.fromEntries(Object.entries(t.type).map(([k, v]) => [k, Math.round(v * scale * 2) / 2])) as Theme['type'];
+    return { ...t, type };
+  }, [s, dark, reduceMotion, scale]);
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+/** Swap the theme for part of the screen: a preview of another coat, a deeper layer of the burrow. */
+export function Themed({ value, children }: { value: Theme; children: ReactNode }) {
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export type Size = keyof Theme['type'];
+export type Weight = keyof Theme['font'];
+type Ink = Exclude<keyof Palette, 'dark'>;
+
+const WEIGHT: Record<Weight, TextStyle['fontWeight']> = { text: '400', strong: '600', heavy: '800', digits: '700' };
+const TIGHT: Record<Size, number> = { huge: 1, title: 1.12, head: 1.25, body: 1.38, small: 1.35, time: 1 };
+
+export function textStyle(t: Theme, size: Size, weight: Weight): TextStyle {
+  const family = t.font[weight];
+  return {
+    fontSize: t.type[size],
+    lineHeight: Math.round(t.type[size] * TIGHT[size]),
+    ...(family ? { fontFamily: family } : { fontWeight: WEIGHT[weight] }),
+    ...(weight === 'digits' ? { fontVariant: ['tabular-nums'] } : {}),
+    ...(weight === 'heavy' && size !== 'small' && size !== 'body' ? { letterSpacing: -0.012 * t.type[size] } : {}),
+  };
+}
+
+export interface TProps extends TextProps {
+  size?: Size;
+  weight?: Weight;
+  ink?: Ink;
+  color?: string;
+  center?: boolean;
+}
+export function T({ size = 'body', weight = 'text', ink = 'text', color, center, style, ...rest }: TProps) {
+  const t = useTheme();
+  return (
+    <Text
+      allowFontScaling={t.followPhone && Platform.OS !== 'web'}
+      maxFontSizeMultiplier={size === 'huge' || size === 'time' ? 1.35 : 1.8}
+      {...rest}
+      style={[textStyle(t, size, weight), { color: color ?? t.color[ink] }, center && styles.center, style]}
+    />
+  );
+}
+const styles = StyleSheet.create({ center: { textAlign: 'center' } });
+
+/** Room for a panel beside the list. */
+export function useWide(): boolean {
+  return useWindowDimensions().width >= 1000;
+}

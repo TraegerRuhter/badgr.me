@@ -1,0 +1,126 @@
+import { useCallback, useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { SEC, glance, iso, isLive, newReminder, put, sayThen } from '@alarmed/core';
+import { askPermission, heldByPhone, openPhoneSettings, permission, pushState, type Permission } from '../device/notify';
+import { askWhere, wherePermission, type WherePermission } from '../device/position';
+import { keepForever } from '../device/disk';
+import { canHear, wakeSound } from '../device/sound';
+import { askRealAlarms, hasRealAlarms } from '../device/realAlarm';
+import { useNow } from '../state/clock';
+import { commit, setting, use, useSettings } from '../state/store';
+import { goTab, open, say, setUi } from '../state/ui';
+import { TEST, clearTest } from '../state/do';
+import { arm, phoneIsFull } from '../state/watch';
+import { useSync } from '../state/sync';
+import { Badger } from '../ui/Badger';
+import { Icon } from '../ui/Icon';
+import { Key } from '../ui/kit';
+import { Sheet } from '../ui/Sheet';
+import { T, useTheme } from '../ui/theme';
+
+const WEB = process.env.EXPO_OS === 'web';
+interface Finding {
+  id: string;
+  ok: boolean | null;
+  title: string;
+  text: string;
+  fix?: { label: string; run: () => void };
+}
+
+/** Will it ring? Every reason it might not, checked just now, each with the way to put it right. */
+export function Checkup({ onClose, under }: { onClose: () => void; under: boolean }) {
+  const t = useTheme();
+  const s = useSettings();
+  const doc = use((x) => x.doc);
+  const unsaved = use((x) => x.unsaved);
+  const now = useNow();
+  const sync = useSync();
+  const [may, setMay] = useState<Permission | null>(null);
+  const [where, setWhere] = useState<WherePermission | null>(null);
+  const [push, setPush] = useState<Awaited<ReturnType<typeof pushState>> | null>(null);
+  const [held, setHeld] = useState<number | null>(null);
+  const [kept, setKept] = useState<boolean | null>(true);
+  const look = useCallback(async () => {
+    setMay(await permission());
+    setWhere(await wherePermission());
+    setPush(await pushState());
+    setHeld(await heldByPhone());
+    setKept(await keepForever());
+  }, []);
+  useEffect(() => {
+    clearTest();
+    void look();
+    const id = setInterval(() => void look(), 3_000);
+    return () => clearInterval(id);
+  }, [look]);
+
+  const g = glance(doc, s, now);
+  const places = doc.reminders.some((r) => isLive(r) && r.place && !r.completedAt);
+  const lost = doc.places.filter((p) => isLive(p) && p.unplaced);
+  const toSetting = (key: string) => () => {
+    onClose();
+    goTab('settings');
+    setUi({ jump: key });
+  };
+  const list: Finding[] = [];
+  if (s['alerts.paused']) list.push({ id: 'paused', ok: false, title: 'Everything is paused', text: 'Nothing will ring until you turn it back on.', fix: { label: 'Turn it on', run: () => setting('alerts.paused', false) } });
+  if (unsaved) list.push({ id: 'full', ok: false, title: 'No room to save', text: 'Delete some backups, or free up space on this device.', fix: { label: 'Backups', run: () => open({ kind: 'backups' }) } });
+  if (may) {
+    list.push(
+      may === 'yes' ? { id: 'may', ok: true, title: 'badgr may notify you', text: held !== null ? `Your phone is holding ${held} ${held === 1 ? 'alarm' : 'alarms'}.` : 'Allowed.' }
+      : may === 'ask' ? { id: 'may', ok: false, title: 'badgr may not notify you yet', text: 'Without it, alarms only ring while badgr is open.', fix: { label: 'Allow', run: () => void askPermission().then(() => { arm(0); void look(); }) } }
+      : may === 'no' ? { id: 'may', ok: false, title: 'Notifications are blocked', text: WEB ? 'Your browser remembers a “no”. Change it in the site settings, by the address.' : 'Turn them on in the phone’s Settings.', fix: WEB ? undefined : { label: 'Settings', run: openPhoneSettings } }
+      : { id: 'may', ok: false, title: 'This browser can’t notify', text: 'On an iPhone, add badgr to the Home Screen first: Share, then Add to Home Screen.' },
+    );
+  }
+  if (WEB && push && may === 'yes') {
+    list.push(
+      push === 'on' ? { id: 'push', ok: true, title: 'Rings when badgr is closed', text: 'Your home server has the next alarms, sealed.' }
+      : push === 'install' ? { id: 'push', ok: false, title: 'Only rings while it’s open', text: 'Add badgr to the Home Screen and open it from there: Share, then Add to Home Screen.' }
+      : push === 'unsupported' ? { id: 'push', ok: false, title: 'Only rings while it’s open', text: 'This browser can’t be woken up from outside.' }
+      : push === 'noserver' ? { id: 'push', ok: false, title: 'Only rings while it’s open', text: 'No home server answered, and that’s what does the ringing when badgr is closed.', fix: { label: 'Set it', run: toSetting('sync.url') } }
+      : { id: 'push', ok: false, title: 'Only rings while it’s open', text: 'Ringing when closed is switched off.', fix: { label: 'Turn it on', run: () => { setting('alerts.push', true); setTimeout(() => void look(), 1500); } } },
+    );
+  }
+  if (WEB && !canHear()) list.push({ id: 'sound', ok: null, title: 'No sound until you touch the page', text: 'Browsers keep pages quiet until then.', fix: { label: 'Wake it', run: () => void wakeSound().then(look) } });
+  if (!WEB && phoneIsFull()) list.push({ id: 'room', ok: null, title: 'More alarms than the phone can hold', text: 'iPhones hold 64. badgr will ask to be opened before they run out.' });
+  if (!WEB && hasRealAlarms() && !s['alerts.real']) list.push({ id: 'real', ok: null, title: 'Silent mode silences alarms', text: 'badgr can use the phone’s real alarms instead.', fix: { label: 'Use them', run: () => void askRealAlarms().then((ok) => ok && setting('alerts.real', true)) } });
+  if (places && where && where !== 'always') {
+    list.push({
+      id: 'where', ok: where === 'open' && WEB ? null : false, title: where === 'open' ? 'Places only work while it’s open' : 'badgr can’t see where you are',
+      text: where === 'open' ? (WEB ? 'A web page can’t watch for places in the background. The phone app can.' : 'Choose Always for location in the phone’s Settings.') : 'Reminders at places need it.',
+      fix: where === 'ask' ? { label: 'Allow', run: () => void askWhere().then(() => { arm(0); void look(); }) } : WEB ? undefined : { label: 'Settings', run: openPhoneSettings },
+    });
+  }
+  if (lost.length) list.push({ id: 'pin', ok: false, title: `${lost.length === 1 ? `${lost[0].name} has` : `${lost.length} places have`} no pin`, text: 'They came in with a name but no spot on the map, so they can’t ring.', fix: { label: 'Put it in', run: () => open({ kind: 'place', draft: lost[0], isNew: false }) } });
+  if (kept === false) list.push({ id: 'keep', ok: null, title: 'The browser might clear this out', text: 'If it runs low on space, or you don’t visit for a while. Installing badgr, or syncing, prevents that.' });
+  if (sync.vault) list.push({ id: 'sync', ok: sync.trouble === null, title: sync.trouble ? 'Sync is stuck' : 'Sync is working', text: sync.trouble ?? (sync.lastAt ? `Last at ${sayThen(sync.lastAt, now, s)}.` : 'About to go.'), fix: sync.trouble ? { label: 'Look', run: () => open({ kind: 'sync' }) } : undefined });
+
+  const bad = list.filter((x) => x.ok === false).length;
+  const test = () => {
+    commit(null, (d, n) => put(d, 'reminders', newReminder(n, { id: TEST, title: 'Testing, testing', notes: 'If you can see this, it works.', dueAt: iso(n + 10 * SEC), nag: { mode: 'off', everyMin: 5, times: 1, escalate: 'none', until: null }, source: 'test' }), n));
+    arm(0);
+    say('Coming in 10 seconds. Close badgr to try it for real.', { ms: 9_000 });
+  };
+  return (
+    <Sheet title="Check-up" onClose={onClose} under={under} short footer={<Key label="Ring me in 10 seconds" icon="bell" tone="accent" onPress={test} style={{ flex: 1, minHeight: 50 }} testID="test-alarm" />}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingBottom: 8 }}>
+        {t.face && <Badger size={64} level={bad ? 5 : 0} />}
+        <View style={{ flex: 1 }}>
+          <T size="head" weight="heavy">{bad ? `${bad} ${bad === 1 ? 'thing' : 'things'} could stop it ringing` : 'It will ring.'}</T>
+          <T ink="quiet">{g.next ? `Next: ${sayThen(g.next.at, now, s)}, ${g.next.title || 'untitled'}` : 'Nothing lined up right now.'}</T>
+        </View>
+      </View>
+      {list.map((x) => (
+        <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 8, borderTopWidth: 1, borderTopColor: t.color.line }}>
+          <Icon name={x.ok ? 'check' : 'warning'} size={22} color={x.ok ? t.color.good : x.ok === null ? t.color.accent : t.color.late} />
+          <View style={{ flex: 1 }}>
+            <T weight="strong">{x.title}</T>
+            <T size="small" ink="quiet">{x.text}</T>
+          </View>
+          {x.fix && <Key label={x.fix.label} size="small" onPress={x.fix.run} />}
+        </View>
+      ))}
+    </Sheet>
+  );
+}

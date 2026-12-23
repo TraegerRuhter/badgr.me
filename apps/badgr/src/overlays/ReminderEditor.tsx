@@ -1,0 +1,310 @@
+/** New and edit are the same screen. Everything a reminder can do, with what it will do said in one line. */
+import { useMemo, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import {
+  DAY_NAMES, HOUR, NO_REPEAT, REGISTRY, addDays, appRules, blankReminder, fireTime, iso, isLive, melodyName, ms, nagPlan, notesMode, ownColor, parseEntry, parts, preview, put, roundPreview, sayDate, sayDuration,
+  sayHeadsUp, sayNag, sayRepeat, sayRounds, sayWhen, setDue, shortDay, startNotes, startOfDay, tidyTitle, togglePause, words, type Escalate, type HeadsUp, type Nag, type Reminder, type Repeat, type Rounds,
+} from '@alarmed/core';
+import { askPermission } from '../device/notify';
+import { askWhere } from '../device/position';
+import { copyReminder, done, drop, undone } from '../state/do';
+import { useNow } from '../state/clock';
+import { use, useSettings } from '../state/store';
+import { act, addPlace, open, say } from '../state/ui';
+import { Chips, Field, Fold, Key, Segments, Switch } from '../ui/kit';
+import { Count, Line, MelodyPicker, Minutes, NotesBox, Rule } from '../ui/parts';
+import { Sheet } from '../ui/Sheet';
+import { T, useTheme } from '../ui/theme';
+import { MonthGrid, WhenPicker } from '../ui/When';
+
+type Part = 'nag' | 'repeat' | 'rounds' | 'headsUp' | 'snooze' | 'sound' | 'category' | 'priority' | 'notes' | 'until' | 'end';
+/** What was set by hand. The words you type never overrule your fingers. */
+type Hand = 'when' | 'repeat' | 'nag' | 'headsUp' | 'category' | 'priority' | 'place';
+
+export const PRIORITY = ['None', 'Low', 'Medium', 'Urgent'] as const;
+const ESCALATE: { value: Escalate; label: string }[] = [
+  { value: 'none', label: 'Same pace' }, { value: 'tighten', label: 'Closer' }, { value: 'louder', label: 'Louder' }, { value: 'both', label: 'Both' },
+];
+
+export function ReminderEditor({ draft: from, isNew, start, onClose, under }: { draft: Reminder; isNew: boolean; start?: 'notes' | 'place'; onClose: () => void; under: boolean }) {
+  const t = useTheme();
+  const s = useSettings();
+  const doc = use((x) => x.doc);
+  const now = useNow();
+  const w = words(s);
+  const [own, setOwn] = useState<Reminder>(() => {
+    const first = doc.places.find(isLive);
+    return start === 'place' && !from.place && first ? { ...from, place: { placeId: first.id, trigger: 'arrive', again: false, firedAt: null } } : from;
+  });
+  const [text, setText] = useState(from.title);
+  const [literal, setLiteral] = useState(!isNew);
+  const [hands, setHands] = useState<ReadonlySet<Hand>>(new Set());
+  const [part, setPart] = useState<Part | null>(start === 'notes' ? 'notes' : null);
+  const [more, setMore] = useState(!isNew || !appRules(s).tuckOptions);
+  const [kind, setKind] = useState<'time' | 'place' | 'none'>(from.place || start === 'place' ? 'place' : from.dueAt ? 'time' : 'none');
+  const [mode, setMode] = useState(notesMode(from.notes, s));
+  const opened = useRef(now);
+
+  const read = useMemo(() => (literal ? null : parseEntry(text, opened.current, s, doc)), [literal, text, s, doc]);
+  const r = useMemo<Reminder>(() => {
+    let x = own;
+    if (!read) return x;
+    const free = (h: Hand) => !hands.has(h);
+    if (read.place && free('place') && free('when')) x = { ...setDue(x, null), place: { again: false, firedAt: null, ...read.place } };
+    else if (read.at !== null && free('when') && !x.place) x = setDue(x, read.at);
+    if (read.repeat && free('repeat')) x = { ...x, repeat: read.repeat };
+    if (read.nag && free('nag')) x = { ...x, nag: read.nag };
+    if (read.headsUp && free('headsUp')) x = { ...x, headsUp: { ...x.headsUp, on: true, ...read.headsUp } };
+    if (read.categoryId && free('category')) x = { ...x, categoryId: read.categoryId };
+    if (read.priority && free('priority')) x = { ...x, priority: read.priority };
+    return x;
+  }, [own, read, hands]);
+  const shownKind = r.place ? 'place' : read?.at != null && !hands.has('when') ? 'time' : kind;
+
+  const set = (patch: Partial<Reminder>, hand?: Hand) => {
+    setOwn({ ...r, ...patch });
+    if (hand) setHands(new Set([...hands, hand]));
+  };
+  const nag = (p: Partial<Nag>) => set({ nag: { ...r.nag, ...p } }, 'nag');
+  const rep = (p: Partial<Repeat>) => set({ repeat: { ...r.repeat, ...p } }, 'repeat');
+  const rounds = (p: Partial<Rounds>) => set({ rounds: { ...r.rounds, ...p }, roundBase: null, roundIndex: 0 });
+  const heads = (p: Partial<HeadsUp>) => set({ headsUp: { ...r.headsUp, ...p } }, 'headsUp');
+  const toggle = (p: Part) => () => setPart(part === p ? null : p);
+
+  const due = ms(r.dueAt);
+  /** None chosen means the day it falls on. */
+  const weekdays = r.repeat.days.length ? r.repeat.days : [parts(due ?? now).dow];
+  const plan = nagPlan(r.nag, s);
+  const places = doc.places.filter(isLive);
+  const cats = doc.categories.filter((c) => isLive(c) && c.scope === 'reminder');
+  const cat = cats.find((c) => c.id === r.categoryId);
+  const title = tidyTitle(read ? read.title : text, s);
+  const canSave = title.length > 0;
+
+  const setKindTo = (k: 'time' | 'place' | 'none') => {
+    setKind(k);
+    if (k === 'none') setOwn({ ...setDue(r, null), place: null });
+    if (k === 'time') setOwn({ ...setDue(r, due ?? fireTime(blankReminder(now, s)) ?? Math.ceil((now + HOUR) / HOUR) * HOUR), place: null });
+    if (k === 'place') setOwn({ ...setDue(r, null), place: places[0] ? { placeId: places[0].id, trigger: 'arrive', again: false, firedAt: null } : null });
+    setHands(new Set([...hands, 'when', 'place']));
+  };
+
+  const save = () => {
+    if (!canSave) return;
+    const final: Reminder = { ...r, title, notes: mode === 'checklist' && r.notes.trim() ? startNotes(r.notes, { ...s, 'add.checklist': 'checklist' }) : r.notes };
+    const at = fireTime(final);
+    act(isNew ? (at !== null && at > now ? `${title}: ${sayWhen(at, now, s)}` : `“${title}” added`) : `“${title}” saved`, (d, n) => put(d, 'reminders', final, n));
+    onClose();
+    // Asked now, when it's plain why, and never before there's something to ring about.
+    void askPermission();
+    if (final.place) void askWhere();
+  };
+  const leave = () => {
+    const changed = JSON.stringify(r) !== JSON.stringify(from) || text !== from.title;
+    onClose();
+    if (!changed || (isNew && !text.trim())) return;
+    say(isNew ? 'Thrown away.' : 'Changes thrown away.', { action: { label: 'Bring it back', run: () => open({ kind: 'reminder', isNew, draft: { ...r, title: text } }) } });
+  };
+
+  const look = preview(r, s, now);
+  const lost = shownKind === 'place' && !r.place;
+  return (
+    <Sheet
+      title={isNew ? 'New reminder' : 'Edit reminder'}
+      onClose={leave}
+      under={under}
+      footer={<Key label={isNew ? 'Add it' : 'Save'} tone="accent" size="head" weight="heavy" disabled={!canSave || lost} onPress={save} style={styles.save} testID="save" />}
+    >
+      <Field
+        big
+        label="Title"
+        autoFocus={isNew}
+        value={text}
+        onChangeText={setText}
+        onSubmitEditing={save}
+        returnKeyType="done"
+        placeholder="Bug me about…"
+        maxLength={2000}
+        autoCapitalize={s['add.caps'] ? 'sentences' : 'none'}
+      />
+      {read && read.understood.length > 0 && (
+        <View style={styles.got}>
+          <T size="small" ink="quiet">Got it:</T>
+          {read.understood.map((u, i) => (
+            <View key={i} style={[styles.tag, { backgroundColor: t.color.accentWash, borderColor: t.color.accent }]}><T size="small" weight="strong">{u.text}</T></View>
+          ))}
+          <Key label="Just the words" say="Don't read anything into it, keep it as typed" size="small" tone="plain" onPress={() => setLiteral(true)} style={styles.literal} />
+        </View>
+      )}
+
+      <View style={styles.block}>
+        <Segments
+          label="When it should ring"
+          value={shownKind}
+          onChange={setKindTo}
+          options={[{ value: 'time', label: 'At a time', icon: 'clock' }, { value: 'place', label: 'At a place', icon: 'pin' }, { value: 'none', label: 'No date' }]}
+        />
+        {shownKind === 'time' && <WhenPicker at={due} onChange={(at) => { setOwn(setDue(r, at)); setKind('time'); setHands(new Set([...hands, 'when'])); }} />}
+        {shownKind === 'place' && (
+          <View style={{ gap: 10 }}>
+            {places.length > 0 && (
+              <Chips
+                label="Place"
+                value={r.place?.placeId ?? null}
+                options={places.map((p) => ({ value: p.id, label: p.name || 'Unnamed', icon: p.unplaced ? ('warning' as const) : ('pin' as const) }))}
+                onChange={(placeId) => set({ place: { trigger: 'arrive', again: false, ...r.place, placeId, firedAt: null } }, 'place')}
+              />
+            )}
+            <Key label={places.length ? 'Another place' : 'Add a place'} icon="plus" tone={places.length ? 'ghost' : 'key'} onPress={() => addPlace((id) => setOwn((x) => ({ ...x, dueAt: null, place: { trigger: 'arrive', again: false, firedAt: null, ...x.place, placeId: id } })))} />
+            {r.place && (
+              <>
+                <Segments label="Ring when I" value={r.place.trigger} onChange={(trigger) => r.place && set({ place: { ...r.place, trigger, firedAt: null } }, 'place')} options={[{ value: 'arrive', label: 'Get there', icon: 'arrive' }, { value: 'leave', label: 'Leave', icon: 'leave' }]} />
+                <Line label="Every time, not just once"><Switch label="Every time, not just once" value={r.place.again} onChange={(again) => r.place && set({ place: { ...r.place, again } }, 'place')} /></Line>
+              </>
+            )}
+          </View>
+        )}
+        <T ink={look.sentence.includes("won't") ? 'late' : 'quiet'} aria-live="polite" testID="preview">{look.sentence}{look.times.length ? '.' : ''}</T>
+      </View>
+
+      {!more && <Key label="More" icon="chevron" tone="ghost" onPress={() => setMore(true)} style={{ marginTop: 6 }} testID="more" />}
+      <Fold open={more}>
+        <View style={[styles.rules, { borderTopColor: t.color.line }]}>
+          {r.dueAt && (
+            <Rule label="Repeat" value={sayRepeat(r.repeat, r.anchorAt, s, now) ?? 'Never'} open={part === 'repeat'} onToggle={toggle('repeat')}>
+              <Chips
+                label="Repeat"
+                value={r.repeat.unit}
+                onChange={(unit) => rep(unit === 'none' ? { ...NO_REPEAT, days: [] } : { unit, every: 1, days: unit === 'week' && due !== null ? [parts(due).dow] : [] })}
+                options={[{ value: 'none', label: 'Never' }, { value: 'hour', label: 'Hourly' }, { value: 'day', label: 'Daily' }, { value: 'week', label: 'Weekly' }, { value: 'month', label: 'Monthly' }, { value: 'year', label: 'Yearly' }]}
+              />
+              {r.repeat.unit !== 'none' && (
+                <>
+                  <Line label="Every"><Count label="Every" value={r.repeat.every} max={999} onChange={(every) => rep({ every })} say={(n) => `${n} ${r.repeat.unit}${n === 1 ? '' : 's'}`} /></Line>
+                  {r.repeat.unit === 'week' && (
+                    <View role="group" aria-label="On these days" style={styles.days}>
+                      {Array.from({ length: 7 }, (_, i) => (Number(s['time.weekStart']) + i) % 7).map((d) => (
+                        <Key key={d} label={DAY_NAMES[d]} role="checkbox" on={weekdays.includes(d)} onPress={() => {
+                          const days = weekdays.includes(d) ? weekdays.filter((x) => x !== d) : [...weekdays, d].sort();
+                          if (days.length) rep({ days });
+                        }} style={styles.dayKey}><T size="small" weight="strong" color={weekdays.includes(d) ? t.color.ground : undefined}>{shortDay(d).slice(0, 2)}</T></Key>
+                      ))}
+                    </View>
+                  )}
+                  {r.repeat.unit === 'month' && due !== null && (
+                    <Segments label="On" value={r.repeat.monthBy} onChange={(monthBy) => rep({ monthBy })} options={[{ value: 'date', label: `Day ${parts(due).d}` }, { value: 'weekday', label: `${['1st', '2nd', '3rd', '4th', '5th'][Math.ceil(parts(due).d / 7) - 1]} ${shortDay(parts(due).dow)}` }, { value: 'last', label: 'Last day' }]} />
+                  )}
+                  <Line label="Count from" stack><Segments label="Count from" value={r.repeat.from} onChange={(x) => rep({ from: x })} options={[{ value: 'schedule', label: 'The calendar' }, { value: 'done', label: 'When I finish it' }]} /></Line>
+                  <Line label="Stop" stack>
+                    <Segments label="Stop" value={r.repeat.end} onChange={(end) => rep({ end, left: end === 'count' ? r.repeat.endCount : null, endDate: end === 'date' ? (r.repeat.endDate ?? iso(startOfDay(addDays(due ?? now, 30)))) : r.repeat.endDate })} options={[{ value: 'never', label: 'Never' }, { value: 'count', label: 'After' }, { value: 'date', label: 'On a day' }, { value: 'now', label: 'This one' }]} />
+                  </Line>
+                  {r.repeat.end === 'count' && <Line label="Times left"><Count label="Times left" value={r.repeat.left ?? r.repeat.endCount} max={9999} onChange={(n) => rep({ endCount: n, left: n })} /></Line>}
+                  {r.repeat.end === 'date' && (
+                    <>
+                      <Line label="Last day"><Key label={sayDate(ms(r.repeat.endDate) ?? now, now, s)} size="small" onPress={() => setPart(part === 'end' ? 'repeat' : 'end')} /></Line>
+                      <MonthGrid value={ms(r.repeat.endDate)} min={due ?? now} onPick={(d) => rep({ endDate: iso(startOfDay(d)) })} />
+                    </>
+                  )}
+                  <Line label={w.auto} help="Rings, then ticks itself off."><Switch label={w.auto} value={r.repeat.auto} onChange={(auto) => rep({ auto })} /></Line>
+                </>
+              )}
+            </Rule>
+          )}
+
+          <Rule label={w.nag} value={r.nag.mode === 'default' ? `Same as Settings: ${sayNag(plan).toLowerCase()}` : r.nag.mode === 'off' ? 'Off. Rings once' : sayNag(plan)} open={part === 'nag'} onToggle={toggle('nag')}>
+            <Segments label={w.nag} value={r.nag.mode} onChange={(m) => nag(m === 'on' && r.nag.mode === 'default' ? { mode: m, everyMin: s['nag.every'], times: s['nag.times'] || null, escalate: s['nag.escalate'] } : { mode: m })} options={[{ value: 'default', label: 'As in Settings' }, { value: 'on', label: 'My way' }, { value: 'off', label: 'Off' }]} />
+            {r.nag.mode === 'on' && (
+              <>
+                <Line label="Every"><Minutes label={`${w.nag} every`} value={r.nag.everyMin} stops={REGISTRY['nag.every'].stops} max={43_200} onChange={(everyMin) => nag({ everyMin })} /></Line>
+                <Line label="Until it's done"><Switch label="Until it's done" value={r.nag.times === null} onChange={(x) => nag({ times: x ? null : 6 })} /></Line>
+                {r.nag.times !== null && <Line label="How many times"><Count label="How many times" value={r.nag.times} max={1000} onChange={(times) => nag({ times })} /></Line>}
+                <Line label="As I ignore it" stack><Segments label="As I ignore it" value={r.nag.escalate} onChange={(escalate) => nag({ escalate })} options={ESCALATE} /></Line>
+                <Line label="Give up by a certain day"><Switch label="Give up by a certain day" value={r.nag.until !== null} onChange={(x) => nag({ until: x ? iso(addDays(due ?? now, 1)) : null })} /></Line>
+                {r.nag.until !== null && <WhenPicker at={ms(r.nag.until)} onChange={(at) => nag({ until: iso(at) })} />}
+              </>
+            )}
+          </Rule>
+
+          {r.dueAt && (
+            <Rule label={w.rounds} value={sayRounds(r.rounds)} open={part === 'rounds'} onToggle={toggle('rounds')}>
+              <Line label="Several times a day" help="Like pills, water, or stretching."><Switch label={w.rounds} value={r.rounds.on} onChange={(on) => rounds({ on })} /></Line>
+              {r.rounds.on && (
+                <>
+                  <Line label="Every"><Minutes label={`${w.rounds} every`} value={r.rounds.everyMin} stops={[5, 10, 15, 20, 30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 480, 720]} max={1440} onChange={(everyMin) => rounds({ everyMin })} /></Line>
+                  <Line label="For" stack><Segments label="For" value={r.rounds.end} onChange={(end) => rounds({ end })} options={[{ value: 'day', label: 'All day' }, { value: 'count', label: 'So many' }, { value: 'duration', label: 'So long' }]} /></Line>
+                  {r.rounds.end === 'count' && <Line label="Rounds"><Count label="Rounds" value={r.rounds.count} max={500} onChange={(count) => rounds({ count })} /></Line>}
+                  {r.rounds.end === 'duration' && <Line label="Lasting"><Minutes label="Lasting" value={r.rounds.durationMin} stops={[30, 60, 90, 120, 180, 240, 300, 360, 480, 600, 720, 960, 1440]} max={43_200} onChange={(durationMin) => rounds({ durationMin })} /></Line>}
+                  <Line label="Next one" stack><Segments label="Next one" value={r.rounds.mode} onChange={(m) => rounds({ mode: m })} options={[{ value: 'clock', label: 'On the clock' }, { value: 'after', label: 'After I finish' }]} /></Line>
+                  {r.rounds.mode === 'clock' && <Line label={w.auto} help="Each round rings, then ticks itself off."><Switch label={`Rounds: ${w.auto}`} value={r.rounds.auto} onChange={(auto) => rounds({ auto })} /></Line>}
+                  {r.rounds.mode === 'clock' && <T size="small" ink="quiet">{roundPreview(r, s, now).join(', ')}</T>}
+                </>
+              )}
+            </Rule>
+          )}
+
+          {r.dueAt && (
+            <Rule label={w.headsUp} value={sayHeadsUp(r.headsUp)} open={part === 'headsUp'} onToggle={toggle('headsUp')}>
+              <Line label="Warn me beforehand"><Switch label={w.headsUp} value={r.headsUp.on} onChange={(on) => heads({ on })} /></Line>
+              {r.headsUp.on && (
+                <>
+                  <Line label="How long before"><Count label="How long before" value={r.headsUp.amount} onChange={(amount) => heads({ amount })} /></Line>
+                  <Segments label="Unit" value={r.headsUp.unit} onChange={(unit) => heads({ unit })} options={[{ value: 'minutes', label: 'Minutes' }, { value: 'hours', label: 'Hours' }, { value: 'days', label: 'Days' }, { value: 'weeks', label: 'Weeks' }]} />
+                  <Line label="Show an alert"><Switch label={`${w.headsUp}: show an alert`} value={r.headsUp.show} onChange={(show) => heads({ show })} /></Line>
+                  <Line label="Play a sound"><Switch label={`${w.headsUp}: play a sound`} value={r.headsUp.sound} onChange={(sound) => heads({ sound })} /></Line>
+                  {r.headsUp.sound && <MelodyPicker label={`${w.headsUp} sound`} value={r.headsUp.melody} onChange={(m) => m && heads({ melody: m })} />}
+                </>
+              )}
+            </Rule>
+          )}
+
+          <Rule label={w.snooze} value={r.snoozeMin === null ? `Same as Settings: ${sayDuration(s['snooze.minutes'])}` : sayDuration(r.snoozeMin)} open={part === 'snooze'} onToggle={toggle('snooze')}>
+            <Line label="Same as Settings"><Switch label={`${w.snooze}: same as Settings`} value={r.snoozeMin === null} onChange={(x) => set({ snoozeMin: x ? null : s['snooze.minutes'] })} /></Line>
+            {r.snoozeMin !== null && <Line label="Snooze for"><Minutes label="Snooze for" value={r.snoozeMin} stops={REGISTRY['snooze.minutes'].stops} max={43_200} onChange={(snoozeMin) => set({ snoozeMin })} /></Line>}
+          </Rule>
+
+          <Rule label={w.sound} value={!r.show ? 'No alert at all' : !r.sound ? 'Alert without sound' : r.melody === null ? `Same as Settings: ${melodyName(s['sound.melody'])}` : melodyName(r.melody)} open={part === 'sound'} onToggle={toggle('sound')}>
+            <Line label="Show an alert"><Switch label="Show an alert" value={r.show} onChange={(show) => set({ show })} /></Line>
+            {r.show && <Line label="Play a sound"><Switch label="Play a sound" value={r.sound} onChange={(sound) => set({ sound })} /></Line>}
+            {r.show && r.sound && <MelodyPicker label={w.sound} value={r.melody} fallback={s['sound.melody']} onChange={(melody) => set({ melody })} />}
+          </Rule>
+
+          <Rule label="Category" value={cat?.name ?? 'None'} open={part === 'category'} onToggle={toggle('category')}>
+            <Chips label="Category" value={r.categoryId ?? ''} onChange={(id) => set({ categoryId: id || null }, 'category')} options={[{ value: '', label: 'None' }, ...cats.map((c) => ({ value: c.id, label: c.name, color: ownColor(c.color, t) }))]} />
+            <Key label="Edit categories" icon="pencil" tone="plain" size="small" onPress={() => open({ kind: 'categories' })} style={{ alignSelf: 'flex-start', marginLeft: -12 }} />
+          </Rule>
+
+          <Rule label="Priority" value={PRIORITY[r.priority]} open={part === 'priority'} onToggle={toggle('priority')}>
+            <Segments label="Priority" value={r.priority} onChange={(p) => set({ priority: p as Reminder['priority'] }, 'priority')} options={PRIORITY.map((label, i) => ({ value: i, label }))} />
+          </Rule>
+
+          <Rule label="Notes" value={r.notes.trim() ? r.notes.replace(/- \[[ x]\] /g, '').split('\n').filter(Boolean).join(', ') : 'None'} open={part === 'notes'} onToggle={toggle('notes')}>
+            <NotesBox value={r.notes} onChange={(notes) => set({ notes })} mode={mode} onMode={setMode} />
+          </Rule>
+
+          <Line label="Paused" help="Stays on the list, makes no noise."><Switch label="Paused" value={r.pausedAt !== null} onChange={() => setOwn(togglePause(r, Date.now()))} /></Line>
+        </View>
+        {!isNew && (
+          <View style={styles.end}>
+            {r.completedAt ? <Key label="Put it back" icon="reopen" onPress={() => { undone(r.id); onClose(); }} style={styles.endKey} /> : <Key label="Done" icon="check" onPress={() => { done([r.id]); onClose(); }} style={styles.endKey} />}
+            <Key label="Copy" icon="copy" onPress={() => { onClose(); copyReminder(r.id); }} style={styles.endKey} />
+            <Key label="Delete" icon="trash" tone="late" onPress={() => { drop('reminders', [r.id]); onClose(); }} style={[styles.endKey, { backgroundColor: t.color.key }]} />
+          </View>
+        )}
+        {!isNew && r.doneCount > 0 && <T size="small" ink="quiet" style={{ marginTop: 12 }}>Finished {r.doneCount} {r.doneCount === 1 ? 'time' : 'times'} so far.</T>}
+      </Fold>
+    </Sheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  save: { flex: 1, minHeight: 52 },
+  got: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: -2, marginBottom: 6 },
+  tag: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 3 },
+  literal: { paddingHorizontal: 8, minHeight: 36 },
+  block: { gap: 12, marginTop: 8 },
+  rules: { borderTopWidth: 1, marginTop: 14 },
+  days: { flexDirection: 'row', gap: 4 },
+  dayKey: { flex: 1, paddingHorizontal: 0 },
+  end: { flexDirection: 'row', gap: 8, marginTop: 18 },
+  endKey: { flex: 1, paddingHorizontal: 6 },
+});

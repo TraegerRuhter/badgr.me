@@ -79,6 +79,7 @@ const PROBES: Record<Key, (s: Settings) => unknown> = {
   "alerts.timersSound": (s) => take(itemAlerts(timer, s, NOW), 1).map((a) => alertMelody(a, doc([], { timers: [timer] }), s)),
   "alerts.timersNag": (s) => take(itemAlerts(timer, s, NOW), 5).length,
   "alerts.auto": (s) => rings(rem(at(14, 9), { repeat: { ...daily, auto: true } }), s),
+  "alerts.push": (s) => B.wantsPush(s),
   "alerts.badge": (s) => badgeCount(mixed, s, NOW),
   "sound.volume": (s) => B.soundPlan(s),
   "sound.haptics": (s) => B.buzz("tap", s),
@@ -168,6 +169,8 @@ const PROBES: Record<Key, (s: Settings) => unknown> = {
   "places.again": (s) => [0.5, 1.5, 3, 7, 12, 20, 45, 90, 200].map((m) => B.crossings({ home: { inside: false, at: NOW - m * MIN } }, [place], { lat: 45, lng: -122, accuracy: 5 }, NOW, s).events.length),
   "places.map": (s) => [B.mapIsDark(s, true), B.mapIsDark(s, false)],
   "repeat.lateRounds": (s) => finish(rem(at(14, 5), { rounds: { ...NO_ROUNDS, on: true } }), NOW, s).dueAt,
+  "sync.url": (s) => B.homeServer(s, "https://x.test/app/"),
+  "sync.key": (s) => B.homeServer(s, "https://x.test/app/"),
   "sync.paused": (s) => B.syncRules(s).on,
   "sync.every": (s) => B.syncRules(s).everyMs,
   "sync.settings": (s) => B.syncRules(s).withSettings,
@@ -283,7 +286,7 @@ describe("the app uses what is tested here", () => {
     "alertText(", "alertMelody(", "alertsBetween(", "planAlerts(", "preview(", "tidy(", "words(", "sayDistance(", "setTimeZone(",
     "blankReminder(", "blankTimer(", "tidyTitle(", "notesMode(", "swipeAction(", "swipeReach(", "buzz(", "soundPlan(", "doneMelody(", "ringRules(", "ringOrder(",
     "splitMissed(", "phoneAlert(", "crossings(", "watchedPlaces(", "newPlaceRadius(", "mapIsDark(", "orientation(", "stayAwake(", "ticking(", "syncRules(", "backupDue(",
-    "backupsToDrop(", "appRules(", "planImport(", "importRules(", "aiRequest(", "readAi(",
+    "backupsToDrop(", "appRules(", "planImport(", "importRules(", "aiRequest(", "readAi(", "homeServer(", "wantsPush(", "underground(", "phoneSound(",
   ];
   it.each(USED)("calls %s", (fn) => expect(code.includes(fn)).toBe(true));
   it("reads each app rule it is given", () => {

@@ -88,7 +88,8 @@ export const REGISTRY = {
   "alerts.timers": toggle(2, "alerts", "Timers: show alerts", true, { words: "notifications" }),
   "alerts.timersSound": toggle(2, "alerts", "Timers: play sound", true),
   "alerts.timersNag": toggle(2, "alerts", "Timers: nag until I stop them", false, { words: "nag-me" }),
-  "alerts.auto": toggle(2, "alerts", "Ring for ones that finish themselves", true, { words: "include autocomplete items" }),
+  "alerts.auto": toggle(3, "alerts", "Ring for ones that finish themselves", true, { words: "include autocomplete items" }),
+  "alerts.push": toggle(2, "alerts", "Ring when badgr is closed", true, { on: "web", local: true, help: "Needs your home server. It only ever sees when, never what.", words: "push notifications background server closed" }),
   "alerts.badge": pick(2, "alerts", "Number on the app icon", "late", [
     { value: "late", label: "Late" },
     { value: "today", label: "Late and today" },
@@ -251,6 +252,8 @@ export const REGISTRY = {
     { value: "skip", label: "Skip the ones I missed" },
     { value: "each", label: "Make me do each one" },
   ], { words: "dayminder rounds" }),
+  "sync.url": text(4, "sync", "Home server", { check: "url", local: true, placeholder: "Wherever this page came from", words: "address server url push self-hosted" }),
+  "sync.key": text(4, "sync", "Home server password", { secret: true, local: true, words: "token key secret" }),
   "sync.paused": toggle(4, "sync", "Pause sync", false, { local: true }),
   "sync.every": num(4, "sync", "Check for changes every", 5, "min", [1, 2, 5, 10, 15, 30, 60], { local: true, words: "interval poll" }),
   "sync.settings": toggle(4, "sync", "Sync my settings too", true, { local: true }),

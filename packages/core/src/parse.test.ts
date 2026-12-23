@@ -112,7 +112,7 @@ describe("quick add: repeats, nags and the rest", () => {
     expect(p("print form when I get to work")).toMatchObject({ title: "print form", place: { placeId: "w", trigger: "arrive" } });
   });
   it("says what it understood, in your words", () => {
-    expect(p("trash every Tuesday 7pm #home").understood.map((u) => u.text)).toEqual(["#home", "every Tuesday", "7pm"]);
+    expect(p("trash every Tuesday 7pm #home").understood.map((u) => u.text)).toEqual(["every Tuesday", "7pm", "#home"]);
   });
   it("never throws, whatever you type", () => {
     for (const t of ["", " ", "((((", "every", "at", "in", "#", "!!!!", "\\d+", "13/45", "25:99", "at 99", "the 45th", "every 0 days", "🦡 tomorrow", "Feb 31", "a".repeat(5000)]) {

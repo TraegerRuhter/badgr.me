@@ -9,6 +9,7 @@ import {
   openTextWith,
   parseNdjson,
   sealTextWith,
+  toVaultRecord,
   webCryptoRandomAsync,
 } from "@alarmed/crypto";
 
@@ -34,9 +35,16 @@ export function decodeDoc(text: string, now: number): Doc {
 }
 
 export interface DocSyncContext {
+  /** Read afresh each time: joining in a passphrase change swaps it. */
   readonly record: VaultRecord;
   readonly aead: Aead;
   readonly seq: SeqStore;
+  /** The passphrase was changed on this device and nobody else knows yet. */
+  readonly rotated?: () => boolean;
+  /** Another device changed the passphrase: remember the new lock, or we'd write the old one back. */
+  readonly adopt?: (record: VaultRecord) => Promise<void>;
+  /** The box out there now has our lock on it. */
+  readonly settled?: () => void;
   readonly random?: AsyncRandomSource;
   /** The document as it is right now. Read again after every wait: people keep typing. */
   readonly read: () => Doc;
@@ -57,7 +65,7 @@ async function sealNext(ctx: DocSyncContext, above: bigint): Promise<{ blob: Uin
 }
 
 /** Opens and merges one blob. Rollback check, then authenticate, then merge: see `rollback.ts`. */
-async function takeIn(ctx: DocSyncContext, blob: Uint8Array): Promise<{ seq: bigint; incoming: Doc }> {
+async function takeIn(ctx: DocSyncContext, blob: Uint8Array): Promise<{ seq: bigint; incoming: Doc; newLock: boolean }> {
   const header = decodeHeader(blob);
   if (!sameBytes(header.vaultId, ctx.record.vaultId)) {
     throw new Error("That snapshot belongs to a different vault, not the one on this device");
@@ -69,7 +77,10 @@ async function takeIn(ctx: DocSyncContext, blob: Uint8Array): Promise<{ seq: big
   const incoming = decodeDoc(text, (ctx.now ?? Date.now)());
   ctx.merge(incoming);
   if (seq > seen) await ctx.seq.setSeqSeen(seq);
-  return { seq, incoming };
+  // Opened, so the header is genuine: only someone holding the data key could have sealed it.
+  const newLock = !sameBytes(header.wrappedDataKey, ctx.record.wrappedDataKey);
+  if (newLock && !ctx.rotated?.()) await ctx.adopt?.(toVaultRecord(header));
+  return { seq, incoming, newLock };
 }
 
 /* ------------------------------------------------------------ by file */
@@ -160,16 +171,18 @@ export async function syncDoc(ctx: DocSyncContext, store: BlobStore, pause: (ms:
     let above = 0n;
     if (remote) {
       const mine = shareable(ctx.read(), ctx.withSettings);
-      const { seq, incoming } = await takeIn(ctx, remote.blob);
+      const { seq, incoming, newLock } = await takeIn(ctx, remote.blob);
+      const relock = newLock && !!ctx.rotated?.();
       above = seq;
       const theirs = shareable(incoming, ctx.withSettings);
       received ||= mergeDocs(mine, theirs) !== mine;
       // Anything they don't have already? `mergeDocs` hands back the same object when nothing is new.
-      if (mergeDocs(theirs, shareable(ctx.read(), ctx.withSettings)) === theirs) return received ? "received" : "up to date";
+      if (!relock && mergeDocs(theirs, shareable(ctx.read(), ctx.withSettings)) === theirs) return received ? "received" : "up to date";
     }
     const { blob, seq } = await sealNext(ctx, above);
     if (await store.put(blob, remote?.etag ?? null)) {
       await ctx.seq.setSeqSeen(seq);
+      ctx.settled?.();
       return received ? "both ways" : "sent";
     }
     await pause(150 * 2 ** attempt + Math.random() * 200);
