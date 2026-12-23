@@ -115,7 +115,7 @@ test('holding a stepper keeps going, and typing a value works', async ({ engine,
   await page.waitForTimeout(300);
   assert.equal((await saved(page)).settings.values['nag.every'], held, 'letting go counted as another press');
   await button(page, /^Nag every: .*Type a value/).click();
-  await page.keyboard.press('ControlOrMeta+a');
+  await until('the old value is highlighted, ready to be typed over', () => page.evaluate(() => { const a = document.activeElement; return a?.tagName === 'INPUT' && a.value.length > 0 && a.selectionStart === 0 && a.selectionEnd === a.value.length; }));
   await page.keyboard.type('1h30');
   await page.keyboard.press('Enter');
   await until('typed', async () => (await saved(page)).settings.values['nag.every'] === 90);
