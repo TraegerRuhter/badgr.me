@@ -243,7 +243,8 @@ export function unlockWithRecoveryCode(blob: Uint8Array, code: string): VaultKey
   };
 
   try {
-    openEnvelope(vault, blob);
+    // Only authentication matters here; what's inside may be tasks or a badgr 2 document.
+    gcm(vault.dataKey, h.payloadNonce, blob.slice(0, HEADER_BYTES)).decrypt(blob.slice(HEADER_BYTES));
   } catch {
     throw new Error(
       "That recovery code is valid, but it doesn't open this vault — it may belong to a different one"
@@ -341,12 +342,20 @@ function headerFor(record: VaultRecord, seq: bigint, payloadNonce: Uint8Array): 
  * Date.now(), which would make sealing non-deterministic and stamp the seal
  * time into the payload.
  */
+function packText(text: string): Uint8Array {
+  return frame(gzipSync(new TextEncoder().encode(text), { mtime: 0 }));
+}
+
+function unpackText(inner: Uint8Array): string {
+  return new TextDecoder().decode(gunzipSync(unframe(inner)));
+}
+
 function packPayload(tasks: readonly Task[]): Uint8Array {
-  return frame(gzipSync(new TextEncoder().encode(canonicalNdjson(tasks)), { mtime: 0 }));
+  return packText(canonicalNdjson(tasks));
 }
 
 function unpackPayload(inner: Uint8Array): Task[] {
-  return parseNdjson(new TextDecoder().decode(gunzipSync(unframe(inner))));
+  return parseNdjson(unpackText(inner));
 }
 
 export function seal(
@@ -380,9 +389,24 @@ export async function sealWith(
   seq: bigint,
   random: AsyncRandomSource = webCryptoRandomAsync
 ): Promise<Uint8Array> {
+  return sealTextWith(record, aead, canonicalNdjson(tasks), seq, random);
+}
+
+/**
+ * The same envelope around any text. The header, padding, nonce and AAD rules
+ * do not depend on what is inside, so the payload can change without touching
+ * the format: badgr 2 puts a whole document here instead of a task list.
+ */
+export async function sealTextWith(
+  record: VaultRecord,
+  aead: Aead,
+  text: string,
+  seq: bigint,
+  random: AsyncRandomSource = webCryptoRandomAsync
+): Promise<Uint8Array> {
   const header = headerFor(record, seq, await random(NONCE_BYTES));
   const payloadNonce = header.slice(OFF.payloadNonce, OFF.payloadNonce + NONCE_BYTES);
-  const ciphertext = await aead.encrypt(payloadNonce, header, packPayload(tasks));
+  const ciphertext = await aead.encrypt(payloadNonce, header, packText(text));
 
   const out = new Uint8Array(header.length + ciphertext.length);
   out.set(header, 0);
@@ -415,6 +439,12 @@ export function openEnvelope(vault: VaultKeys, blob: Uint8Array): OpenedEnvelope
  * anywhere throws, and no partial data is ever returned (I3).
  */
 export async function openEnvelopeWith(aead: Aead, blob: Uint8Array): Promise<OpenedEnvelope> {
+  const { text, seq } = await openTextWith(aead, blob);
+  return { tasks: parseNdjson(text), seq };
+}
+
+/** `openEnvelopeWith` before anyone decides what the text means. */
+export async function openTextWith(aead: Aead, blob: Uint8Array): Promise<{ text: string; seq: bigint }> {
   const h = decodeHeader(blob);
   const header = blob.slice(0, HEADER_BYTES);
   const ciphertext = blob.slice(HEADER_BYTES);
@@ -425,5 +455,5 @@ export async function openEnvelopeWith(aead: Aead, blob: Uint8Array): Promise<Op
   } catch {
     throw new Error("Envelope failed authentication: wrong key, or it was modified");
   }
-  return { tasks: unpackPayload(inner), seq: h.seq };
+  return { text: unpackText(inner), seq: h.seq };
 }
