@@ -85,7 +85,7 @@ onOutside((key) => {
   if (key !== HEAD) return;
   const theirs = readSlot(kv.get(HEAD) === 'b' ? 'b' : 'a');
   if (!theirs) return;
-  absorb(theirs);
+  absorb(theirs, 'tab');
 });
 
 export const get = (): State => state;
@@ -130,13 +130,16 @@ export function undo(id?: number): string | null {
 /** After erasing: nothing to go back to. */
 export const forgetUndos = (): void => settle(state.doc, { undos: [] });
 
-/** Changes that came from somewhere else: another tab, another device. */
-export function absorb(theirs: Doc): boolean {
-  const next = mergeDocs(state.doc, theirs);
+/**
+ * Changes that came from somewhere else. Another tab has already written its own to this disk, so
+ * there it's only worth writing what that tab didn't know. Another device's have never touched it.
+ */
+export function absorb(theirs: Doc, from: 'tab' | 'device'): boolean {
   const mineIsNews = mergeDocs(theirs, state.doc) !== theirs;
+  const next = mergeDocs(state.doc, theirs);
   const changed = next !== state.doc;
   if (changed) settle(next);
-  if (mineIsNews) save();
+  if (from === 'tab' ? mineIsNews : changed) save();
   return changed;
 }
 

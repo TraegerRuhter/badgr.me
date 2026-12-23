@@ -22,7 +22,10 @@ export function Sync({ onClose, under }: { onClose: () => void; under: boolean }
   const now = useNow();
   const sync = useSync();
   const [step, setStep] = useState<Going>('start');
-  const [home, setHome] = useState<Hello | null | undefined>(undefined);
+  const [asked, setAsked] = useState<{ of: string; home: Hello | null } | null>(null);
+  const of = `${s['sync.url']} ${s['sync.key']}`;
+  /** undefined = still asking. */
+  const home = asked?.of === of ? asked.home : undefined;
   const [pass, setPass] = useState('');
   const [again, setAgain] = useState('');
   const [sheet, setSheet] = useState('');
@@ -31,9 +34,14 @@ export function Sync({ onClose, under }: { onClose: () => void; under: boolean }
   const [part, setPart] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    setHome(undefined);
-    void hello(s).then(setHome);
-  }, [s]);
+    let live = true;
+    void hello(s).then((got) => live && setAsked({ of, home: got }));
+    return () => {
+      live = false;
+    };
+    // Only when the address or password changes, not on every setting.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [of]);
 
   const run = async (f: () => Promise<void>) => {
     setTrouble('');

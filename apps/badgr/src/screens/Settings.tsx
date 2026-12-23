@@ -41,17 +41,11 @@ const SHORTCUTS: { kind: Simple; label: string; icon: IconName; on?: 'ios' }[] =
 export function Settings() {
   const t = useTheme();
   const bag = use((x) => x.doc.settings);
-  const [q, setQ] = useState('');
+  const q = useUi((u) => u.settingQuery);
+  const setQ = (settingQuery: string) => setUi({ settingQuery });
   const [mine, setMine] = useState(false);
   const [dug, setDug] = useState<Depth>(1);
   const scroll = useRef<ScrollViewInstance>(null);
-  const jump = useUi((u) => u.jump);
-  useEffect(() => {
-    if (!jump) return;
-    setMine(false);
-    setQ((REGISTRY[jump as SettingKey] as Def | undefined)?.label ?? '');
-    setUi({ jump: null });
-  }, [jump]);
   const changed = KEYS.filter((k) => isChanged(bag, k) && isShown(k));
   const hits = useMemo(() => searchSettings(q, HERE), [q]);
   const flat = q.trim() ? hits : mine ? changed : null;

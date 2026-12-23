@@ -38,12 +38,12 @@ export interface Ui {
   showDone: boolean;
   ringing: Alert[];
   missed: Alert[];
-  /** Settings opened at a certain row. */
-  jump: string | null;
+  /** What's being looked for in Settings. */
+  settingQuery: string;
 }
 
 let ui: Ui = {
-  tab: readTab(TABS) ?? 'reminders', overlays: [], toast: null, picked: null, query: null, showDone: false, ringing: [], missed: [], jump: null,
+  tab: readTab(TABS) ?? 'reminders', overlays: [], toast: null, picked: null, query: null, showDone: false, ringing: [], missed: [], settingQuery: '',
 };
 const listeners = new Set<() => void>();
 export function setUi(patch: Partial<Ui>): void {

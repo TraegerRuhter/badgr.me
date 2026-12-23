@@ -46,8 +46,8 @@ export function SwipeRow({ children, act, buttons, disabled, only }: { children:
   const off = disabled || (right === 'none' && left === 'none');
 
   const settle = (to: number) => {
-    base.value = to;
-    x.value = spring(to);
+    base.set(to);
+    x.set(spring(to));
     setOpen(to !== 0);
   };
   const letGo = (dir: 'left' | 'right') => {
@@ -59,10 +59,12 @@ export function SwipeRow({ children, act, buttons, disabled, only }: { children:
     settle(0);
     if (a !== 'none') act(a);
   };
+  if (disabled && open) setOpen(false);
   useEffect(() => {
-    if (disabled) settle(0);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [disabled]);
+    if (!disabled) return;
+    base.set(0);
+    x.set(0);
+  }, [disabled, base, x]);
 
   const pan = usePanGesture({
     enabled: !off,
@@ -70,22 +72,22 @@ export function SwipeRow({ children, act, buttons, disabled, only }: { children:
     failOffsetY: [-12, 12],
     onUpdate: (e) => {
       'worklet';
-      let to = base.value + e.translationX;
+      let to = base.get() + e.translationX;
       if ((to > 0 && right === 'none') || (to < 0 && left === 'none')) to *= 0.15;
       // Past the point there's nothing more to pull out, so it starts to resist.
       const most = Math.max(reach * 1.5, full);
       if (Math.abs(to) > most) to = Math.sign(to) * (most + (Math.abs(to) - most) * 0.2);
-      x.value = to;
-      const now = base.value === 0 && Math.abs(to) >= reach;
-      if (now !== past.value) {
-        past.value = now;
+      x.set(to);
+      const now = base.get() === 0 && Math.abs(to) >= reach;
+      if (now !== past.get()) {
+        past.set(now);
         if (now) scheduleOnRN(feel, 'tick');
       }
     },
     onDeactivate: (e) => {
       'worklet';
-      past.value = false;
-      const from = base.value;
+      past.set(false);
+      const from = base.get();
       const to = from + e.translationX;
       if (from !== 0) scheduleOnRN(settle, Math.abs(to) > full * 0.6 && Math.sign(to) === Math.sign(from) ? from : 0);
       else if (to >= reach && right !== 'none') scheduleOnRN(letGo, 'right');
@@ -93,10 +95,10 @@ export function SwipeRow({ children, act, buttons, disabled, only }: { children:
       else scheduleOnRN(settle, 0);
     },
   });
-  const slide = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
-  const showRight = useAnimatedStyle(() => ({ opacity: x.value > 1 ? 1 : 0 }));
-  const showLeft = useAnimatedStyle(() => ({ opacity: x.value < -1 ? 1 : 0 }));
-  const grow = useAnimatedStyle(() => ({ transform: [{ scale: past.value ? 1.15 : 1 }] }));
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
+  const showRight = useAnimatedStyle(() => ({ opacity: x.get() > 1 ? 1 : 0 }));
+  const showLeft = useAnimatedStyle(() => ({ opacity: x.get() < -1 ? 1 : 0 }));
+  const grow = useAnimatedStyle(() => ({ transform: [{ scale: past.get() ? 1.15 : 1 }] }));
 
   if (off) return <View>{children}</View>;
   const under = (a: SwipeAction, side: 'left' | 'right') => {

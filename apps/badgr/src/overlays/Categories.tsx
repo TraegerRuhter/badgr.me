@@ -10,6 +10,8 @@ import { T, useTheme } from '../ui/theme';
 
 const NAMES = ['Blue', 'Green', 'Amber', 'Red', 'Purple', 'Teal', 'Yellow', 'Grey'];
 
+const blank = (scope: Category['scope'], color: string): Category => ({ ...stamp(Date.now()), id: uid(), name: '', scope, color });
+
 export function Categories({ onClose, under }: { onClose: () => void; under: boolean }) {
   const t = useTheme();
   const doc = use((x) => x.doc);
@@ -19,7 +21,7 @@ export function Categories({ onClose, under }: { onClose: () => void; under: boo
   const save = (c: Category) => commit(null, (d, n) => put(d, 'categories', c, n));
   const add = () => {
     const used = new Set(list.map((c) => c.color));
-    const c: Category = { ...stamp(Date.now()), id: uid(), name: '', scope, color: CATEGORY_COLORS.find((x) => !used.has(x)) ?? CATEGORY_COLORS[0] };
+    const c = blank(scope, CATEGORY_COLORS.find((x) => !used.has(x)) ?? CATEGORY_COLORS[0]);
     save(c);
     setOpen(c.id);
   };

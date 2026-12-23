@@ -1,5 +1,5 @@
 /** New and edit are the same screen. Everything a reminder can do, with what it will do said in one line. */
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
   DAY_NAMES, HOUR, NO_REPEAT, REGISTRY, addDays, appRules, blankReminder, fireTime, iso, isLive, melodyName, ms, nagPlan, notesMode, ownColor, parseEntry, parts, preview, put, roundPreview, sayDate, sayDuration,
@@ -43,9 +43,9 @@ export function ReminderEditor({ draft: from, isNew, start, onClose, under }: { 
   const [more, setMore] = useState(!isNew || !appRules(s).tuckOptions);
   const [kind, setKind] = useState<'time' | 'place' | 'none'>(from.place || start === 'place' ? 'place' : from.dueAt ? 'time' : 'none');
   const [mode, setMode] = useState(notesMode(from.notes, s));
-  const opened = useRef(now);
+  const [opened] = useState(now);
 
-  const read = useMemo(() => (literal ? null : parseEntry(text, opened.current, s, doc)), [literal, text, s, doc]);
+  const read = useMemo(() => (literal ? null : parseEntry(text, opened, s, doc)), [literal, text, opened, s, doc]);
   const r = useMemo<Reminder>(() => {
     let x = own;
     if (!read) return x;

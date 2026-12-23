@@ -138,7 +138,7 @@ function ToastOver() {
 
 function Bulk({ ids }: { ids: readonly string[] }) {
   const t = useTheme();
-  const { doc, s } = get();
+  const { doc } = get();
   const [cat, setCat] = useState(false);
   const all = doc.reminders.filter((r) => isOpen(r) && !r.place);
   const end = () => setUi({ picked: null });

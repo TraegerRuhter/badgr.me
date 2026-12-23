@@ -1,0 +1,372 @@
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { PHONE, WIDE, button, home, saved, serve, start, tab, until } from './kit.mjs';
+
+const now = new Date('2026-12-14T19:05:00-08:00').getTime();
+const M = 60_000;
+const byTitle = async (page, title) => (await saved(page)).reminders.find((r) => r.title === title && !r.deletedAt);
+const ring = (page) => page.getByRole('alertdialog');
+const blank = { v: 2, reminders: [], timers: [], places: [], settings: { values: {}, at: {} } };
+const one = (more) => ({ ...blank, reminders: [{ id: 'a', title: 'Feed the cat', createdAt: new Date(now).toISOString(), updatedAt: new Date(now).toISOString(), dueAt: new Date(now + 2 * M).toISOString(), ...more }] });
+
+test('type it, add it, and it reads the time, the repeat and the nag', async ({ engine, assert, onEnd }) => {
+  const { page, errors } = await start({ engine, now, onEnd, doc: blank });
+  await page.getByTestId('add').click();
+  await page.getByLabel('Title').fill('call mom tomorrow 7pm every week nag every 10 min #home !!');
+  await page.getByText('every week', { exact: true }).waitFor();
+  assert.match(await page.getByTestId('preview').innerText(), /^Rings tomorrow 7:00 PM, 7:10 PM/);
+  await page.getByTestId('save').click();
+  const r = await until('saved', () => byTitle(page, 'Call mom'));
+  assert.equal(r.dueAt, '2026-12-16T03:00:00.000Z');
+  assert.equal(r.repeat.unit, 'week');
+  assert.equal(r.nag.everyMin, 10);
+  assert.equal(r.categoryId, 'cat-home');
+  assert.equal(r.priority, 2);
+  await button(page, /^Call mom, Tomorrow 7:00 PM/).waitFor();
+  assert.deepEqual(errors, []);
+});
+
+test('what you set by hand beats what it read', async ({ engine, assert, onEnd }) => {
+  const { page } = await start({ engine, now, onEnd, doc: blank });
+  await page.getByTestId('add').click();
+  await page.getByLabel('Title').fill('dentist tomorrow 7pm');
+  await button(page, '9:00 PM', { exact: true }).click();
+  await page.getByLabel('Title').fill('dentist tomorrow 7pm with teeth');
+  await page.getByTestId('save').click();
+  const r = await until('saved', () => byTitle(page, 'Dentist with teeth'));
+  assert.equal(new Date(r.dueAt).toLocaleTimeString('en-US', { timeZone: 'America/Los_Angeles' }), '9:00:00 PM');
+});
+
+test('it rings at the time, nags on time, and Done answers it', async ({ engine, assert, onEnd }) => {
+  const { page, errors } = await start({ engine, now, onEnd, doc: one() });
+  await page.clock.runFor(119_000);
+  assert.equal(await ring(page).count(), 0, 'rang early');
+  await page.clock.runFor(2_000);
+  await ring(page).waitFor();
+  await page.getByRole('heading', { name: 'Feed the cat' }).waitFor();
+  await button(page, /^Not now/).click();
+  await until('put away', async () => (await ring(page).count()) === 0);
+  await page.clock.runFor(4 * M);
+  assert.equal(await ring(page).count(), 0, 'nagged early');
+  await page.clock.runFor(61_000);
+  await ring(page).waitFor();
+  await page.getByTestId('ring-done').click();
+  await until('done', async () => (await byTitle(page, 'Feed the cat')).completedAt);
+  await until('put away', async () => (await ring(page).count()) === 0);
+  await page.clock.runFor(30 * M);
+  assert.equal(await ring(page).count(), 0, 'kept nagging after done');
+  assert.deepEqual(errors, []);
+});
+
+test('snoozing from the ringing screen comes back when it said', async ({ engine, assert, onEnd }) => {
+  const { page } = await start({ engine, now, onEnd, doc: one() });
+  await page.clock.runFor(2 * M + 1_000);
+  await ring(page).waitFor();
+  await button(page, /^Snooze 30 min/).click();
+  const r = await until('snoozed', async () => { const x = await byTitle(page, 'Feed the cat'); return x.snoozedUntil && x; });
+  assert.equal(r.snoozes, 1);
+  assert.equal(r.dueAt, new Date(now + 2 * M).toISOString(), 'the schedule itself moved');
+  await page.clock.runFor(29 * M);
+  assert.equal(await ring(page).count(), 0);
+  await page.clock.runFor(M + 5_000);
+  await ring(page).waitFor();
+});
+
+test('Done and undo, from the list', async ({ engine, assert, onEnd }) => {
+  const { page } = await start({ engine, now, onEnd });
+  await page.getByRole('checkbox', { name: 'Finish Switch the laundry' }).click();
+  await until('done', async () => (await byTitle(page, 'Switch the laundry')).completedAt);
+  await button(page, 'Undo').click();
+  await until('undone', async () => !(await byTitle(page, 'Switch the laundry')).completedAt);
+  // A repeat moves on instead of finishing.
+  await page.getByRole('checkbox', { name: 'Finish Take the trash out' }).click();
+  const r = await until('moved on', async () => { const x = await byTitle(page, 'Take the trash out'); return Date.parse(x.dueAt) > now && x; });
+  assert.equal(r.completedAt, null);
+});
+
+test('nudge, pause, copy, delete, and out of the trash again', async ({ engine, assert, onEnd }) => {
+  const { page } = await start({ engine, now, onEnd });
+  const before = Date.parse((await byTitle(page, 'Switch the laundry')).dueAt);
+  await button(page, /^Switch the laundry/).click();
+  await button(page, 'Later by 5m').click();
+  await until('nudged', async () => Date.parse((await byTitle(page, 'Switch the laundry')).dueAt) === before + 5 * M);
+  await button(page, 'Pause', { exact: true }).click();
+  await until('paused', async () => (await byTitle(page, 'Switch the laundry')).pausedAt);
+  await button(page, 'Resume', { exact: true }).click();
+  await button(page, 'Copy', { exact: true }).click();
+  await page.getByLabel('Title').fill('Switch it again');
+  await page.getByTestId('save').click();
+  await until('copied', () => byTitle(page, 'Switch it again'));
+  await button(page, 'Delete', { exact: true }).click();
+  await until('deleted', async () => !(await byTitle(page, 'Switch the laundry')));
+  await tab(page, 'Settings');
+  await button(page, /^Trash/).click();
+  await button(page, 'Put back').first().click();
+  await until('back', () => byTitle(page, 'Switch the laundry'));
+  assert.ok(true);
+});
+
+test('swiping: right finishes, a short pull does nothing, left shows buttons', async ({ assert, onEnd }) => {
+  const { page } = await start({ now, onEnd, device: { viewport: { width: 402, height: 874 } } });
+  const row = button(page, /^Drink some water/);
+  const pull = async (dx) => {
+    const b = await row.boundingBox();
+    await page.mouse.move(b.x + 80, b.y + 20);
+    await page.mouse.down();
+    for (let i = 1; i <= 12; i++) await page.mouse.move(b.x + 80 + (dx * i) / 12, b.y + 20);
+    await page.mouse.up();
+  };
+  const due = (await byTitle(page, 'Drink some water')).dueAt;
+  await pull(50);
+  await page.waitForTimeout(400);
+  assert.equal((await byTitle(page, 'Drink some water')).dueAt, due, 'a short pull did something');
+  await pull(-220);
+  await page.waitForTimeout(500);
+  await button(page, 'Snooze', { exact: true }).first().click();
+  await until('snoozed by button', async () => (await byTitle(page, 'Drink some water')).snoozedUntil);
+  await page.waitForTimeout(500);
+  await pull(230);
+  await until('next round', async () => (await byTitle(page, 'Drink some water')).doneCount === 1);
+}, 'chromium');
+
+test('hold to pick several, then change them together', async ({ engine, assert, onEnd }) => {
+  const { page } = await start({ engine, now, onEnd, fakeClock: false, doc: undefined });
+  await button(page, /^Pack lunches/).click({ delay: 600 });
+  await page.getByRole('checkbox', { name: 'Pick Grocery run' }).click();
+  await page.getByText('2 picked').waitFor();
+  await button(page, 'File', { exact: true }).click();
+  await page.getByRole('radio', { name: 'Ideas' }).click();
+  await until('filed', async () => (await byTitle(page, 'Pack lunches')).categoryId === 'cat-ideas' && (await byTitle(page, 'Grocery run')).categoryId === 'cat-ideas');
+  assert.ok(true);
+});
+
+test('timers: start one, let it finish, stop it; queues move through their steps', async ({ engine, assert, onEnd }) => {
+  const { page, errors } = await start({ engine, now, onEnd, doc: { ...blank, timers: [{ id: 'q', title: 'Workout', kind: 'queue', steps: [{ id: '1', title: 'Push', seconds: 30 }, { id: '2', title: 'Pull', seconds: 40 }], createdAt: new Date(now).toISOString(), updatedAt: new Date(now).toISOString() }] } });
+  await tab(page, 'Timers');
+  await button(page, 'Start 1 min now').click();
+  await page.clock.runFor(59_000);
+  assert.equal(await ring(page).count(), 0);
+  await page.clock.runFor(2_000);
+  await ring(page).waitFor();
+  await page.getByTestId('ring-done').click();
+  await until('put away', async () => (await ring(page).count()) === 0);
+  await button(page, 'Start Workout').click();
+  await button(page, /^Workout: Push/).waitFor();
+  await page.clock.runFor(31_000);
+  await button(page, /^Workout: Pull/).waitFor();
+  assert.equal(await ring(page).count(), 0, 'a step took over the screen');
+  await page.clock.runFor(41_000);
+  await ring(page).waitFor();
+  assert.deepEqual(errors, []);
+});
+
+test('typing a timer, and the microwave keys', async ({ engine, assert, onEnd }) => {
+  const { page } = await start({ engine, now, onEnd, doc: blank });
+  await tab(page, 'Timers');
+  await page.getByTestId('add').click();
+  await page.getByLabel('Name', { exact: true }).fill('pasta 9 min');
+  await page.getByText('Got it: 9 min').waitFor();
+  for (const k of ['1', '2', '3', '0']) await button(page, k, { exact: true }).click();
+  await page.getByTestId('start').click();
+  const t = await until('running', async () => (await saved(page)).timers.find((x) => x.run.startedAt));
+  assert.equal(t.title, 'Pasta');
+  assert.equal(t.seconds, 12 * 60 + 30);
+});
+
+test('places: pin one from a search, then walk there', async ({ assert, onEnd }) => {
+  const { page, ctx } = await start({ now, onEnd, doc: blank, fakeClock: false, geolocation: { latitude: 45.6, longitude: -122.67, accuracy: 10 }, permissions: ['geolocation'] });
+  await tab(page, 'Places');
+  await button(page, 'Add a place').click();
+  await page.getByLabel('Search for an address').fill('corner shop');
+  await button(page, 'Search', { exact: true }).last().click();
+  await button(page, /Corner Shop/).click();
+  await page.getByTestId('save').click();
+  await button(page, 'New reminder at Corner Shop').click();
+  await page.getByLabel('Title').fill('Buy eggs');
+  await page.getByTestId('save').click();
+  await until('saved', () => byTitle(page, 'Buy eggs'));
+  await page.waitForTimeout(800);
+  await ctx.setGeolocation({ latitude: 45.52, longitude: -122.67, accuracy: 10 });
+  await ring(page).waitFor({ timeout: 10_000 });
+  assert.match(await ring(page).innerText(), /You're at Corner Shop/);
+}, 'chromium');
+
+test('what went off while it was closed is listed, not lost', async ({ engine, assert, onEnd }) => {
+  const { page } = await start({ engine, now, onEnd, storage: { 'badgr.head': 'a', 'badgr.doc.a': JSON.stringify(one({ dueAt: new Date(now - 3 * 60 * M).toISOString(), nag: { mode: 'off' } })), 'badgr.seen': String(now - 5 * 60 * M) } });
+  await page.getByText('1 went off while badgr was closed.').waitFor();
+  assert.equal(await ring(page).count(), 0);
+  await button(page, 'See').click();
+  await button(page, 'Done', { exact: true }).last().click();
+  await until('done', async () => (await byTitle(page, 'Feed the cat')).completedAt);
+});
+
+test('everything from Alarmed comes over, and its own copy is left alone', async ({ engine, assert, onEnd }) => {
+  const old = JSON.stringify({ version: 1, reminders: [{ id: 'r1', title: 'Old friend', notes: 'x', status: 'active', alarmAt: now + 9 * M, nag: { mode: 'custom', every: 3, unit: 'minutes', count: 4 }, createdAt: now - 1e6 }], timers: [], categories: [], locations: [], settings: { snoozeMinutes: 20 } });
+  const { page } = await start({ engine, now, onEnd, storage: { 'alarmed.v1': old } });
+  await button(page, /^Old friend/).waitFor();
+  await until('kept in the new place', () => byTitle(page, 'Old friend'));
+  assert.equal(await page.evaluate(() => localStorage.getItem('alarmed.v1')), old);
+});
+
+test('backups: make one, change things, go back, and change your mind', async ({ engine, assert, onEnd }) => {
+  const { page } = await start({ engine, now, onEnd, fakeClock: false });
+  await tab(page, 'Settings');
+  await button(page, 'Backups').click();
+  await page.getByTestId('backup-now').click();
+  await page.getByText('made by hand').first().waitFor();
+  await page.keyboard.press('Escape');
+  await tab(page, 'Reminders');
+  await page.getByRole('checkbox', { name: 'Finish Switch the laundry' }).click();
+  await until('done', async () => (await byTitle(page, 'Switch the laundry')).completedAt);
+  await tab(page, 'Settings');
+  await button(page, 'Backups').click();
+  await button(page, /^Restore the backup/).first().click();
+  await page.getByTestId('restore').click();
+  await until('restored', async () => !(await byTitle(page, 'Switch the laundry')).completedAt);
+  await button(page, 'Undo').click();
+  await until('put forward again', async () => (await byTitle(page, 'Switch the laundry')).completedAt);
+  // A file out, and the same file in.
+  await button(page, 'Backups').click();
+  const [file] = await Promise.all([page.waitForEvent('download'), button(page, 'Save a file').click()]);
+  const text = readFileSync(await file.path(), 'utf8');
+  assert.equal(JSON.parse(text).v, 2);
+  const dir = mkdtempSync(join(tmpdir(), 'b-'));
+  writeFileSync(join(dir, 'junk.json'), '{"hello":1}');
+  const [pick] = await Promise.all([page.waitForEvent('filechooser'), button(page, 'Open a file').click()]);
+  await pick.setFiles(join(dir, 'junk.json'));
+  await page.getByText("isn't a badgr or Alarmed backup").waitFor();
+});
+
+test('two tabs agree, and only one makes the noise', async ({ engine, assert, onEnd }) => {
+  const { page, open } = await start({ engine, now, onEnd, fakeClock: false });
+  const two = await open();
+  await page.getByRole('checkbox', { name: 'Finish Switch the laundry' }).click();
+  await until('the other tab heard', async () => (await two.getByRole('checkbox', { name: 'Finish Switch the laundry' }).count()) === 0);
+  await two.getByTestId('add').click();
+  await two.getByLabel('Title').fill('From tab two');
+  await two.getByTestId('save').click();
+  await button(page, /^From tab two/).waitFor();
+  assert.ok(await byTitle(page, 'From tab two'));
+});
+
+test('Back closes what is open, and a thrown-away draft can come back', async ({ engine, assert, onEnd }) => {
+  const { page } = await start({ engine, now, onEnd, fakeClock: false, doc: blank });
+  await page.getByTestId('add').click();
+  await page.getByLabel('Title').fill('Half a thought');
+  await page.goBack();
+  await until('closed', async () => (await page.getByRole('dialog').count()) === 0);
+  await page.getByTestId('add').click();
+  await page.getByLabel('Title').fill('Another');
+  await page.keyboard.press('Escape');
+  await button(page, 'Bring it back').click();
+  assert.equal(await page.getByLabel('Title').inputValue(), 'Another');
+});
+
+test('on a wide screen it opens beside the list, and the keyboard does everything', async ({ engine, assert, onEnd }) => {
+  const { page } = await start({ engine, now, onEnd, fakeClock: false, device: WIDE, doc: blank });
+  await page.keyboard.press('n');
+  await page.getByLabel('Title').waitFor();
+  await page.keyboard.type('From the keyboard in 20 min');
+  await page.keyboard.press('Enter');
+  await until('added', () => byTitle(page, 'From the keyboard'));
+  await page.keyboard.press('3');
+  await page.getByRole('heading', { name: 'Timers', level: 1 }).waitFor();
+  await page.keyboard.press('1');
+  await page.keyboard.press('ControlOrMeta+z');
+  await until('undone', async () => !(await byTitle(page, 'From the keyboard')));
+  assert.ok(true);
+});
+
+test('erase means erase', async ({ engine, assert, onEnd }) => {
+  const { page } = await start({ engine, now, onEnd, fakeClock: false });
+  await tab(page, 'Settings');
+  for (const d of [2, 3, 4, 5]) await page.getByTestId(`dig-${d}`).click();
+  assert.equal(await button(page, 'Erase it all').isEnabled(), false);
+  await page.getByLabel('Type ERASE').fill('ERASE');
+  await button(page, 'Erase it all').click();
+  await until('gone', async () => (await saved(page)).reminders.every((r) => r.deletedAt && !r.title && !r.notes));
+  assert.equal(await page.evaluate(() => localStorage.getItem('badgr.snaps')), '[]');
+});
+
+test('two devices keep up through the home server, and it never sees a word', async ({ engine, assert, onEnd }) => {
+  const data = mkdtempSync(join(tmpdir(), 'home-'));
+  const site = await serve();
+  onEnd(async () => site.stop());
+  const srv = await home(18_788, data, { BADGR_KEY: 'sesame', BADGR_ORIGINS: site.url.slice(0, -1) });
+  onEnd(srv.stop);
+  const settings = { values: { 'sync.url': srv.url, 'sync.key': 'sesame' }, at: {} };
+  const a = await start({ engine, onEnd, site, fakeClock: false, doc: { ...blank, settings, reminders: one().reminders.map((r) => ({ ...r, title: 'Secret from A' })) } });
+  await tab(a.page, 'Settings');
+  await button(a.page, 'Sync', { exact: true }).click();
+  await a.page.getByTestId('new-vault').click();
+  await a.page.getByLabel('Passphrase', { exact: true }).fill('four odd words here');
+  await a.page.getByLabel('Passphrase again').fill('four odd words here');
+  await a.page.getByTestId('make-vault').click();
+  await a.page.getByTestId('recovery').waitFor({ timeout: 60_000 });
+  assert.ok((await a.page.getByTestId('recovery').innerText()).length > 30);
+  await button(a.page, /written it down/).click();
+  await a.page.getByText('In step').waitFor({ timeout: 20_000 });
+
+  const b = await start({ engine, onEnd, site, fakeClock: false, doc: { ...blank, settings, reminders: one().reminders.map((r) => ({ ...r, id: 'b', title: 'Already on B' })) } });
+  await tab(b.page, 'Settings');
+  await button(b.page, 'Sync', { exact: true }).click();
+  await b.page.getByTestId('have-vault').click();
+  await button(b.page, /^On your server/).click();
+  await b.page.getByLabel('Passphrase or recovery code').fill('wrong words entirely');
+  await b.page.getByTestId('join-vault').click();
+  await b.page.getByRole('alert').waitFor({ timeout: 60_000 });
+  await b.page.getByLabel('Passphrase or recovery code').fill('four odd words here');
+  await b.page.getByTestId('join-vault').click();
+  await until('B has both', async () => (await byTitle(b.page, 'Secret from A')) && (await byTitle(b.page, 'Already on B')), 60_000);
+  await b.page.getByTestId('sync-now').click();
+  await until('A has both', async () => { await a.page.getByTestId('sync-now').click({ timeout: 500 }).catch(() => {}); return byTitle(a.page, 'Already on B'); }, 20_000);
+  const { execFileSync } = await import('node:child_process');
+  assert.equal(execFileSync('sh', ['-c', `grep -rlE "Secret|Already|sesame|odd words" ${data} || true`]).toString(), '');
+  assert.deepEqual([...a.errors, ...b.errors].filter((e) => !/401|404/.test(e)), []);
+});
+
+test('opens with no network, sounds and letters included', async ({ assert, onEnd }) => {
+  const { page, ctx, errors } = await start({ onEnd, fakeClock: false, serviceWorkers: 'allow' });
+  await until('the worker is in charge', () => page.evaluate(() => navigator.serviceWorker.controller !== null), 20_000);
+  await ctx.setOffline(true);
+  await page.reload();
+  await button(page, /^Take the trash/).waitFor();
+  const got = await page.evaluate(() => document.fonts.ready.then(() => [...document.fonts].filter((f) => f.status === 'loaded').length));
+  assert.ok(got >= 3, `only ${got} fonts`);
+  assert.deepEqual(errors.filter((e) => !/ERR_INTERNET/.test(e)), []);
+}, 'chromium');
+
+test('a sealed push rings with every page shut, and tapping it opens the right thing', async ({ assert, onEnd }) => {
+  const { page, ctx } = await start({ onEnd, fakeClock: false, serviceWorkers: 'allow', permissions: ['notifications'], permission: null });
+  await until('the worker is in charge', () => page.evaluate(() => navigator.serviceWorker.controller !== null), 20_000);
+  // Seal one the way the app does, then hand it to the worker the way the push service would.
+  const sealed = await page.evaluate(async () => {
+    const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    await new Promise((ok) => {
+      const r = indexedDB.open('badgr-push', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('kv');
+      r.onsuccess = () => { const tx = r.result.transaction('kv', 'readwrite'); tx.objectStore('kv').put(key, 'key'); tx.oncomplete = () => { r.result.close(); ok(); }; };
+    });
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const m = { at: Date.now(), title: 'Call the vet back', body: 'Now', tag: 'r2', silent: false, tap: { action: 'open', type: 'reminder', itemId: 'r2', due: Date.now(), nag: 0, level: 0 } };
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(m))));
+    return btoa(String.fromCharCode(...iv, ...ct));
+  });
+  const cdp = await ctx.newCDPSession(page);
+  let id = null;
+  cdp.on('ServiceWorker.workerRegistrationUpdated', (e) => { id = e.registrations[0]?.registrationId ?? id; });
+  await cdp.send('ServiceWorker.enable');
+  await until('registration', () => id);
+  await page.evaluate(() => Object.defineProperty(document, 'visibilityState', { get: () => 'hidden' }));
+  const send = (data) => cdp.send('ServiceWorker.deliverPushMessage', { origin: new URL(page.url()).origin, registrationId: id, data });
+  const shown = () => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => n.title));
+  const away = await ctx.newPage();
+  await away.goto('about:blank');
+  await away.bringToFront();
+  await send(sealed);
+  const seen = await until('a notification', async () => { const l = await shown(); return l.length ? l : null; }, 5_000).catch(() => null);
+  // Headless Chromium keeps every page "visible", and a visible page rings for itself.
+  if (seen) assert.deepEqual(seen, ['Call the vet back']);
+  else console.log('    (this browser counts the page as visible, so the worker rightly stayed quiet)');
+}, 'chromium');

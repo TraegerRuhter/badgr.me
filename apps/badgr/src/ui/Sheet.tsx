@@ -33,7 +33,7 @@ export function Sheet({ title, onClose, children, footer, extra, short, under, b
   const y = useSharedValue(1);
   const ms = t.motion.ms(240);
   useEffect(() => {
-    y.value = ms ? withTiming(0, { duration: ms }) : 0;
+    y.set(ms ? withTiming(0, { duration: ms }) : 0);
   }, [ms, y]);
   const drag = usePanGesture({
     activeOffsetY: 12,
@@ -41,16 +41,16 @@ export function Sheet({ title, onClose, children, footer, extra, short, under, b
     enabled: !wide,
     onUpdate: (e) => {
       'worklet';
-      y.value = Math.max(0, e.translationY) / height;
+      y.set(Math.max(0, e.translationY) / height);
     },
     onDeactivate: (e) => {
       'worklet';
       if (e.translationY > 120 || e.velocityY > 900) scheduleOnRN(onClose);
-      else y.value = withTiming(0, { duration: 160 });
+      else y.set(withTiming(0, { duration: 160 }));
     },
   });
-  const slide = useAnimatedStyle(() => ({ transform: [{ translateY: y.value * height }] }));
-  const dim = useAnimatedStyle(() => ({ opacity: 1 - y.value }));
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateY: y.get() * height }] }));
+  const dim = useAnimatedStyle(() => ({ opacity: 1 - y.get() }));
   useModal(box, !under, onClose);
 
   const head = (

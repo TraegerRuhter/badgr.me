@@ -43,7 +43,7 @@ const context = (v: DeviceVault): DocSyncContext => ({
   read: () => get().doc,
   merge: (d) => {
     quiet = true;
-    absorb(d);
+    absorb(d, 'device');
     quiet = false;
   },
   withSettings: syncRules(get().s).withSettings,
@@ -107,7 +107,7 @@ export async function startSync(): Promise<void> {
   if (vault) void syncNow();
 }
 
-async function use(make: () => Promise<DeviceVault>): Promise<void> {
+async function unlock(make: () => Promise<DeviceVault>): Promise<void> {
   set({ busy: true, trouble: null });
   await breathe();
   try {
@@ -120,7 +120,7 @@ async function use(make: () => Promise<DeviceVault>): Promise<void> {
   }
 }
 export async function makeVault(passphrase: string): Promise<string> {
-  await use(() => createVaultHere(passphrase));
+  await unlock(() => createVaultHere(passphrase));
   const code = await recoveryCode(passphrase);
   void syncNow();
   return code;
@@ -128,7 +128,7 @@ export async function makeVault(passphrase: string): Promise<string> {
 /** `sealed` is a file from the other device, or the box from the server. */
 export async function join(sealed: Uint8Array | string, secret: { passphrase: string } | { code: string }): Promise<void> {
   const blob = typeof sealed === 'string' ? dearmor(sealed) : sealed;
-  await use(() => ('code' in secret ? recoverVault(secret.code, blob) : joinVault(secret.passphrase, blob)));
+  await unlock(() => ('code' in secret ? recoverVault(secret.code, blob) : joinVault(secret.passphrase, blob)));
   if (typeof sealed === 'string' && vault) await importDoc(context(vault), sealed);
   void syncNow();
 }
@@ -153,7 +153,7 @@ export async function takeSealed(text: string): Promise<void> {
   }
 }
 export async function newPassphrase(now: string, next: string): Promise<void> {
-  await use(() => changePassphrase(now, next));
+  await unlock(() => changePassphrase(now, next));
   kv.set(ROTATED, '1');
   // The box on the server still opens with the old one until it's written again.
   if (vault) await run();

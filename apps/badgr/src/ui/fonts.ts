@@ -28,13 +28,13 @@ const done = new Set<Family>(['phone']);
 
 /** True once the letters are ready, or after a second and a half without them: words beat waiting. */
 export function useLetters(family: Family): boolean {
-  const [ready, setReady] = useState(done.has(family));
+  const [, redraw] = useState(0);
   useEffect(() => {
-    if (done.has(family)) return setReady(true);
+    if (done.has(family)) return undefined;
     let live = true;
     const go = () => {
       done.add(family);
-      if (live) setReady(true);
+      if (live) redraw((n) => n + 1);
     };
     const slow = setTimeout(go, Platform.OS === 'web' ? 1500 : 3000);
     Font.loadAsync(FILES[family]()).then(go, go).finally(() => clearTimeout(slow));
@@ -43,5 +43,5 @@ export function useLetters(family: Family): boolean {
       clearTimeout(slow);
     };
   }, [family]);
-  return ready;
+  return done.has(family);
 }

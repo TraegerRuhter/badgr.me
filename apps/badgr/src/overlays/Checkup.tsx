@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { SEC, glance, iso, isLive, newReminder, put, sayThen } from '@alarmed/core';
+import { REGISTRY, SEC, glance, iso, isLive, newReminder, put, sayThen } from '@alarmed/core';
 import { askPermission, heldByPhone, openPhoneSettings, permission, pushState, type Permission } from '../device/notify';
 import { askWhere, wherePermission, type WherePermission } from '../device/position';
 import { keepForever } from '../device/disk';
@@ -49,18 +49,21 @@ export function Checkup({ onClose, under }: { onClose: () => void; under: boolea
   }, []);
   useEffect(() => {
     clearTest();
-    void look();
+    const first = setTimeout(() => void look(), 0);
     const id = setInterval(() => void look(), 3_000);
-    return () => clearInterval(id);
+    return () => {
+      clearTimeout(first);
+      clearInterval(id);
+    };
   }, [look]);
 
   const g = glance(doc, s, now);
   const places = doc.reminders.some((r) => isLive(r) && r.place && !r.completedAt);
   const lost = doc.places.filter((p) => isLive(p) && p.unplaced);
-  const toSetting = (key: string) => () => {
+  const toSetting = (key: 'sync.url') => () => {
     onClose();
     goTab('settings');
-    setUi({ jump: key });
+    setUi({ settingQuery: REGISTRY[key].label });
   };
   const list: Finding[] = [];
   if (s['alerts.paused']) list.push({ id: 'paused', ok: false, title: 'Everything is paused', text: 'Nothing will ring until you turn it back on.', fix: { label: 'Turn it on', run: () => setting('alerts.paused', false) } });

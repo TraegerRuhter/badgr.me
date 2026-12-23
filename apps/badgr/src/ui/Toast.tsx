@@ -12,16 +12,16 @@ export function Toast({ bottom }: { bottom: number }) {
   const toast = useUi((u) => u.toast);
   const [shown, setShown] = useState(toast);
   const [hold, setHold] = useState(false);
+  if (toast && toast !== shown) setShown(toast);
   const y = useSharedValue(1);
   const ms = t.motion.ms(170);
   const gone = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     if (toast) {
       if (gone.current) clearTimeout(gone.current);
-      setShown(toast);
-      y.value = ms ? withTiming(0, { duration: ms }) : 0;
+      y.set(ms ? withTiming(0, { duration: ms }) : 0);
     } else {
-      y.value = ms ? withTiming(1, { duration: ms }) : 1;
+      y.set(ms ? withTiming(1, { duration: ms }) : 1);
       gone.current = setTimeout(() => setShown(null), ms);
     }
   }, [toast, ms, y]);
@@ -30,7 +30,7 @@ export function Toast({ bottom }: { bottom: number }) {
     const id = setTimeout(() => hush(toast.id), toast.ms);
     return () => clearTimeout(id);
   }, [toast, hold]);
-  const style = useAnimatedStyle(() => ({ opacity: 1 - y.value, transform: [{ translateY: y.value * 24 }] }));
+  const style = useAnimatedStyle(() => ({ opacity: 1 - y.get(), transform: [{ translateY: y.get() * 24 }] }));
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom }]} role="status" aria-live="polite">
       {shown && (

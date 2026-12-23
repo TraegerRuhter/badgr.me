@@ -36,10 +36,10 @@ export function Ring() {
   useEffect(() => {
     if (still || !id) return;
     // Shakes its head for a moment, then again every few seconds. A steady wobble would be unbearable.
-    shake.value = withRepeat(withDelay(1_600, withSequence(...[-7, 7, -5, 5, 0].map((d) => withTiming(d, { duration: 70 })))), -1);
+    shake.set(withRepeat(withDelay(1_600, withSequence(...[-7, 7, -5, 5, 0].map((d) => withTiming(d, { duration: 70 })))), -1));
     return () => cancelAnimation(shake);
   }, [still, id, shake]);
-  const head = useAnimatedStyle(() => ({ transform: [{ rotate: `${shake.value}deg` }] }));
+  const head = useAnimatedStyle(() => ({ transform: [{ rotate: `${shake.get()}deg` }] }));
   useModal(box, true, () => rules.canDismiss && a && notNow(a.itemId));
   if (!a) return null;
 
@@ -105,12 +105,12 @@ function DoneKey({ label, hold, onDone }: { label: string; hold: number; onDone:
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     setDown(false);
-    k.value = withTiming(0, { duration: 120 });
+    k.set(withTiming(0, { duration: 120 }));
   };
   useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);
   }, []);
-  const fill = useAnimatedStyle(() => ({ width: `${k.value * 100}%` }));
+  const fill = useAnimatedStyle(() => ({ width: `${k.get() * 100}%` }));
   return (
     <Key
       label={hold ? `${label}. Hold for ${sayDuration(hold / 60_000)}` : label}
@@ -121,7 +121,7 @@ function DoneKey({ label, hold, onDone }: { label: string; hold: number; onDone:
       onPressIn={hold ? () => {
         setDown(true);
         feel('tick');
-        k.value = withTiming(1, { duration: hold });
+        k.set(withTiming(1, { duration: hold }));
         timer.current = setTimeout(() => {
           timer.current = null;
           onDone();

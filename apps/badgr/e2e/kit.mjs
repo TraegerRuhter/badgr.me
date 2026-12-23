@@ -25,24 +25,68 @@ export function serve(port = 0) {
 export const PHONE = { viewport: { width: 402, height: 874 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true };
 export const WIDE = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 };
 
-export async function start({ engine = 'chromium', device = PHONE, now, doc, storage, permissions = ['notifications'], ...more } = {}) {
-  const site = await serve();
+/** The server on this machine, for sync and push. */
+export async function home(port, data, env = {}) {
+  const { spawn } = await import('node:child_process');
+  const child = spawn(process.execPath, ['--experimental-strip-types', '--no-warnings', new URL('../../../services/home/src/index.ts', import.meta.url).pathname], { env: { ...process.env, PORT: String(port), BADGR_DATA: data, ...env }, stdio: ['ignore', 'pipe', 'inherit'] });
+  await new Promise((ok, no) => {
+    child.stdout.once('data', ok);
+    child.once('exit', () => no(new Error('the home server stopped')));
+  });
+  return { url: `http://127.0.0.1:${port}`, stop: async () => child.kill() };
+}
+
+export async function start({ engine = 'chromium', device = PHONE, now, doc, storage, site, url = '', onEnd, permission = 'granted', fakeClock = true, ...more } = {}) {
+  const own = site ? null : await serve();
+  const at = site ?? own;
   const browser = await (engine === 'webkit' ? webkit : chromium).launch(engine === 'webkit' ? {} : { args: ['--autoplay-policy=no-user-gesture-required'] });
-  const ctx = await browser.newContext({ ...device, timezoneId: 'America/Los_Angeles', locale: 'en-US', colorScheme: 'dark', ...(engine === 'webkit' ? {} : { permissions }), ...more });
-  const page = await ctx.newPage();
+  const ctx = await browser.newContext({ ...device, timezoneId: 'America/Los_Angeles', locale: 'en-US', colorScheme: 'dark', serviceWorkers: 'block', ...more });
+  const end = async () => {
+    await browser.close();
+    own?.stop();
+  };
+  onEnd?.(end);
   const errors = [];
-  page.on('pageerror', (e) => errors.push(`page: ${e.message}`));
-  page.on('console', (m) => ['error', 'warning'].includes(m.type()) && errors.push(`${m.type()}: ${m.text()}`));
-  if (now) await page.clock.install({ time: now });
-  const first = storage ?? store(doc ?? seed(now ?? Date.now()));
-  await page.addInitScript((kv) => {
-    if (sessionStorage.getItem('seeded')) return;
-    sessionStorage.setItem('seeded', '1');
+  const watch = (page) => {
+    page.on('pageerror', (e) => errors.push(`page: ${e.message}`));
+    page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/Failed to load resource|tile.openstreetmap|Service Worker registration blocked/.test(m.text()) && errors.push(`${m.type()}: ${m.text()}`));
+  };
+  // No test may lean on the real internet, and none should pester OpenStreetMap.
+  await ctx.route(/openstreetmap\.org/, (r) => (r.request().url().includes('/search') ? r.fulfill({ json: [{ display_name: 'Corner Shop, 5 High St, Town', name: 'Corner Shop', lat: '45.52', lon: '-122.67' }] }) : r.request().url().includes('/reverse') ? r.fulfill({ json: { display_name: '7 Side St, Town' } }) : r.fulfill({ status: 204, body: '' })));
+  const first = storage === null ? {} : (storage ?? store(doc ?? seed(now ?? Date.now())));
+  await ctx.addInitScript(([kv, may]) => {
+    if (may !== null && 'Notification' in window) Object.defineProperty(Notification, 'permission', { configurable: true, get: () => may });
+    if (localStorage.getItem('seeded')) return;
     for (const [k, v] of Object.entries(kv)) localStorage.setItem(k, v);
-  }, first);
-  await page.goto(site.url);
-  await page.waitForSelector('[role="tablist"],[role="navigation"]', { timeout: 15_000 });
-  return { page, ctx, browser, errors, url: site.url, end: async () => { await browser.close(); site.stop(); } };
+    localStorage.setItem('seeded', '1');
+  }, [first, permission]);
+  const open = async (path = url) => {
+    const page = await ctx.newPage();
+    watch(page);
+    if (now && fakeClock) await page.clock.install({ time: now });
+    await page.goto(at.url + path);
+    await page.waitForSelector('[role="tablist"],[role="navigation"],[role="alertdialog"]', { timeout: 20_000 });
+    return page;
+  };
+  const page = await open();
+  return { page, ctx, browser, errors, open, url: at.url, site: at, end };
 }
 /** What the app has saved, straight from its storage. */
 export const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem(`badgr.doc.${localStorage.getItem('badgr.head') ?? 'a'}`)));
+export const button = (page, name, o = {}) => page.getByRole('button', { name, ...o });
+export const tab = (page, name) => page.getByRole('tab', { name, exact: true }).first().click();
+/** A person's eye: waits until something is so, and says what it was if it never is. */
+export async function until(what, f, ms = 6_000) {
+  const end = Date.now() + ms;
+  let last;
+  for (;;) {
+    try {
+      last = await f();
+      if (last) return last;
+    } catch (e) {
+      last = e.message;
+    }
+    if (Date.now() > end) throw new Error(`never happened: ${what} (last: ${JSON.stringify(last)?.slice(0, 300)})`);
+    await new Promise((ok) => setTimeout(ok, 60));
+  }
+}

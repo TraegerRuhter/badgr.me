@@ -1,5 +1,6 @@
 /** The phone's own notifications: the alarms that ring when badgr is closed. */
 import * as Notifications from 'expo-notifications';
+import { IosAuthorizationStatus } from 'expo-notifications';
 import { AppState, Linking } from 'react-native';
 import {
   type Alert, type Doc, type FreshLine, type Settings, IOS_LIMIT, alertMelody, alertText, createCoalescedRunner, phoneAlert, phoneSound, planAlerts, sayDuration, snoozeMinutes, words,
@@ -28,7 +29,7 @@ Notifications.setNotificationHandler({
 
 export async function permission(): Promise<Permission> {
   const p = await Notifications.getPermissionsAsync();
-  return p.granted || p.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL ? 'yes' : p.canAskAgain ? 'ask' : 'no';
+  return p.granted || p.ios?.status === IosAuthorizationStatus.PROVISIONAL ? 'yes' : p.canAskAgain ? 'ask' : 'no';
 }
 export async function askPermission(): Promise<Permission> {
   if ((await permission()) === 'ask') {

@@ -12,10 +12,17 @@ import { Sheet } from '../ui/Sheet';
 import { T, useTheme } from '../ui/theme';
 import { WhenPicker } from '../ui/When';
 
+const readDigits = (typed: string): number => {
+  const d = typed.padStart(6, '0');
+  return Number(d.slice(0, 2)) * 3600 + Number(d.slice(2, 4)) * 60 + Number(d.slice(4));
+};
+
 /** Like a microwave: digits come in from the right. */
 export function DigitPad({ seconds, onChange }: { seconds: number; onChange: (s: number) => void }) {
   const t = useTheme();
-  const [typed, setTyped] = useState<string | null>(null);
+  const [keyed, setTyped] = useState<string | null>(null);
+  // What was keyed in only counts while it's still what is set: typing a time in the name starts it over.
+  const typed = keyed !== null && readDigits(keyed) === seconds ? keyed : null;
   const h = Math.floor(seconds / 3600);
   const m = Math.floor((seconds % 3600) / 60);
   const from = `${h || ''}${String(m).padStart(h ? 2 : 1, '0')}${String(seconds % 60).padStart(2, '0')}`.replace(/^0+/, '');
@@ -24,8 +31,7 @@ export function DigitPad({ seconds, onChange }: { seconds: number; onChange: (s:
     // The first key starts afresh; you're not adding to what was there.
     const next = k === '⌫' ? (typed ?? from).slice(0, -1) : `${typed ?? ''}${k}`.replace(/^0+/, '').slice(0, 6);
     setTyped(next);
-    const d = next.padStart(6, '0');
-    onChange(Number(d.slice(0, 2)) * 3600 + Number(d.slice(2, 4)) * 60 + Number(d.slice(4)));
+    onChange(readDigits(next));
   };
   const lit = (typed ?? from).length;
   const part = (a: number, unit: string) => (
@@ -106,7 +112,7 @@ export function TimerEditor({ draft: from, isNew, onClose, under }: { draft: Tim
       <View style={{ gap: 14, marginTop: 8 }}>
         <Segments label="Kind of timer" value={x.kind} onChange={(kind) => set({ kind, steps: kind === 'queue' && !x.steps.length ? [{ id: uid(), title: '', seconds: 60 }] : x.steps })} options={[{ value: 'down', label: 'Count down' }, { value: 'queue', label: w.queue }, { value: 'up', label: 'Count up' }]} />
 
-        {x.kind === 'down' && <DigitPad key={read ? 'read' : 'hand'} seconds={seconds} onChange={(n) => { setByHand(true); if (read) setText(read.title); set({ seconds: n }); }} />}
+        {x.kind === 'down' && <DigitPad seconds={seconds} onChange={(n) => { setByHand(true); if (read) setText(read.title); set({ seconds: n }); }} />}
 
         {x.kind === 'up' && (
           <>

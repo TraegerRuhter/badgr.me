@@ -199,9 +199,9 @@ export function Switch({ label, value, onChange, disabled }: { label: string; va
   const x = useSharedValue(value ? 1 : 0);
   const ms = t.motion.ms(150);
   useEffect(() => {
-    x.value = ms ? withTiming(value ? 1 : 0, { duration: ms }) : value ? 1 : 0;
+    x.set(ms ? withTiming(value ? 1 : 0, { duration: ms }) : value ? 1 : 0);
   }, [value, ms, x]);
-  const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: x.value * 20 }] }));
+  const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() * 20 }] }));
   return (
     <Pressable
       role="switch"
@@ -277,7 +277,7 @@ export function Field({ label, style, big, onFocus, ...rest }: TextInputProps & 
       keyboardAppearance={t.color.dark ? 'dark' : 'light'}
       allowFontScaling={t.followPhone}
       {...rest}
-      {...(big ? { multiline: true, submitBehavior: 'blurAndSubmit' as const, numberOfLines: 1, scrollEnabled: false, onContentSizeChange: (e) => setTall(e.nativeEvent.contentSize.height) } : {})}
+      {...(big ? { multiline: true, submitBehavior: 'blurAndSubmit' as const, blurOnSubmit: true, numberOfLines: 1, scrollEnabled: false, onContentSizeChange: (e) => setTall(e.nativeEvent.contentSize.height) } : {})}
       onFocus={(e) => {
         setFocus(true);
         tell?.(e as never);
@@ -305,22 +305,23 @@ export function Fold({ open, children }: { open: boolean; children: ReactNode })
   const ms = t.motion.still ? 0 : t.motion.ms(170);
   const [shown, setShown] = useState(open);
   const [tall, setTall] = useState(0);
+  if (open && !shown) setShown(true);
   const h = useSharedValue(open ? -1 : 0);
   const first = useRef(true);
   useEffect(() => {
     if (first.current) {
       first.current = false;
-      return;
+      return undefined;
     }
-    if (open) setShown(true);
     if (!ms) {
-      h.value = open ? -1 : 0;
-      if (!open) setShown(false);
-      return;
+      h.set(open ? -1 : 0);
+      if (open) return undefined;
+      const id = setTimeout(() => setShown(false), 0);
+      return () => clearTimeout(id);
     }
     if (!open) {
-      h.value = tall;
-      h.value = withTiming(0, { duration: ms });
+      h.set(tall);
+      h.set(withTiming(0, { duration: ms }));
       const id = setTimeout(() => setShown(false), ms + 20);
       return () => clearTimeout(id);
     }
@@ -329,12 +330,12 @@ export function Fold({ open, children }: { open: boolean; children: ReactNode })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, ms]);
   useEffect(() => {
-    if (!open || !tall || !ms || h.value === -1) return;
-    h.value = withTiming(tall, { duration: ms });
-    const id = setTimeout(() => (h.value = -1), ms + 40);
+    if (!open || !tall || !ms || h.get() === -1) return;
+    h.set(withTiming(tall, { duration: ms }));
+    const id = setTimeout(() => (h.set(-1), ms + 40));
     return () => clearTimeout(id);
   }, [open, tall, ms, h]);
-  const style = useAnimatedStyle(() => (h.value === -1 ? { height: 'auto', overflow: 'visible' } : { height: h.value, overflow: 'hidden' }));
+  const style = useAnimatedStyle(() => (h.get() === -1 ? { height: 'auto', overflow: 'visible' } : { height: h.get(), overflow: 'hidden' }));
   if (!shown && !open) return null;
   return (
     <Animated.View style={style}>

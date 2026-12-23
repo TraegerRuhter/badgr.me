@@ -4,7 +4,8 @@ import {
   DAY, appRules, blankTimer, isLive, matches, ownColor, sayClock, sayDuration, sayTimer, sayWhen, viewTimer, type SwipeAction, type Timer, type TimerView,
 } from '@alarmed/core';
 import { copyTimer, drop, moreTime, nextStep, playPause, quiet, rewind, runNow, shareItem } from '../state/do';
-import { use, useSettings } from '../state/store';
+import { useNow } from '../state/clock';
+import { get, use, useSettings } from '../state/store';
 import { addTimer, edit, open, useUi } from '../state/ui';
 import { feel } from '../device/feel';
 import { Badger } from '../ui/Badger';
@@ -17,14 +18,14 @@ import { Header } from './Header';
 
 /** Only a row that is moving redraws, and only as often as its last digit changes. */
 function useLive(moving: boolean, tenths: boolean): number {
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  const beat = useNow();
   useEffect(() => {
-    setNow(Date.now());
-    if (!moving) return;
+    if (!moving) return undefined;
     const id = setInterval(() => setNow(Date.now()), tenths ? 80 : 200);
     return () => clearInterval(id);
   }, [moving, tenths]);
-  return moving ? now : Date.now();
+  return Math.max(now, beat);
 }
 
 /** The stripe fills as time passes, with a notch where each step ends. */
@@ -69,6 +70,8 @@ const TimerRow = memo(function TimerRow({ timer, expanded, onExpand }: { timer: 
   ].filter(Boolean);
   const title = timer.title || (timer.kind === 'up' ? 'Stopwatch' : sayTimer(timer, s));
 
+  const shownAs = step && moving ? `${title}: ${step.title || `Step ${v.step + 1}`}` : title;
+
   const act = (a: SwipeAction) => {
     if (a === 'delete') drop('timers', [timer.id]);
     if (a === 'edit') edit(timer.id);
@@ -91,10 +94,10 @@ const TimerRow = memo(function TimerRow({ timer, expanded, onExpand }: { timer: 
           <T size={days ? 'small' : clock.length > 6 ? 'head' : 'time'} weight="digits" numberOfLines={1} role="timer" aria-label={`${title}: ${clock}`} color={hot ? t.color.late : v.state === 'ready' || v.state === 'paused' ? t.color.quiet : t.color.text}>{clock}</T>
         </View>
         <Progress timer={timer} v={v} hot={hot} />
-        <Pressable role="button" aria-expanded={expanded} aria-label={`${title}, ${clock}, ${facts.join(', ')}`} onPress={() => { feel('tap'); onExpand(expanded ? null : timer.id); }} style={styles.main}>
+        <Pressable role="button" aria-expanded={expanded} aria-label={`${shownAs}, ${clock}, ${facts.join(', ')}`} onPress={() => { feel('tap'); onExpand(expanded ? null : timer.id); }} style={styles.main}>
           <View style={styles.title}>
             {color && <View style={[styles.dot, { backgroundColor: ownColor(color, t) }]} />}
-            <T size="head" weight={t.boldTitles ? 'strong' : 'text'} numberOfLines={expanded ? 5 : 1} style={{ flexShrink: 1 }}>{step && moving ? `${title}: ${step.title || `Step ${v.step + 1}`}` : title}</T>
+            <T size="head" weight={t.boldTitles ? 'strong' : 'text'} numberOfLines={expanded ? 5 : 1} style={{ flexShrink: 1 }}>{shownAs}</T>
           </View>
           <T size="small" ink={hot ? 'late' : 'quiet'} numberOfLines={expanded ? 3 : 1}>{facts.join(' · ')}</T>
         </Pressable>
@@ -134,7 +137,7 @@ export function Timers() {
   const query = useUi((u) => u.query) ?? '';
   const [expanded, setExpanded] = useState<string | null>(null);
   const { quickTimers } = appRules(s);
-  const now = Date.now();
+  const now = useNow();
   const all = doc.timers.filter((x) => isLive(x) && matches(x, query, doc));
   const going = all.filter((x) => x.run.startedAt !== null || x.run.bankedMs > 0).sort((a, b) => rank(a, now) - rank(b, now));
   const cats = doc.categories.filter((c) => isLive(c) && c.scope === 'timer');
@@ -145,7 +148,7 @@ export function Timers() {
     : [{ id: 'ready', title: 'Ready', list: rest }];
   const quick = (seconds: number) => {
     const spare = doc.timers.find((x) => isLive(x) && !x.title && x.kind === 'down' && x.seconds === seconds && x.loops === 1 && viewTimer(x, now).state === 'ready');
-    runNow(spare ?? { ...blankTimer(Date.now(), s), seconds });
+    startOne(spare, seconds);
   };
   const section = (title: string, list: Timer[]) => list.length > 0 && (
     <View key={title}>
@@ -188,6 +191,9 @@ export function Timers() {
       </ScrollView>
     </View>
   );
+}
+function startOne(spare: Timer | undefined, seconds: number): void {
+  runNow(spare ?? { ...blankTimer(Date.now(), get().s), seconds });
 }
 /** Finished first, then the one that ends soonest, then paused, then count-ups. */
 function rank(t: Timer, now: number): number {
