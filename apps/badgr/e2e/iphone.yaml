@@ -33,11 +33,14 @@ appId: me.badgr.app
 - takeScreenshot: 07-timers
 - tapOn: "Places"
 - tapOn: "Add a place"
+- assertVisible: "New place"
 - takeScreenshot: 08-place
 - tapOn: { id: "close" }
-# Closed and opened again, it's all still there.
+# Closed and opened again, it's all still there, and the minute that was running still ends on time.
 - stopApp
 - launchApp: { permissions: { location: always } }
+- extendedWaitUntil: { visible: "Time's up", timeout: 90000 }
+- tapOn: { id: "ring-done" }
 - tapOn: "Reminders"
 - assertVisible: ".*Call the vet.*"
 # In the background, the phone does the ringing.
