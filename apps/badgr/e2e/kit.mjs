@@ -8,12 +8,13 @@ import { seed, store } from '../scripts/shots-seed.mjs';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wav': 'audio/wav', '.ttf': 'font/ttf', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.css': 'text/css' };
 const DIST = new URL('../dist/', import.meta.url).pathname;
 
-export function serve(port = 0) {
+/** `change` may hand back something else for a path, to play an older or a newer site. */
+export function serve(port = 0, change = (_file, body) => body) {
   const srv = createServer(async (req, res) => {
     const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
     try {
       const file = path === '/' ? 'index.html' : path.slice(1);
-      const body = await readFile(join(DIST, file));
+      const body = change(file, await readFile(join(DIST, file)));
       res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' }).end(body);
     } catch {
       res.writeHead(404).end('no');

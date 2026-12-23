@@ -2,7 +2,7 @@ import { AppState } from 'react-native';
 import { askedFor, install, onNewVersion, reload } from '../device/install';
 import { onRegion } from '../device/position';
 import { importOnOpen } from './apple';
-import { backUp, backups } from './backups';
+import { backUp, backups, bringOldBackups } from './backups';
 import { startSync } from './sync';
 import { addReminder, addTimer, say } from './ui';
 import { get } from './store';
@@ -18,7 +18,9 @@ export function startApp(): void {
   void importOnOpen();
   AppState.addEventListener('change', (to) => to === 'active' && void importOnOpen());
   // The first copy is taken straight away: whatever came over from Alarmed is worth keeping as it arrived.
-  if (!backups().length && get().doc.reminders.length) void backUp(true);
+  void bringOldBackups().finally(() => {
+    if (get().s['keep.backup'] !== 'off' && !backups().some((b) => b.auto) && get().doc.reminders.length) void backUp(true);
+  });
   const want = askedFor();
   if (want === 'reminder') addReminder();
   if (want === 'timer') addTimer();

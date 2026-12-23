@@ -15,4 +15,7 @@ config.resolver.nodeModulesPaths = [
   path.resolve(workspaceRoot, "node_modules"),
 ];
 
+// Only for the published site: the phone app packs its files away where names don't matter.
+if (process.env.BADGR_SITE) config.transformer.assetPlugins = [...(config.transformer.assetPlugins ?? []), require.resolve("./scripts/plain-assets.cjs")];
+
 module.exports = config;

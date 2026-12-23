@@ -3,14 +3,18 @@
 const VERSION = '__VERSION__';
 const FILES = [/*__FILES__*/];
 const NOW = `badgr-${VERSION}`;
+/** Ours first. Asking every cache at once answers from the oldest, which may be last month's app. */
+const kept = async (what, o) => (await (await caches.open(NOW)).match(what, o)) ?? caches.match(what, o);
+/** Left behind by the two apps this one replaced. */
+const theirs = (k) => k.startsWith('al-') || (k.startsWith('workbox-') && k.endsWith(self.registration.scope));
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
     caches.open(NOW).then(async (c) => {
-      // Hashed files never change, so copy what the last version already has.
+      // Files with a hash in their name never change, so copy what the last version already has.
       await Promise.all(FILES.map(async (f) => {
         const url = new URL(f, self.registration.scope).href;
-        const have = f === './' ? null : await caches.match(url);
+        const have = /[.-][0-9a-f]{32}\.\w+$/.test(f) ? await caches.match(url) : null;
         if (have) return c.put(url, have);
         const r = await fetch(url, { cache: 'reload' });
         if (!r.ok) throw new Error(`${f} ${r.status}`);
@@ -24,8 +28,9 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
     // Keep one version back: a page that's still open may yet ask for a piece of itself.
-    const old = (await caches.keys()).filter((k) => k.startsWith('badgr-') && k !== NOW);
-    await Promise.all(old.slice(0, -1).map((k) => caches.delete(k)));
+    const all = await caches.keys();
+    const old = all.filter((k) => k.startsWith('badgr-') && k !== NOW);
+    await Promise.all([...old.slice(0, -1), ...all.filter(theirs)].map((k) => caches.delete(k)));
     await self.clients.claim();
   })());
 });
@@ -37,14 +42,14 @@ self.addEventListener('fetch', (e) => {
   if (e.request.mode === 'navigate') {
     // The newest page if the network answers quickly, otherwise the one we kept.
     e.respondWith((async () => {
-      const kept = await caches.match(scope.href);
+      const shell = await kept(scope.href);
       const live = fetch(e.request).then((r) => (r.ok ? r : Promise.reject(new Error(String(r.status)))));
-      if (!kept) return live;
-      return Promise.race([live.catch(() => kept), new Promise((ok) => setTimeout(() => ok(kept), 2500))]);
+      if (!shell) return live;
+      return Promise.race([live.catch(() => shell), new Promise((ok) => setTimeout(() => ok(shell), 2500))]);
     })());
     return;
   }
-  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((hit) => hit ?? fetch(e.request)));
+  e.respondWith(kept(e.request, { ignoreSearch: true }).then((hit) => hit ?? fetch(e.request)));
 });
 
 /* ------------------------------------------------------------ ringing */

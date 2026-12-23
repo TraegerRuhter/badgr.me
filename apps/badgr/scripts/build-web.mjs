@@ -1,6 +1,9 @@
 /**
  * Builds the web app into dist/: exports it, then writes the list of files the service worker keeps
  * so the whole thing opens with no network.
+ *
+ * BADGR_BASE   where it will live, if not at the root of its domain
+ * BADGR_EXTRA  a file of HTML to put in the page, for whoever is hosting it
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -12,13 +15,17 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const dist = join(root, 'dist');
 const base = (process.env.BADGR_BASE ?? '').replace(/\/$/, '');
 rmSync(dist, { recursive: true, force: true });
-execFileSync('npx', ['expo', 'export', '--platform', 'web', '--output-dir', 'dist', ...(process.argv.includes('--clear') ? ['--clear'] : [])], { cwd: root, stdio: 'inherit', env: { ...process.env, EXPO_NO_TELEMETRY: '1' } });
+execFileSync('npx', ['expo', 'export', '--platform', 'web', '--output-dir', 'dist', ...(process.argv.includes('--clear') ? ['--clear'] : [])], { cwd: root, stdio: 'inherit', env: { ...process.env, EXPO_NO_TELEMETRY: '1', BADGR_SITE: '1' } });
 
 const walk = (dir) => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? walk(join(dir, f)) : [join(dir, f)]));
 const all = walk(dist).map((f) => relative(dist, f)).filter((f) => !['sw.js', 'metadata.json', 'index.html'].includes(f) && !f.endsWith('.map')).sort();
 
+const hidden = all.filter((f) => f.split('/').some((x) => x.startsWith('.')));
+if (hidden.length) throw new Error(`Some hosts leave these out: ${hidden.join(', ')}`);
+
 let html = readFileSync(join(dist, 'index.html'), 'utf8');
 html = html.replace(/(href|src)="\.\//g, `$1="${base}/`);
+if (process.env.BADGR_EXTRA) html = html.replace('<div id="root">', () => `${readFileSync(process.env.BADGR_EXTRA, 'utf8').trim()}\n    <div id="root">`);
 writeFileSync(join(dist, 'index.html'), html);
 
 const hash = createHash('sha256').update(html);

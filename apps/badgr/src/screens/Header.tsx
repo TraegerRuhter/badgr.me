@@ -14,6 +14,8 @@ import { EDGE, RAIL, Stripe, useColumns } from '../ui/Stripe';
 import { T, useTheme } from '../ui/theme';
 
 const FACE = 58;
+/** Already the biggest words on the page. Any bigger and they run under the search button. */
+const WORD = 30;
 
 /** The top of every page: the time, the badger on its stripe, and what you're looking at. */
 export function Header({ tab }: { tab: Tab }) {
@@ -32,9 +34,10 @@ export function Header({ tab }: { tab: Tab }) {
   const clock = clockParts(minuteOfDay(now), s);
   const live = doc.timers.filter((x) => isLive(x) && ['running', 'waiting'].includes(viewTimer(x, now).state)).length;
 
+  const big = Math.min(t.type.title, WORD);
   const word = (label: string, on: boolean, go?: () => void) => (
     <Pressable key={label} role={go ? 'tab' : undefined} aria-selected={go ? on : undefined} aria-label={label} disabled={!go} onPress={go} hitSlop={6} style={styles.word}>
-      <T size="title" weight="heavy" ink={on ? 'text' : 'quiet'} style={{ opacity: on ? 1 : 0.8 }} role={on ? 'heading' : undefined} aria-level={on ? 1 : undefined}>{label}</T>
+      <T size="title" weight="heavy" ink={on ? 'text' : 'quiet'} maxFontSizeMultiplier={WORD / 26} style={{ opacity: on ? 1 : 0.8, fontSize: big, lineHeight: Math.round(big * 1.12) }} role={on ? 'heading' : undefined} aria-level={on ? 1 : undefined}>{label}</T>
     </Pressable>
   );
   const line =

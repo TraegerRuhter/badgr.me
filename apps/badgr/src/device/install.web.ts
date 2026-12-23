@@ -3,10 +3,18 @@ let ready: (() => void) | null = null;
 export const onNewVersion = (f: () => void): void => {
   ready = f;
 };
+/** The worker also changes when only it is new, or when Alarmed's hands over to ours. Neither needs a reload. */
+async function outOfDate(): Promise<boolean> {
+  const mine = document.querySelector('script[src*="/_expo/"]')?.getAttribute('src');
+  try {
+    return !mine || !(await (await fetch('./', { cache: 'no-cache' })).text()).includes(`"${mine}"`);
+  } catch {
+    return false;
+  }
+}
 export async function install(): Promise<void> {
   if (!('serviceWorker' in navigator) || !/^https:$|^http:$/.test(location.protocol)) return;
-  const had = navigator.serviceWorker.controller !== null;
-  navigator.serviceWorker.addEventListener('controllerchange', () => had && ready?.());
+  navigator.serviceWorker.addEventListener('controllerchange', () => void outOfDate().then((old) => old && ready?.()));
   try {
     const reg = await navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' });
     document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void reg.update().catch(() => {}));

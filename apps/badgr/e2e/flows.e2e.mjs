@@ -203,10 +203,15 @@ test('what went off while it was closed is listed, not lost', async ({ engine, a
 
 test('everything from Alarmed comes over, and its own copy is left alone', async ({ engine, assert, onEnd }) => {
   const old = JSON.stringify({ version: 1, reminders: [{ id: 'r1', title: 'Old friend', notes: 'x', status: 'active', alarmAt: now + 9 * M, nag: { mode: 'custom', every: 3, unit: 'minutes', count: 4 }, createdAt: now - 1e6 }], timers: [], categories: [], locations: [], settings: { snoozeMinutes: 20 } });
-  const { page } = await start({ engine, now, onEnd, storage: { 'alarmed.v1': old } });
+  const { page } = await start({ engine, now, onEnd, storage: { 'alarmed.v1': old, 'alarmed.snaps': JSON.stringify([{ id: 's1', createdAt: '2026-12-01T17:00:00.000Z', label: 'Manual backup', bytes: 9 }, { id: 'gone', createdAt: '2026-12-02T17:00:00.000Z' }]), 'alarmed.snap.s1': old.replace('Old friend', 'Older friend') } });
   await button(page, /^Old friend/).waitFor();
   await until('kept in the new place', () => byTitle(page, 'Old friend'));
   assert.equal(await page.evaluate(() => localStorage.getItem('alarmed.v1')), old);
+  await tab(page, 'Settings');
+  await button(page, 'Backups').click();
+  await button(page, /^Restore the backup from .*Dec 1\b/).click();
+  await button(page, 'Restore it').click();
+  await until('its snapshot restored', () => byTitle(page, 'Older friend'));
 });
 
 test('backups: make one, change things, go back, and change your mind', async ({ engine, assert, onEnd }) => {
@@ -336,6 +341,31 @@ test('opens with no network, sounds and letters included', async ({ assert, onEn
   assert.ok(got >= 3, `only ${got} fonts`);
   assert.deepEqual(errors.filter((e) => !/ERR_INTERNET/.test(e)), []);
 }, 'chromium');
+
+test('takes over from the old app quietly, and says so when there is a newer one', async ({ engine, assert, onEnd }) => {
+  let age = 'alarmed';
+  const site = await serve(0, (file, body) => {
+    if (age === 'alarmed' && file === 'index.html') return '<!doctype html><title>Alarmed</title><p role="navigation">Old</p><script>navigator.serviceWorker.register("./sw.js")</script>';
+    if (age === 'alarmed' && file === 'sw.js') return `addEventListener('install', (e) => e.waitUntil(caches.open('al-1').then((c) => c.addAll(['./', './icon-192.png'])).then(() => skipWaiting()))); addEventListener('activate', (e) => e.waitUntil(clients.claim())); addEventListener('fetch', (e) => e.respondWith(caches.match(e.request).then((r) => (e.request.mode === 'navigate' ? fetch(e.request) : r ?? fetch(e.request)))));`;
+    if (age === 'newer' && file === 'index.html') return String(body).replace(/(src="[^"]*_expo[^"]*\.js)"/, '$1?newer"');
+    if (age === 'newer' && file === 'sw.js') return String(body).replace(/VERSION = '[^']*'/, "VERSION = 'newer'");
+    return body;
+  });
+  const { page } = await start({ engine, site, onEnd: (f) => onEnd(async () => { await f(); site.stop(); }), fakeClock: false, serviceWorkers: 'allow' });
+  await until('the old worker is in charge', () => page.evaluate(() => navigator.serviceWorker.controller !== null), 20_000);
+  age = 'now';
+  await page.reload();
+  await button(page, /^Take the trash/).waitFor();
+  await until('our worker takes over', () => page.evaluate(async () => { const k = await caches.keys(); return k.length === 1 && k[0].startsWith('badgr-'); }), 20_000);
+  await page.waitForTimeout(600);
+  assert.equal(await page.getByText('There’s a new badgr.').count(), 0);
+  age = 'newer';
+  await page.evaluate(async () => void (await navigator.serviceWorker.getRegistration()).update());
+  await page.getByText('There’s a new badgr.').waitFor({ timeout: 20_000 });
+  await button(page, 'Use it').click();
+  await until('the newer one is running', () => page.evaluate(() => document.querySelector('script[src*="_expo"]')?.getAttribute('src').endsWith('?newer')), 10_000);
+  await button(page, /^Take the trash/).waitFor();
+});
 
 test('a sealed push rings with every page shut, and tapping it opens the right thing', async ({ assert, onEnd }) => {
   const { page, ctx } = await start({ onEnd, fakeClock: false, serviceWorkers: 'allow', permissions: ['notifications'], permission: null });

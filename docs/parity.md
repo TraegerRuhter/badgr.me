@@ -48,7 +48,8 @@ Everything either old app could do, and where it is now. "Tested" means a unit o
 | Local snapshots, JSON export and import | Alarmed | Backups: automatic, checked before they are restored, undoable |
 | Apple Reminders import with its five options | Alarmed iPhone | Same, and it remembers what it already brought in |
 | Encrypted portable file, passphrase, recovery sheet, rollback guard | badgr | Same format; it now carries everything, not just tasks |
-| Old data | both | Read once from either old app, never written to or removed |
+| Old data on the web | both | Read once from either old app at the same address, snapshots included; the originals are never written to or removed |
+| Old data on the iPhone | both | badgr 2 installs beside the old app. Export JSON from Alarmed, then Backups → Open a file |
 
 ## Settings
 

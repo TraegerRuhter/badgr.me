@@ -24,15 +24,42 @@ export function backups(): Backup[] {
 }
 export const lastBackupAt = (): number | null => backups().find((b) => b.auto)?.at ?? null;
 
+const live = (l: { deletedAt: string | null }[]): number => l.filter((x) => !x.deletedAt).length;
 const write = (list: Backup[]) => {
   kv.set(LIST, JSON.stringify(list));
   setUi({ ...getUi() });
 };
 
+/** Alarmed's own copies come along too, once, and its originals stay where they were. */
+export async function bringOldBackups(): Promise<void> {
+  if (kv.get(LIST) !== null) return;
+  let old: unknown;
+  try {
+    old = JSON.parse(kv.get('alarmed.snaps') ?? 'null');
+  } catch {
+    return;
+  }
+  if (!Array.isArray(old)) return;
+  const found: Backup[] = [];
+  for (const o of old as { id?: unknown; createdAt?: unknown }[]) {
+    const at = Date.parse(String(o?.createdAt));
+    const text = typeof o?.id === 'string' ? kv.get(`alarmed.snap.${o.id}`) : null;
+    if (!text || Number.isNaN(at)) continue;
+    try {
+      const doc = readBackup(text, Date.now());
+      const b: Backup = { id: uid(), at, auto: false, reminders: live(doc.reminders), timers: live(doc.timers) };
+      await big.set(key(b.id), JSON.stringify(doc));
+      found.push(b);
+    } catch {
+      /* one that can't be read shouldn't cost us the others */
+    }
+  }
+  if (found.length) write([...found, ...backups()]);
+}
+
 /** Only ones it made by itself are ever cleared out by itself. */
 export async function backUp(auto: boolean): Promise<boolean> {
   const { doc, s } = get();
-  const live = <T extends { deletedAt: string | null }>(l: T[]) => l.filter((x) => !x.deletedAt).length;
   const b: Backup = { id: uid(), at: Date.now(), auto, reminders: live(doc.reminders), timers: live(doc.timers) };
   try {
     await big.set(key(b.id), JSON.stringify(doc));
