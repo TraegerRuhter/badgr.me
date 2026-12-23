@@ -37,6 +37,7 @@ or is designed out.
 | A17 | Alarmed, both | Dead switches: Rotation, iCloud Sync, Nag-Me for places, Nag-Me for timers, all import options on web | Settings that do nothing |
 | A18 | Alarmed, both | Delete is immediate and permanent | One wrong tap |
 | A19 | Alarmed web | Two tabs both write the whole file | Last tab wins, edits lost, alarms double-ring |
+| A20 | Alarmed iPhone | One nag-until-done reminder can take all 64 notification slots | Tomorrow's alarms are never scheduled |
 | B1 | badgr | Snoozes count against the nag cap, including the main alarm | Snooze a "Just once" reminder and it never rings again |
 | B2 | badgr | No Rounds "after I finish" mode | Specified, never built |
 | B3 | badgr | `taskSchema` missing lead time and rounds fields | Validation would drop them |
@@ -49,7 +50,7 @@ or is designed out.
 - **One engine** (`engine.ts`). The list, the editor preview, the in-page alarm, the iPhone's
   64 scheduled notifications and the push server's queue all call the same function. If a
   preview says 9:05, 9:05 is when it rings, because it is the same number.
-- `apps/badgr` — draws what core decided. Platform differences live in `*.web.ts` / `*.native.ts` pairs.
+- `apps/badgr` — draws what core decided. Platform differences live in `*.web.ts` / `*.ts` pairs.
 
 ## 4. Settings: the burrow
 

@@ -1,3 +1,5 @@
+> **Not used by badgr 2.** Encrypted sync through `services/home` or a file replaced this. Kept for anyone still running the old app.
+
 # Supabase setup
 
 The clients are wired for sync (Phase 3) but it's **opt-in**: with no
