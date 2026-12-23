@@ -21,7 +21,7 @@ Node 24 runs the TypeScript directly. In a container, mount this folder read-onl
 | `BADGR_DATA` | `/data` | Where it keeps its keys, alarms and boxes. Back this up. |
 | `BADGR_KEY` | none | If set, the app must send it (Settings → Home server password) |
 | `BADGR_ORIGINS` | none | Other sites whose pages may use it, separated by commas |
-| `BADGR_CONTACT` | this repo | A URL or `mailto:` that push services can reach you at |
+| `BADGR_CONTACT` | a placeholder | A web address or `mailto:` sent to the push services with every alarm, in case they need to reach you. Set your own if you want them to. |
 
 Put it behind HTTPS at `/api` on the same address as the app and the app finds it by itself. With Caddy:
 
