@@ -1,7 +1,7 @@
 /** Can everyone use it? axe looks at every screen, in the dark and on paper, and small targets are measured. */
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { button, saved, start, tab } from './kit.mjs';
+import { add, button, saved, start, tab } from './kit.mjs';
 import { seed } from '../scripts/shots-seed.mjs';
 
 const AXE = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
@@ -41,7 +41,7 @@ for (const mode of ['dark', 'light']) {
     await check('list');
     await button(page, /^Take the trash/).click();
     await check('drawer');
-    await page.getByTestId('add').click();
+    await add(page);
     await page.getByLabel('Title').fill('Dentist tomorrow 9am every month');
     await page.getByTestId('more').click();
     await button(page, /^Repeat /).click();
@@ -54,7 +54,7 @@ for (const mode of ['dark', 'light']) {
     await tab(page, 'Timers');
     await button(page, /^Stretching/).first().click();
     await check('timers');
-    await page.getByTestId('add').click();
+    await add(page);
     await check('timer editor');
     await page.keyboard.press('Escape');
     await tab(page, 'Settings');

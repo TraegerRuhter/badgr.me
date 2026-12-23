@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { PHONE, WIDE, button, home, saved, serve, start, tab, until } from './kit.mjs';
+import { add, PHONE, WIDE, button, home, saved, serve, start, tab, until } from './kit.mjs';
 
 const now = new Date('2026-12-14T19:05:00-08:00').getTime();
 const M = 60_000;
@@ -12,7 +12,7 @@ const one = (more) => ({ ...blank, reminders: [{ id: 'a', title: 'Feed the cat',
 
 test('type it, add it, and it reads the time, the repeat and the nag', async ({ engine, assert, onEnd }) => {
   const { page, errors } = await start({ engine, now, onEnd, doc: blank });
-  await page.getByTestId('add').click();
+  await add(page);
   await page.getByLabel('Title').fill('call mom tomorrow 7pm every week nag every 10 min #home !!');
   await page.getByText('every week', { exact: true }).waitFor();
   assert.match(await page.getByTestId('preview').innerText(), /^Rings tomorrow 7:00 PM, 7:10 PM/);
@@ -29,7 +29,7 @@ test('type it, add it, and it reads the time, the repeat and the nag', async ({ 
 
 test('what you set by hand beats what it read', async ({ engine, assert, onEnd }) => {
   const { page } = await start({ engine, now, onEnd, doc: blank });
-  await page.getByTestId('add').click();
+  await add(page);
   await page.getByLabel('Title').fill('dentist tomorrow 7pm');
   await button(page, '9:00 PM', { exact: true }).click();
   await page.getByLabel('Title').fill('dentist tomorrow 7pm with teeth');
@@ -164,7 +164,7 @@ test('timers: start one, let it finish, stop it; queues move through their steps
 test('typing a timer, and the microwave keys', async ({ engine, assert, onEnd }) => {
   const { page } = await start({ engine, now, onEnd, doc: blank });
   await tab(page, 'Timers');
-  await page.getByTestId('add').click();
+  await add(page);
   await page.getByLabel('Name', { exact: true }).fill('pasta 9 min');
   await page.getByText('Got it: 9 min').waitFor();
   for (const k of ['1', '2', '3', '0']) await button(page, k, { exact: true }).click();
@@ -248,7 +248,7 @@ test('two tabs agree, and only one makes the noise', async ({ engine, assert, on
   const two = await open();
   await page.getByRole('checkbox', { name: 'Finish Switch the laundry' }).click();
   await until('the other tab heard', async () => (await two.getByRole('checkbox', { name: 'Finish Switch the laundry' }).count()) === 0);
-  await two.getByTestId('add').click();
+  await add(two);
   await two.getByLabel('Title').fill('From tab two');
   await two.getByTestId('save').click();
   await button(page, /^From tab two/).waitFor();
@@ -257,11 +257,11 @@ test('two tabs agree, and only one makes the noise', async ({ engine, assert, on
 
 test('Back closes what is open, and a thrown-away draft can come back', async ({ engine, assert, onEnd }) => {
   const { page } = await start({ engine, now, onEnd, fakeClock: false, doc: blank });
-  await page.getByTestId('add').click();
+  await add(page);
   await page.getByLabel('Title').fill('Half a thought');
   await page.goBack();
   await until('closed', async () => (await page.getByRole('dialog').count()) === 0);
-  await page.getByTestId('add').click();
+  await add(page);
   await page.getByLabel('Title').fill('Another');
   await page.keyboard.press('Escape');
   await button(page, 'Bring it back').click();

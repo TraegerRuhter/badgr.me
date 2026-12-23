@@ -43,10 +43,9 @@ appId: me.badgr.app
 - tapOn: { id: "ring-done" }
 - tapOn: "Reminders"
 - assertVisible: ".*Call the vet.*"
-# In the background, the phone does the ringing.
-- tapOn: "Settings"
-- tapOn: "Check-up"
-- tapOn: { id: "test-alarm" }
+# In the background, the phone does the ringing. A minute, because a busy test machine can take half of that to go Home.
+- tapOn: "Timers"
+- tapOn: "Start 1 min now"
 - pressKey: Home
-- extendedWaitUntil: { visible: ".*Testing, testing.*", timeout: 45000 }
+- extendedWaitUntil: { visible: ".*Time's up.*", timeout: 120000 }
 - takeScreenshot: 09-notification

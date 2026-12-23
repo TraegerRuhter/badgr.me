@@ -76,6 +76,12 @@ export async function start({ engine = 'chromium', device = PHONE, now, doc, sto
 export const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem(`badgr.doc.${localStorage.getItem('badgr.head') ?? 'a'}`)));
 export const button = (page, name, o = {}) => page.getByRole('button', { name, ...o });
 export const tab = (page, name) => page.getByRole('tab', { name, exact: true }).first().click();
+/** Opens the "new" sheet and waits for it to finish sliding up. A robot that taps sooner presses one spot and lets go of another. */
+export async function add(page) {
+  await page.getByTestId('add').click();
+  await arrived(page);
+}
+export const arrived = (page) => until('the sheet is all the way up', () => page.evaluate(() => { const d = [...document.querySelectorAll('[role="dialog"]')].at(-1)?.getBoundingClientRect(); return d && d.height > 0 && d.bottom <= innerHeight + 0.5; }));
 /** A person's eye: waits until something is so, and says what it was if it never is. */
 export async function until(what, f, ms = 6_000) {
   const end = Date.now() + ms;
