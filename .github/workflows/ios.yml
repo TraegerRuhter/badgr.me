@@ -54,7 +54,7 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild -workspace badgr.xcworkspace -scheme badgr -configuration Release -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath ../dd build | tee ../sim.log | grep -E "error:|BUILD" || { tail -60 ../sim.log; exit 1; }
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath ../dd ARCHS=arm64 build | tee ../sim.log | grep -E "error:|BUILD" || { tail -60 ../sim.log; exit 1; }
       - name: Open it and use it
         run: |
           export MAESTRO_VERSION=2.0.10 PATH="$PATH:$HOME/.maestro/bin"

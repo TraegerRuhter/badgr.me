@@ -84,11 +84,13 @@ let full = false;
  * starting over, as the old app did, left a moment with no alarms set, on every edit.
  */
 const run = createCoalescedRunner(async () => {
-  if (!want || (await permission()) !== 'yes') return;
+  if (!want) return;
   const { doc, s, fresh } = want;
   const plan = planAlerts(doc, s, Date.now(), IOS_LIMIT);
   full = plan.full;
+  // Alarms have a permission of their own. Without this one they still ring, and still have to be cleared.
   const real = await armReal(plan.alerts.filter((a) => phoneAlert(a, s).real), doc, s, fresh);
+  if ((await permission()) !== 'yes') return;
 
   let signed: Record<string, string> = {};
   try {
