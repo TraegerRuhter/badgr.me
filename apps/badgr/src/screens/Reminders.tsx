@@ -4,7 +4,7 @@ import { SEC, finished, remove, sections, type Reminder } from '@alarmed/core';
 import { done } from '../state/do';
 import { useNow } from '../state/clock';
 import { use, useSettings } from '../state/store';
-import { act, toggleFold, useFolded, useUi } from '../state/ui';
+import { act, open, toggleFold, useFolded, useUi } from '../state/ui';
 import { Badger } from '../ui/Badger';
 import { Icon } from '../ui/Icon';
 import { Key } from '../ui/kit';
@@ -145,6 +145,7 @@ function Empty({ query, done: isDone }: { query: string; done: boolean }) {
         {t.face && !query && <View style={{ marginBottom: 10, marginLeft: -6 }}><Badger size={112} level={0} /></View>}
         <T size="title" weight="heavy">{line}</T>
         <T ink="quiet">{more}</T>
+        {!query && !isDone && <Key label="Bring mine from another device" icon="arrive" tone="plain" size="small" onPress={() => open({ kind: 'move' })} style={{ alignSelf: 'flex-start', marginLeft: -12, marginTop: 8 }} />}
       </View>
     </View>
   );

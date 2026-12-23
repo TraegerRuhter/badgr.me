@@ -34,6 +34,7 @@ const SHORTCUTS: { kind: Simple; label: string; icon: IconName; on?: 'ios' }[] =
   { kind: 'backups', label: 'Backups', icon: 'box' },
   { kind: 'trash', label: 'Trash', icon: 'trash' },
   { kind: 'sync', label: 'Sync', icon: 'sync' },
+  { kind: 'move', label: 'Move', icon: 'share' },
   { kind: 'apple', label: 'Import', icon: 'arrive', on: 'ios' },
   { kind: 'help', label: 'Help', icon: 'help' },
 ];

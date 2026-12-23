@@ -4,7 +4,7 @@ import { onRegion } from '../device/position';
 import { importOnOpen } from './apple';
 import { backUp, backups, bringOldBackups } from './backups';
 import { startSync } from './sync';
-import { addReminder, addTimer, say } from './ui';
+import { addReminder, addTimer, open, say } from './ui';
 import { get } from './store';
 import { crossedRegion, startWatching } from './watch';
 
@@ -24,4 +24,5 @@ export function startApp(): void {
   const want = askedFor();
   if (want === 'reminder') addReminder();
   if (want === 'timer') addTimer();
+  if (want === 'move') open({ kind: 'move' });
 }

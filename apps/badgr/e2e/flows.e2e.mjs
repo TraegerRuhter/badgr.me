@@ -331,6 +331,36 @@ test('two devices keep up through the home server, and it never sees a word', as
   assert.deepEqual([...a.errors, ...b.errors].filter((e) => !/401|404/.test(e)), []);
 });
 
+test('everything moves to another device by a code, once', async ({ engine, assert, onEnd }) => {
+  const data = mkdtempSync(join(tmpdir(), 'home-'));
+  const site = await serve();
+  onEnd(async () => site.stop());
+  const srv = await home(18_789, data, { BADGR_ORIGINS: site.url.slice(0, -1) });
+  onEnd(srv.stop);
+  const settings = { values: { 'sync.url': srv.url }, at: {} };
+  const a = await start({ engine, onEnd, site, fakeClock: false, doc: { ...blank, settings: { values: { ...settings.values, 'snooze.minutes': 20 }, at: { 'snooze.minutes': new Date().toISOString() } }, reminders: one().reminders.map((r) => ({ ...r, title: 'Packed on A' })) } });
+  await tab(a.page, 'Settings');
+  await button(a.page, 'Move', { exact: true }).click();
+  await a.page.getByTestId('get-code').click();
+  const code = await until('a code', () => a.page.getByTestId('move-code').innerText(), 30_000);
+  assert.match(code, /^[0-9A-Z]{2}-[0-9A-Z]{4}-[0-9A-Z]{4}$/);
+
+  const b = await start({ engine, onEnd, site, fakeClock: false, doc: { ...blank, settings } });
+  await button(b.page, 'Bring mine from another device').click();
+  const box = b.page.getByLabel('Code from the other device');
+  const last = code.at(-1) === '7' ? '8' : '7';
+  await box.fill(code.slice(0, -1) + last);
+  await b.page.getByTestId('bring').click();
+  await b.page.getByText(/That code doesn't open it/).waitFor({ timeout: 30_000 });
+  await box.fill(code.toLowerCase().replaceAll('-', ' '));
+  await b.page.getByTestId('bring').click();
+  await until('B has it', () => byTitle(b.page, 'Packed on A'), 30_000);
+  assert.equal((await saved(b.page)).settings.values['snooze.minutes'], 20);
+  await a.page.getByText(/^It’s there/).waitFor({ timeout: 15_000 });
+  assert.equal((await fetch(`${srv.url}/move/${code.slice(0, 2)}`)).status, 404);
+  assert.deepEqual([...a.errors, ...b.errors].filter((e) => !/404/.test(e)), []);
+});
+
 test('opens with no network, sounds and letters included', async ({ assert, onEnd }) => {
   const { page, ctx, errors } = await start({ onEnd, fakeClock: false, serviceWorkers: 'allow' });
   await until('the worker is in charge', () => page.evaluate(() => navigator.serviceWorker.controller !== null), 20_000);

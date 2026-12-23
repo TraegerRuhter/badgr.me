@@ -5,6 +5,7 @@ import { Categories } from './Categories';
 import { Checkup } from './Checkup';
 import { Help } from './Help';
 import { Missed } from './Missed';
+import { Move } from './Move';
 import { NotesSheet } from './NotesSheet';
 import { PlaceEditor } from './PlaceEditor';
 import { Queue } from './Queue';
@@ -13,7 +14,7 @@ import { Sync } from './Sync';
 import { TimerEditor } from './TimerEditor';
 import { Trash } from './Trash';
 
-const SIMPLE = { apple: Apple, backups: Backups, categories: Categories, checkup: Checkup, help: Help, missed: Missed, queue: Queue, sync: Sync, trash: Trash };
+const SIMPLE = { apple: Apple, backups: Backups, categories: Categories, checkup: Checkup, help: Help, missed: Missed, move: Move, queue: Queue, sync: Sync, trash: Trash };
 
 function One({ o, under }: { o: Overlay; under: boolean }) {
   const rest = { onClose: () => close(o.key), under };

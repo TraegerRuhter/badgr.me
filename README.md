@@ -3,8 +3,9 @@
 A reminder app that keeps badgering you until you actually deal with it.
 
 One codebase makes the iPhone app and the web app, so they look the same and ring at the same
-minute. It works with no account and no server. An optional small home server adds two things:
-ringing on the web when the page is closed, and sync between devices that the server can't read.
+minute. It works with no account and no server. An optional small home server adds three things:
+ringing on the web when the page is closed, moving to another device with a code, and sync the server
+can't read.
 
 ## What it does
 
@@ -15,7 +16,8 @@ ringing on the web when the page is closed, and sync between devices that the se
 - **Places** that ring when you arrive or leave.
 - **142 settings**, dug through five depths: Basic, A bit more, Woah still more, Are you sure?, and
   Come on dude, this is too much.
-- **Backups, undo and encrypted sync.** Finishing, deleting and nudging can all be undone.
+- **Backups, undo, encrypted sync and Move.** Finishing, deleting and nudging can all be undone. Move sends
+  everything to another device once, with a ten-letter code.
 
 ## Layout
 

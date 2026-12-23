@@ -61,7 +61,7 @@ for (const mode of ['dark', 'light']) {
     for (const d of [2, 3, 4, 5]) await page.getByTestId(`dig-${d}`).click();
     for (const g of await page.locator('[data-testid^="group-"]').all()) await g.click();
     await check('settings');
-    for (const name of ['Check-up', 'Categories', 'Backups', 'Sync', 'Help']) {
+    for (const name of ['Check-up', 'Categories', 'Backups', 'Sync', 'Move', 'Help']) {
       await button(page, name, { exact: true }).click();
       await check(name);
       await page.keyboard.press('Escape');

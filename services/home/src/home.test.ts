@@ -8,6 +8,7 @@ import { Alarms } from "./alarms.ts";
 import { Boxes } from "./boxes.ts";
 import { authorization, encrypt, isPushService, newIdentity, send, type Sent, type Subscription } from "./push.ts";
 import { createServer } from "./server.ts";
+import { Shelves } from "./shelves.ts";
 
 const u = (s: string) => Buffer.from(s, "base64url");
 const temp = () => mkdtemp(join(tmpdir(), "badgr-"));
@@ -64,6 +65,21 @@ describe("web push", () => {
   it("knows gone from busy", async () => {
     const say = (status: number) => send(phone().sub, "x", newIdentity(), "mailto:a@b.c", 60, (async () => new Response(null, { status })) as typeof fetch);
     expect(await Promise.all([201, 410, 404, 429, 503, 400].map(say))).toEqual(["ok", "gone", "gone", "retry", "retry", "refused"]);
+  });
+});
+
+describe("parcels", () => {
+  const box = (n: number) => Buffer.concat([Buffer.from("BDGR"), randomBytes(200 + n)]);
+  it("holds one per shelf, for an hour, and only so many", () => {
+    const s = new Shelves();
+    expect(s.put("K7", box(1), 0)).toBe(true);
+    expect(s.put("K7", box(2), 1)).toBe(false);
+    expect(s.get("K7", 3_599_999)?.length).toBe(205);
+    expect(s.get("K7", 3_600_000)).toBeNull();
+    for (let i = 0; i < 8; i++) expect(s.put(`A${i}`, box(0), 4_000_000)).toBe(true);
+    expect(s.put("B1", box(0), 4_000_001)).toBeNull();
+    s.drop("A3");
+    expect(s.put("B1", box(0), 4_000_002)).toBe(true);
   });
 });
 
@@ -144,6 +160,19 @@ describe("over HTTP", () => {
     const base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
     return { dir, call: (path: string, init?: RequestInit) => fetch(base + path, init) };
   };
+  it("hands one over once, and takes nothing that isn't sealed", async () => {
+    const { call } = await start();
+    const b = Buffer.concat([Buffer.from("BDGR"), randomBytes(200)]);
+    expect((await call("/move/K7", { method: "PUT", body: "hello there" })).status).toBe(415);
+    expect((await call("/move/k7", { method: "PUT", body: b })).status).toBe(404);
+    expect((await call("/move/K7", { method: "PUT", body: b })).status).toBe(201);
+    expect((await call("/move/K7", { method: "PUT", body: b })).status).toBe(409);
+    expect((await call("/move/K7", { method: "HEAD" })).status).toBe(200);
+    expect(Buffer.from(await (await call("/move/K7")).arrayBuffer()).equals(b)).toBe(true);
+    expect((await call("/move/K7", { method: "DELETE" })).status).toBe(200);
+    expect((await call("/move/K7")).status).toBe(404);
+    expect((await call("/move/K7", { method: "POST" })).status).toBe(405);
+  });
   it("stores a box, and won't let a stale one replace it", async () => {
     const { call, dir } = await start();
     const put = (n: number, h: Record<string, string>) => call(`/${id}/current`, { method: "PUT", body: box(n), headers: h });

@@ -16,7 +16,7 @@ export type Overlay = { key: number } & (
   | { kind: 'notes'; id: string; of: 'reminders' | 'timers' }
   | { kind: Simple }
 );
-export type Simple = 'trash' | 'backups' | 'categories' | 'help' | 'checkup' | 'queue' | 'sync' | 'apple' | 'missed';
+export type Simple = 'trash' | 'backups' | 'categories' | 'help' | 'checkup' | 'queue' | 'sync' | 'apple' | 'missed' | 'move';
 type Fresh = Overlay extends infer O ? (O extends { key: number } ? Omit<O, 'key'> : never) : never;
 
 export interface Toast {

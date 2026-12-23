@@ -1,9 +1,10 @@
 # badgr.me home
 
-A small server for two jobs the browser can't do alone. It has no dependencies and no database.
+A small server for three jobs the browser can't do alone. It has no dependencies and no database.
 
 - **Ring when the page is closed.** The app sends its next alarms, each sealed for that one browser. At
   the right minute the server passes it to the browser's push service. It never sees a title.
+- **Move.** A sealed parcel waits here, in memory, while you type its code on your other device.
 - **Sync.** One sealed file per vault. The server checks the version number so two devices can't
   overwrite each other, and can't open the file.
 
@@ -46,3 +47,4 @@ poke around your network.
 | `GET`, `PUT /<vault>/current` | The sealed file, with `If-Match` / `If-None-Match` |
 | `PUT /push` | Replace this browser's queue of alarms |
 | `DELETE /push` | Forget this browser |
+| `GET`, `PUT`, `DELETE /move/<2 letters>` | A sealed parcel on its way to another device. In memory, gone within the hour |

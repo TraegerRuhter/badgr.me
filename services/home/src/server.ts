@@ -2,6 +2,7 @@ import { timingSafeEqual, createHash } from "node:crypto";
 import { createServer as http, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { Alarms } from "./alarms.ts";
 import { VAULT, type Boxes } from "./boxes.ts";
+import { SHELF, Shelves } from "./shelves.ts";
 
 export interface Options {
   boxes: Boxes;
@@ -13,6 +14,7 @@ export interface Options {
 }
 const MOST_BOX = 16 * 1024 * 1024;
 const MOST_JSON = 2 * 1024 * 1024;
+const MOST_PARCEL = 4 * 1024 * 1024;
 const MAGIC = Buffer.from("BDGR");
 
 class Refuse extends Error {
@@ -43,6 +45,7 @@ const digest = (s: string) => createHash("sha256").update(s).digest();
 const allowed = (req: IncomingMessage, key?: string): boolean => !key || timingSafeEqual(digest(req.headers.authorization ?? ""), digest(`Bearer ${key}`));
 
 export function createServer({ boxes, alarms, key, origins = [] }: Options): Server {
+  const shelves = new Shelves();
   const answer = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const json = (status: number, v: unknown) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(v));
     const path = (req.url ?? "/").split("?")[0];
@@ -104,6 +107,25 @@ export function createServer({ boxes, alarms, key, origins = [] }: Options): Ser
         return;
       }
       throw new Refuse(405, "GET or PUT");
+    }
+    const p = /^\/move\/([^/]+)$/.exec(path);
+    if (p && SHELF.test(p[1])) {
+      if (req.method === "PUT") {
+        const blob = await body(req, MOST_PARCEL);
+        if (blob.length < 124 || !blob.subarray(0, 4).equals(MAGIC)) throw new Refuse(415, "not a sealed box");
+        const put = shelves.put(p[1], blob);
+        if (!put) throw new Refuse(put === null ? 503 : 409, put === null ? "too many waiting" : "that shelf is taken");
+        return void json(201, { ok: true });
+      }
+      if (req.method === "DELETE") {
+        shelves.drop(p[1]);
+        return void json(200, { ok: true });
+      }
+      if (req.method !== "GET" && req.method !== "HEAD") throw new Refuse(405, "GET, PUT or DELETE");
+      const blob = shelves.get(p[1]);
+      if (!blob) throw new Refuse(404, "nothing there");
+      res.writeHead(200, { "content-type": "application/octet-stream", "content-length": blob.length }).end(req.method === "HEAD" ? undefined : blob);
+      return;
     }
     throw new Refuse(404, "no such thing");
   };
