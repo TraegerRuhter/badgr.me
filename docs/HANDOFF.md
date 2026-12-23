@@ -60,5 +60,6 @@ drives it in a simulator with `e2e/iphone.yaml`, and keeps the screenshots.
 
 - Nothing has been through real phone hardware: sideloaded install, geofences, real alarms through
   silent mode, or how long unlocking a vault takes.
-- Web push is tested up to the push service's door, not through it.
+- Web push is proven from the page, through the home server and Mozilla's service, to a notification in Firefox with the page
+  closed. Apple's and Google's services answer, but nobody has yet watched a phone ring through them.
 - Android builds from the same code in principle. Nobody has tried.
