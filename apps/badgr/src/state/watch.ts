@@ -153,6 +153,7 @@ async function handOver(): Promise<void> {
   void sweep((t) => stillStands(t, get().doc, Date.now())).catch(() => {});
   runsOut = await armPhone(doc, s, freshLines()).catch(() => runsOut);
   const watched = watchedPlaces(doc, s, null);
+  forget(watchedPlaces(doc, s, null, Infinity));
   await watchRegions(watched, s).catch(() => {});
 }
 
@@ -184,6 +185,13 @@ function tapped(t: Tap): void {
   const a: Alert = { key: `${t.itemId}|tap`, at: Date.now(), kind: t.type === 'timer' ? 'timer' : 'main', type: t.type, itemId: t.itemId, nag: t.nag, level: t.level, round: 0, due: t.due, hushed: false };
   if (isWaiting(a, get().doc, Date.now())) setUi({ ringing: [a, ...getUi().ringing.filter((x) => x.itemId !== a.itemId)] });
   else lookAt(a);
+}
+
+/** Which side of a place you were on goes stale while nobody is waiting on it. Kept, it would take being home for getting home. */
+function forget(waiting: readonly Place[]): void {
+  const where: Where = kept(WHERE);
+  const left = Object.fromEntries(Object.entries(where).filter(([id]) => waiting.some((p) => p.id === id)));
+  if (Object.keys(left).length < Object.keys(where).length) kv.set(WHERE, JSON.stringify(left));
 }
 
 /** Where you are has changed, or been found out. Works out what that means and rings what was waiting for it. */

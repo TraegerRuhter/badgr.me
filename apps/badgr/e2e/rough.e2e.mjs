@@ -623,3 +623,20 @@ test('home again within the wait, and staying there: it still rings once the wai
   await page.clock.runFor(4 * M);
   await page.getByRole('alertdialog', { name: /Water the plants/ }).waitFor({ timeout: 5_000 });
 }, 'chromium');
+
+test('at home, asked to say something on getting home: it does not ring for being there, whatever it knew last week', async ({ assert, onEnd }) => {
+  const place = { id: 'h', name: 'Home', address: '', lat: 45.5, lng: -122.6, radius: 150, unplaced: false, createdAt: iso(now), updatedAt: iso(now) };
+  const { page } = await start({ engine: 'chromium', now, onEnd, geolocation: { latitude: 45.5, longitude: -122.6, accuracy: 10 }, permissions: ['geolocation'], doc: doc([], { places: [place] }) });
+  // Last time anyone cared, you had just gone out.
+  await page.evaluate((at) => localStorage.setItem('badgr.where', JSON.stringify({ h: { inside: false, at, spot: '45.5,-122.6,150' } })), now - 7 * D);
+  await page.reload();
+  await tab(page, 'Places');
+  await button(page, 'New reminder at Home').click();
+  await arrived(page);
+  await page.getByLabel('Title').fill('Feed the cat');
+  await page.getByTestId('save').click();
+  await page.clock.runFor(1_000);
+  await until('it looked where we are', async () => { await page.clock.runFor(500); return page.evaluate(() => JSON.parse(localStorage.getItem('badgr.where') ?? '{}').h?.inside); });
+  await page.clock.runFor(2 * M);
+  assert.equal(await page.getByRole('alertdialog').count(), 0);
+}, 'chromium');
