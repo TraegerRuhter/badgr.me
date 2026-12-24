@@ -57,24 +57,51 @@ export function refocus(ref: RefObject<HostInstance | null>): void {
   el.focus({ preventScroll: true });
 }
 
-/** How much of the window the on-screen keyboard covers. */
-export function useKeyboard(): number {
-  const [h, setH] = useState(0);
+export interface Room {
+  /** How tall the page is, keyboard or not. */
+  height: number;
+  /** How much of its foot the on-screen keyboard covers. */
+  covered: number;
+  /** The keyboard is up. */
+  typing: boolean;
+}
+/** The most there has been to see at each width: turning the phone starts a new one. */
+const most = new Map<number, number>();
+function measure(): Room {
+  const v = window.visualViewport;
+  const page = document.getElementById('root')?.getBoundingClientRect().height || window.innerHeight;
+  if (!v || v.scale > 1.01) return { height: page, covered: 0, typing: false };
+  const width = Math.round(v.width);
+  const full = Math.max(most.get(width) ?? 0, v.height);
+  most.set(width, full);
+  const el = document.activeElement as HTMLElement | null;
+  const writing = !!el && (/^(INPUT|TEXTAREA)$/.test(el.tagName) || el.isContentEditable);
+  // Browsers tell this three ways: the page shrinks, only what shows of it does, or both numbers do.
+  // What they agree on is that far less can be seen than before, and there's a box being typed in.
+  const gap = Math.round(page - v.height - v.offsetTop);
+  return { height: page, covered: gap < 80 ? 0 : gap, typing: writing && full - v.height > 120 };
+}
+// Before anything is open, so there's a full page to compare with.
+measure();
+export function useRoom(): Room {
+  const [room, setRoom] = useState(measure);
   useEffect(() => {
+    const read = () => setRoom((was) => {
+      const now = measure();
+      return was.height === now.height && was.covered === now.covered && was.typing === now.typing ? was : now;
+    });
+    read();
     const v = window.visualViewport;
-    if (!v) return;
-    const read = () => {
-      const gap = Math.round(window.innerHeight - v.height - v.offsetTop);
-      setH(v.scale > 1.01 || gap < 80 ? 0 : gap);
-    };
-    v.addEventListener('resize', read);
-    v.addEventListener('scroll', read);
+    v?.addEventListener('resize', read);
+    v?.addEventListener('scroll', read);
+    addEventListener('resize', read);
     return () => {
-      v.removeEventListener('resize', read);
-      v.removeEventListener('scroll', read);
+      v?.removeEventListener('resize', read);
+      v?.removeEventListener('scroll', read);
+      removeEventListener('resize', read);
     };
   }, []);
-  return h;
+  return room;
 }
 
 export function useKeys(keys: (e: { key: string; meta: boolean; shift: boolean; typing: boolean; prevent: () => void }) => void): void {

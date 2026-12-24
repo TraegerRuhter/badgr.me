@@ -122,7 +122,7 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
       title={isNew ? 'New reminder' : 'Edit reminder'}
       onClose={leave}
       under={under}
-      footer={<Key label={isNew ? 'Add it' : 'Save'} tone="accent" size="head" weight="heavy" disabled={!canSave || lost} onPress={save} style={styles.save} testID="save" />}
+      footer={(small) => <Key label={isNew ? 'Add it' : 'Save'} tone="accent" size={small ? 'body' : 'head'} weight="heavy" disabled={!canSave || lost} onPress={save} style={small ? undefined : styles.save} testID="save" />}
     >
       <Field
         big

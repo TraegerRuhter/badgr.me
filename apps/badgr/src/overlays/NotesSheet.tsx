@@ -32,12 +32,12 @@ export function NotesSheet({ id, of, onClose, under }: { id: string; of: 'remind
       onClose={end}
       under={under}
       short
-      footer={
+      footer={(small) => small ? null : (
         <>
           <Key label="Edit all of it" icon="pencil" onPress={() => { end(); openEditor(id); }} style={{ flex: 1 }} />
           {open && <Key label="Done" icon="check" tone="accent" onPress={() => { end(); done([id]); }} style={{ flex: 1 }} />}
         </>
-      }
+      )}
     >
       <View style={{ minHeight: 180 }}>
         <NotesBox autoFocus={!row.notes} value={row.notes} mode={mode} onMode={setMode} onLoose={setLoose} onChange={write} />

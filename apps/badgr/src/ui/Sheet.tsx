@@ -1,11 +1,11 @@
 /** Something open over the page: a sheet on a phone, a panel beside the list on anything wide. */
-import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type HostInstance, type ScrollViewInstance } from 'react-native';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, View, type HostInstance, type ScrollViewInstance } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
-import { refocus, useKeyboard, useModal } from '../device/modal';
+import { refocus, useModal, useRoom } from '../device/modal';
 import { onLeave } from '../state/ui';
 import { IconKey } from './kit';
 import { T, useTheme, useWide } from './theme';
@@ -17,7 +17,8 @@ export interface SheetProps {
   title: string;
   onClose: () => void;
   children: ReactNode;
-  footer?: ReactNode;
+  /** Asked for small while the keyboard is up: then it goes beside the title, and what you're writing gets the room. */
+  footer?: ReactNode | ((small: boolean) => ReactNode);
   /** Beside the title. */
   extra?: ReactNode;
   /** Only as tall as what's in it. */
@@ -27,12 +28,27 @@ export interface SheetProps {
   background?: string;
 }
 
+/** Up with the keyboard, but down a moment after it: a button must not move out from under the tap that closed it. */
+function useTyping(up: boolean): boolean {
+  const [typing, setTyping] = useState(up);
+  if (up && !typing) setTyping(true);
+  useEffect(() => {
+    if (up) return undefined;
+    const id = setTimeout(() => setTyping(false), 250);
+    return () => clearTimeout(id);
+  }, [up]);
+  return typing;
+}
+
 export function Sheet({ title, onClose, children, footer, extra, short, under, background }: SheetProps) {
   const t = useTheme();
   const wide = useWide();
   const inset = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
-  const keyboard = useKeyboard();
+  const { height, covered: keyboard, typing: up } = useRoom();
+  const typing = useTyping(up && !wide);
+  const foot = typeof footer === 'function' ? footer(typing) : footer;
+  /** Up beside the title, instead of along the bottom. */
+  const lifted = typing && typeof footer === 'function';
   const box = useRef<HostInstance>(null);
   const me = useContext(OverlayKey);
   const leave = useRef(onClose);
@@ -73,10 +89,11 @@ export function Sheet({ title, onClose, children, footer, extra, short, under, b
   }, [title]);
 
   const head = (
-    <View style={[styles.head, { borderBottomColor: t.color.line }]}>
-      {!wide && <View style={[styles.grab, { backgroundColor: t.color.line }]} />}
-      <T size="title" weight="heavy" role="heading" aria-level={2} numberOfLines={1} style={styles.title}>{title}</T>
+    <View style={[styles.head, { borderBottomColor: t.color.line }, typing && styles.headSmall]}>
+      {!wide && !typing && <View style={[styles.grab, { backgroundColor: t.color.line }]} />}
+      <T size={typing ? 'head' : 'title'} weight="heavy" role="heading" aria-level={2} numberOfLines={1} style={styles.title}>{title}</T>
       {extra}
+      {lifted && foot}
       <IconKey icon="close" label="Close" onPress={onClose} testID="close" />
     </View>
   );
@@ -86,14 +103,14 @@ export function Sheet({ title, onClose, children, footer, extra, short, under, b
       <ScrollView
         ref={page}
         style={short ? styles.shrink : styles.fill}
-        contentContainerStyle={[styles.body, { paddingBottom: footer ? 20 : 28 + inset.bottom }]}
+        contentContainerStyle={[styles.body, typing && styles.bodySmall, { paddingBottom: foot && !lifted ? 20 : 28 + (keyboard ? 0 : inset.bottom) }]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
         automaticallyAdjustKeyboardInsets={false}
       >
         {children}
       </ScrollView>
-      {footer && <View style={[styles.foot, { borderTopColor: t.color.line, paddingBottom: keyboard ? 10 : Math.max(12, inset.bottom) }]}>{footer}</View>}
+      {foot && !lifted && <View style={[styles.foot, { borderTopColor: t.color.line, paddingBottom: keyboard ? 8 : Math.max(12, inset.bottom) }, typing && { paddingTop: 8 }]}>{foot}</View>}
     </>
   );
 
@@ -135,8 +152,10 @@ const styles = StyleSheet.create({
   panel: { flex: 1, borderLeftWidth: 1 },
   away: { display: 'none' },
   head: { flexDirection: 'row', alignItems: 'center', paddingLeft: 18, paddingRight: 8, paddingTop: 12, paddingBottom: 6, borderBottomWidth: StyleSheet.hairlineWidth, minHeight: 60 },
+  headSmall: { paddingTop: 6, paddingBottom: 4, minHeight: 54, gap: 4 },
   grab: { position: 'absolute', top: 6, left: '50%', marginLeft: -18, width: 36, height: 4, borderRadius: 2 },
   title: { flex: 1 },
   body: { paddingHorizontal: 18, paddingTop: 14 },
+  bodySmall: { paddingTop: 4 },
   foot: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 18, paddingTop: 10, flexDirection: 'row', gap: 10 },
 });

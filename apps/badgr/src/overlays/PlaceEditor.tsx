@@ -66,7 +66,7 @@ export function PlaceEditor({ draft: from, base = from, isNew, then, onClose, un
     say(isNew ? 'Thrown away.' : 'Changes thrown away.', { action: { label: 'Bring it back', run: () => open({ kind: 'place', isNew, base, then, draft: p }) } });
   };
   return (
-    <Sheet title={isNew ? 'New place' : 'Edit place'} onClose={leave} under={under} footer={<Key label="Save" tone="accent" size="head" weight="heavy" disabled={p.unplaced} onPress={save} style={{ flex: 1, minHeight: 52 }} testID="save" />}>
+    <Sheet title={isNew ? 'New place' : 'Edit place'} onClose={leave} under={under} footer={(small) => <Key label="Save" tone="accent" size={small ? 'body' : 'head'} weight="heavy" disabled={p.unplaced} onPress={save} style={small ? undefined : { flex: 1, minHeight: 52 }} testID="save" />}>
       <Field big label="Name" value={p.name} onChangeText={(name) => setP({ ...p, name })} placeholder="Name it" maxLength={200} />
       <View style={{ gap: 12, marginTop: 6 }}>
         <View style={styles.row}>

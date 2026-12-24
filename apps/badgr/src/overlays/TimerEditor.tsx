@@ -105,12 +105,12 @@ export function TimerEditor({ draft: from, base = from, isNew, onClose, under }:
       title={isNew ? 'New timer' : 'Edit timer'}
       onClose={leave}
       under={under}
-      footer={
+      footer={(small) => (
         <>
-          <Key label="Save" size="head" disabled={!ok} onPress={save} style={styles.foot} testID="save" />
-          {!running && <Key label="Start" icon="play" tone="accent" size="head" weight="heavy" disabled={!ok} onPress={go} style={[styles.foot, { flex: 2 }]} testID="start" />}
+          <Key label="Save" size={small ? 'body' : 'head'} disabled={!ok} onPress={save} style={small ? undefined : styles.foot} testID="save" />
+          {!running && <Key label="Start" icon="play" tone="accent" size={small ? 'body' : 'head'} weight="heavy" disabled={!ok} onPress={go} style={small ? undefined : [styles.foot, { flex: 2 }]} testID="start" />}
         </>
-      }
+      )}
     >
       <Field big label="Name" value={text} onChangeText={setText} placeholder={x.kind === 'down' && s['add.parse'] ? 'Pasta 9 min' : 'Name it, or don’t'} maxLength={2000} autoCapitalize={s['add.caps'] ? 'sentences' : 'none'} />
       {read && <T size="small" ink="quiet">Got it: {sayDuration(read.seconds / 60)}</T>}

@@ -293,3 +293,32 @@ test('opens on whatever is left in its storage', async ({ engine, assert, onEnd 
   await page.getByRole('checkbox', { name: 'Finish Milk' }).click();
   await until('mended', async () => (await get(page, 'a')).completedAt);
 });
+
+test('with the keyboard up, what you are writing gets the room', async ({ engine, assert, onEnd }) => {
+  // 388 points is what Safari leaves on an iPhone 17 Pro, measured from a real one.
+  // No robot has an iPhone's keyboard, so its effect is played, the ways different browsers have of telling:
+  // only what shows shrinks, the window says it shrank as well, or the page itself is made shorter.
+  for (const way of ['view', 'window', 'page']) {
+    const { page, end } = await start({ engine, now, onEnd, fakeClock: false, doc: doc([]) });
+    await add(page);
+    assert.ok((await page.getByTestId('save').boundingBox()).y > 700, 'the big button starts at the bottom');
+    await page.evaluate((how) => {
+      Object.defineProperty(visualViewport, 'height', { configurable: true, get: () => 388 });
+      if (how !== 'view') Object.defineProperty(window, 'innerHeight', { configurable: true, get: () => 388 });
+      if (how === 'page') document.getElementById('root').style.height = '388px';
+      visualViewport.dispatchEvent(new Event('resize'));
+    }, way);
+    await until('beside the title', async () => (await page.getByTestId('save').boundingBox()).y < 80);
+    await page.getByLabel('Title').fill('call mom');
+    // The usual times and the days are both in sight, without scrolling.
+    for (const name of ['5:00 PM', /^Tomorrow, /]) {
+      const b = await button(page, name).first().boundingBox();
+      assert.ok(b.y + b.height <= 388, `${name} is under the keyboard, by ${way} (${Math.round(b.y + b.height)})`);
+    }
+    const box = await dialog(page).boundingBox();
+    assert.ok(box.height > 350 && Math.abs(box.y + box.height - 388) < 2, `the sheet ends where the keyboard begins, by ${way} (${JSON.stringify(box)})`);
+    await page.getByTestId('save').click();
+    await until('added', async () => (await saved(page)).reminders.some((r) => r.title === 'Call mom'));
+    await end();
+  }
+});
