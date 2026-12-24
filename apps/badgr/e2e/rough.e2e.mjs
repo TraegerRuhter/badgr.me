@@ -566,3 +566,40 @@ test('dug up in Settings: it comes to the top by itself', async ({ engine, asser
   }
   assert.equal(await page.evaluate(() => document.scrollingElement.scrollTop), 0);
 });
+
+test('text as large as an iPhone asks for: every key still says all of its word, and none is off the side', async ({ engine, assert, onEnd }) => {
+  const { page, ctx } = await start({ engine, now, onEnd, doc: doc([row('a', 'Take the trash out', now + H)], { timers: [] }) });
+  await ctx.addInitScript(() => {
+    const big = () => document.documentElement && (document.documentElement.style.fontSize = '28.8px');
+    big();
+    document.addEventListener('readystatechange', big);
+  });
+  await page.reload();
+  await page.getByTestId('add').waitFor();
+  const wrong = () => page.evaluate(() => {
+    const top = [...document.querySelectorAll('[role=dialog]')].at(-1) ?? document.body;
+    return [...top.querySelectorAll('[role=button],[role=radio],[role=tab]')].filter((e) => e.checkVisibility() && !e.querySelector('[role]')).flatMap((e) => {
+      const b = e.getBoundingClientRect();
+      const strip = e.closest('[aria-label="Days"]');
+      const name = e.getAttribute('aria-label');
+      return [
+        ...(!strip && (b.left < -1 || b.right > innerWidth + 1) ? [`${name} off the side`] : []),
+        ...[...e.querySelectorAll('[dir=auto]')].filter((x) => x.scrollWidth > x.clientWidth + 1 && x.textContent.length < 12).map((x) => `${x.textContent} cut`),
+      ];
+    });
+  });
+  assert.ok(await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('[role=heading] [dir=auto], [role=heading][dir=auto]')).fontSize) > 30), 'it did not grow');
+  await button(page, /^Take the trash/).click();
+  await page.waitForTimeout(300);
+  assert.deepEqual(await wrong(), [], 'the drawer');
+  await button(page, 'Snooze', { exact: true }).click();
+  await page.waitForTimeout(100);
+  assert.deepEqual(await wrong(), [], 'snooze');
+  await add(page);
+  await page.getByLabel('Title').fill('Call mom tomorrow 7pm');
+  assert.deepEqual(await wrong(), [], 'the editor');
+  await page.getByTestId('close').click();
+  await tab(page, 'Timers');
+  await add(page);
+  assert.deepEqual(await wrong(), [], 'a timer');
+});

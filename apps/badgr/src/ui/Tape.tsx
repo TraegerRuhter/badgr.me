@@ -38,7 +38,7 @@ const Hour = memo(function Hour({ at, x, y }: { at: number; x: number; y: number
   const c = hourLabel(at, s);
   return (
     <View style={[styles.hour, { left: x - 24, top: y }]}>
-      <T size="small" weight="digits" ink="quiet" maxFontSizeMultiplier={1.1} style={styles.hourText}>{c.digits}{c.suffix ? <T size="small" weight="digits" ink="quiet" maxFontSizeMultiplier={1.1} style={styles.hourSuffix}>{c.suffix}</T> : null}</T>
+      <T size="small" weight="digits" ink="quiet" style={styles.hourText}>{c.digits}{c.suffix ? <T size="small" weight="digits" ink="quiet" style={styles.hourSuffix}>{c.suffix}</T> : null}</T>
     </View>
   );
 });
@@ -171,7 +171,7 @@ const Tile = memo(function Tile({ from, origin, others, now, t }: { from: number
         {midnight !== null && <Rect x={x(midnight) - 0.5} y={0} width={1} height={BASE} fill={t.color.quiet} />}
       </Svg>
       {hours.map((h) => <Hour key={h} at={h} x={x(h)} y={BASE + 2} />)}
-      {midnight !== null && <T size="small" weight="label" ink="quiet" maxFontSizeMultiplier={1.1} numberOfLines={1} style={[styles.day, { left: x(midnight) + 6 }]}>{DAY_NAMES[parts(midnight).dow]}</T>}
+      {midnight !== null && <T size="small" weight="label" ink="quiet" numberOfLines={1} style={[styles.day, { left: x(midnight) + 6 }]}>{DAY_NAMES[parts(midnight).dow]}</T>}
     </View>
   );
 });

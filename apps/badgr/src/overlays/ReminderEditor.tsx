@@ -180,7 +180,7 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
       half={half}
       footer={(small) => (
         <Key label={isNew ? 'Add it' : 'Save'} tone="accent" disabled={!canSave || lost} onPress={save} style={small ? undefined : styles.save} testID="save">
-          <T weight="label" size={small ? 'body' : 'title'} color={t.color.onFill}>{isNew ? 'Add it' : 'Save'}</T>
+          <T weight="label" size={small ? 'body' : 'title'} color={t.color.onFill} style={!small && { fontSize: Math.min(t.type.title * t.labelScale, 38) }}>{isNew ? 'Add it' : 'Save'}</T>
           {!small && <T weight="label" size="head" color={t.color.onFill} numberOfLines={1} style={{ flexShrink: 1 }}>{shownKind === 'time' && due !== null ? upper(sayThen(due, now, s)) : shownKind === 'place' ? doc.places.find((p) => p.id === r.place?.placeId)?.name ?? '' : ''}</T>}
         </Key>
       )}

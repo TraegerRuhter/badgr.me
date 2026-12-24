@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import { Platform, StyleSheet, Text, useColorScheme, useWindowDimensions, type TextProps, type TextStyle } from 'react-native';
+import { StyleSheet, Text, useColorScheme, useWindowDimensions, type TextProps, type TextStyle } from 'react-native';
 import { theme, type Palette, type Theme } from '@alarmed/core';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSettings } from '../state/store';
@@ -22,7 +22,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const value = useMemo(() => {
     const t = theme(s, { dark, reduceMotion });
     if (!t.followPhone || scale === 1) return t;
-    const type = Object.fromEntries(Object.entries(t.type).map(([k, v]) => [k, Math.round(v * scale * 2) / 2])) as Theme['type'];
+    // What's big already needn't grow as far, or a time pushes what it's about off the line.
+    const type = Object.fromEntries(Object.entries(t.type).map(([k, v]) => [k, Math.round(v * (k === 'huge' || k === 'time' ? Math.min(scale, 1.35) : scale) * 2) / 2])) as Theme['type'];
     return { ...t, type };
   }, [s, dark, reduceMotion, scale]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
@@ -63,8 +64,8 @@ export function T({ size = 'body', weight = 'text', ink = 'text', color, center,
   const t = useTheme();
   return (
     <Text
-      allowFontScaling={t.followPhone && Platform.OS !== 'web'}
-      maxFontSizeMultiplier={size === 'huge' || size === 'time' ? 1.35 : 1.8}
+      // The theme has already done it.
+      allowFontScaling={false}
       {...rest}
       style={[textStyle(t, size, weight), { color: color ?? t.color[ink] }, center && styles.center, style]}
     />

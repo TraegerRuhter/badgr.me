@@ -156,8 +156,8 @@ function TabKey({ tab, on, first, foot }: { tab: (typeof TABS)[number]; on: bool
   const count = n ? `, ${n} ${late ? 'late' : 'going'}` : '';
   return (
     <Key label={tab.label} say={`${tab.label}${count}`} role="tab" tone="plain" on={on} onPress={() => goTab(tab.id)} style={[styles.tab, { borderRadius: 0, paddingBottom: 6 + foot, minHeight: 54 + foot, borderColor: t.color.edge }, !first && { borderLeftWidth: 1 }]}>
-      <T weight="label" color={on ? t.color.ground : t.color.quiet} maxFontSizeMultiplier={1.15} numberOfLines={1} style={[styles.tabText, { fontSize: Math.min(t.type.body * t.labelScale, small ? 15 : 19) }]}>{tab.label}</T>
-      {n > 0 && <T weight="digits" size="head" color={on ? t.color.ground : late ? t.color.late : t.color.accent} maxFontSizeMultiplier={1.15} style={{ fontSize: Math.min(t.type.head * 1.1, 20) }}>{n}</T>}
+      <T weight="label" color={on ? t.color.ground : t.color.quiet} numberOfLines={1} style={[styles.tabText, { fontSize: Math.min(t.type.body * t.labelScale, small ? 15 : 19) }]}>{tab.label}</T>
+      {n > 0 && <T weight="digits" size="head" color={on ? t.color.ground : late ? t.color.late : t.color.accent} style={{ fontSize: Math.min(t.type.head * 1.1, 20) }}>{n}</T>}
     </Key>
   );
 }

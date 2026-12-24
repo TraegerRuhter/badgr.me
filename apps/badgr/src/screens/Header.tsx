@@ -38,7 +38,7 @@ export function Header({ tab, onMark }: { tab: Tab; /** Somebody touched somethi
   const big = Math.min(t.type.title * 1.12, WORD) * t.labelScale;
   const word = (label: string, on: boolean, go?: () => void) => (
     <Pressable key={label} role={go ? 'tab' : undefined} aria-selected={go ? on : undefined} aria-label={label} disabled={!go} onPress={go} hitSlop={6} style={styles.word}>
-      <T size="title" weight="label" ink={on ? 'text' : 'quiet'} maxFontSizeMultiplier={1.1} style={{ opacity: on ? 1 : 0.8, fontSize: big, lineHeight: Math.round(big * 1.12) }} role={on ? 'heading' : undefined} aria-level={on ? 1 : undefined}>{label}</T>
+      <T size="title" weight="label" ink={on ? 'text' : 'quiet'} style={{ opacity: on ? 1 : 0.8, fontSize: big, lineHeight: Math.round(big * 1.12) }} role={on ? 'heading' : undefined} aria-level={on ? 1 : undefined}>{label}</T>
     </Pressable>
   );
   const line =

@@ -70,7 +70,7 @@ export function Ring() {
             <T weight="digits" size="huge" color={ink} numberOfLines={1} style={{ fontSize: big, lineHeight: big, flexShrink: 0 }}>{c.digits}<T weight="digits" size="title" color={ink}>{c.suffix ? ` ${c.suffix}` : ''}</T></T>
             <View style={styles.right}>
               {order.length > 1 && <T weight="label" color={ink}>1 of {order.length}</T>}
-              {next && <T size="head" weight="label" color={ink}>{sayNext(next, now, s)}</T>}
+              {next && <T size="head" weight="label" color={ink} style={styles.ends}>{sayNext(next, now, s)}</T>}
               {now - a.due >= 60_000 && <T size="small" weight="strong" color={ink}>{sayAway(a.due, now)}</T>}
             </View>
           </View>
@@ -151,8 +151,9 @@ const styles = StyleSheet.create({
   max: { flex: 1, width: '100%' },
   card: { maxWidth: 560, maxHeight: 860, overflow: 'hidden', marginVertical: 24 },
   poster: { flex: 1, paddingBottom: 18 },
-  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
   right: { alignItems: 'flex-end', paddingTop: 8, flexShrink: 1 },
+  ends: { textAlign: 'right' },
   middle: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 0 },
   words: { flexGrow: 0, flexShrink: 1 },
   keys: { padding: 16, gap: 10 },

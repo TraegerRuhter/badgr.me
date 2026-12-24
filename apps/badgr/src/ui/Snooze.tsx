@@ -13,6 +13,7 @@ export function SnoozeGrid({ r, onPick, onBack, columns = 3 }: { r: Reminder; on
   const t = useTheme();
   const now = useNow();
   const [own, setOwn] = useState(false);
+  const fontSize = Math.min(t.type.head * t.labelScale, 28);
   if (own) return <Until r={r} onBack={() => setOwn(false)} onPick={(at) => onPick(at, false)} />;
   return (
     <View>
@@ -24,14 +25,14 @@ export function SnoozeGrid({ r, onPick, onBack, columns = 3 }: { r: Reminder; on
         const usual = c.name === 'usual';
         return (
             <Key key={c.id} label={`${name} ${when}, snooze`} onPress={() => onPick(snoozeChoices(r, Date.now(), s).find((x) => x.id === c.id)?.at ?? c.at, usual)} on={usual ? true : undefined} role="button" style={styles.key}>
-              <T weight="label" size="head" numberOfLines={1} color={usual ? t.color.ground : undefined}>{name}</T>
+              <T weight="label" size="head" numberOfLines={1} color={usual ? t.color.ground : undefined} style={{ fontSize }}>{name}</T>
               <T size="small" numberOfLines={1} color={usual ? t.color.ground : t.color.quiet}>{when}</T>
             </Key>
         );
       })}
       {appRules(s).pickSnooze && (
         <Key label="Pick a time to snooze until" onPress={() => setOwn(true)} style={styles.key}>
-          <T weight="label" size="head" numberOfLines={1}>Pick</T>
+          <T weight="label" size="head" numberOfLines={1} style={{ fontSize }}>Pick</T>
           <T size="small" ink="quiet" numberOfLines={1}>a time</T>
         </Key>
       )}

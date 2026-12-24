@@ -39,7 +39,10 @@ export interface KeyProps {
 }
 
 /** Inside a strip a key has no edge of its own: the strip draws one frame round all of them. */
-const InStrip = createContext(false);
+/** How many share the line. 0 = on its own. */
+const InStrip = createContext(0);
+/** Large text in a narrow key: as large as still fits the words we put in there. */
+const most = (across: number): number => (across >= 4 ? 18 : across === 3 ? 24 : 99);
 
 /** Along the bottom of a sheet a key is the whole bottom of the sheet, down past the phone's own bar. How tall that is, or null anywhere else. */
 export const Foot = createContext<number | null>(null);
@@ -51,7 +54,8 @@ export function Key({
   const t = useTheme();
   const c = t.color;
   const foot = useContext(Foot);
-  const joined = useContext(InStrip) || foot !== null;
+  const across = useContext(InStrip);
+  const joined = across > 0 || foot !== null;
   const [over, setOver] = useState(false);
   const lit = on === true;
   const ink = tone === 'accent' ? c.onFill : tone === 'late' ? c.late : lit ? c.ground : c.text;
@@ -91,7 +95,7 @@ export function Key({
         <>
           {icon && <Icon name={icon} size={stacked ? 21 : Math.round(t.type.body * 1.25)} color={ink} />}
           {!hideLabel && (
-            stacked ? <Under label={label} color={ink} /> : <T size={size} weight={weight} color={ink} numberOfLines={1} center>{label}</T>
+            stacked ? <Under label={label} color={ink} /> : <T size={size} weight={weight} color={ink} numberOfLines={1} center style={foot === null && t.type[size] * t.labelScale > most(across) && { fontSize: most(across) }}>{label}</T>
           )}
         </>
       )}
@@ -102,7 +106,7 @@ export function Key({
 /** The word under a picture. */
 function Under({ label, color }: { label: string; color: string }) {
   const t = useTheme();
-  const px = useSmall() ? 13 : Math.min(t.type.body, 18);
+  const px = useSmall() ? 13 : Math.min(t.type.body, 16.5);
   return <T weight="label" color={color} numberOfLines={1} center style={{ fontSize: px, lineHeight: Math.round(px * 1.15) }}>{label}</T>;
 }
 
@@ -117,7 +121,7 @@ export function Strip({ children, cols, flush, label, role, style, testID }: { c
   const rows = Array.from({ length: Math.ceil(cells.length / Math.max(1, across)) }, (_, i) => cells.slice(i * across, (i + 1) * across));
   const edge = { borderColor: t.color.edge };
   return (
-    <InStrip value>
+    <InStrip value={Math.max(1, across)}>
       <View role={role ?? (label ? 'group' : undefined)} aria-label={label} testID={testID} style={[edge, flush ? styles.flush : [styles.frame, { borderRadius: t.radius.medium }], style]}>
         {rows.map((row, y) => (
           <View key={y} style={[styles.stripRow, edge, y > 0 && { borderTopWidth: 1 }]}>
@@ -207,7 +211,7 @@ export function Stepper({ label, value, onStep, atMin, atMax, typed, onType, liv
     setText(null);
   };
   return (
-    <InStrip value>
+    <InStrip value={1}>
     <View role="group" aria-label={label} style={[styles.stepper, { borderColor: t.color.edge, borderRadius: t.radius.medium }, wide && { alignSelf: 'stretch' }]}>
       <Key label={`${label}: less`} hideLabel tone="plain" disabled={atMin} {...less} style={[styles.stepKey, { borderRightWidth: 1, borderColor: t.color.edge }]}>
         <T size="title" weight="label" ink={atMin ? 'quiet' : 'text'}>−</T>
@@ -371,7 +375,7 @@ export function Field({ label, style, big, onFocus, autoFocus, ...rest }: TextIn
       placeholderTextColor={t.color.quiet}
       selectionColor={t.color.accent}
       keyboardAppearance={t.color.dark ? 'dark' : 'light'}
-      allowFontScaling={t.followPhone}
+      allowFontScaling={false}
       {...rest}
       {...(big ? { multiline: true, submitBehavior: 'blurAndSubmit' as const, blurOnSubmit: true, scrollEnabled: false } : {})}
       {...(big && WEB ? { numberOfLines: 1 } : {})}
@@ -461,7 +465,7 @@ export function useSpring(): (to: number) => number {
 
 const styles = StyleSheet.create({
   key: { minHeight: HIT, paddingHorizontal: 14, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
-  joined: { flexGrow: 1, alignSelf: 'stretch', paddingHorizontal: 2 },
+  joined: { flexGrow: 1, flexShrink: 1, minWidth: 0, alignSelf: 'stretch', paddingHorizontal: 2 },
   stacked: { flexDirection: 'column', gap: 3, paddingHorizontal: 1, minHeight: 56 },
   iconKey: { width: HIT, height: HIT, paddingHorizontal: 0, paddingVertical: 0, flexGrow: 0 },
   frame: { borderWidth: 1, overflow: 'hidden' },
