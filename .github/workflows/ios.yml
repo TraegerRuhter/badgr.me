@@ -78,6 +78,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
+          # Only for the home server, which needs no packages.
+          package-manager-cache: false
       - uses: actions/download-artifact@v4
         with:
           name: badgr-simulator
