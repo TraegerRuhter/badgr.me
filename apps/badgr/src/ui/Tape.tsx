@@ -6,7 +6,7 @@ import Animated, { Easing, useAnimatedReaction, useAnimatedStyle, useSharedValue
 import { scheduleOnRN } from 'react-native-worklets';
 import Svg, { Path, Rect } from 'react-native-svg';
 import {
-  DAY, DAY_NAMES, HOUR, MIN, clockParts, dayNumber, floorMinute, marksIn, marksOf, minuteOfDay, parts, quietIn, sayDate, sayThen, snapTime, tapeAhead, type Mark, type Reminder, type Theme,
+  DAY, DAY_NAMES, HOUR, MIN, clockParts, floorMinute, marksIn, marksOf, minuteOfDay, parts, quietIn, sayDate, sayDay, sayThen, snapTime, tapeAhead, type Mark, type Reminder, type Theme,
 } from '@alarmed/core';
 import { feel } from '../device/feel';
 import { useNow } from '../state/clock';
@@ -337,7 +337,7 @@ function Hours({ at, onChange, onLive, follow, id, past }: RulerProps) {
     return () => el?.removeEventListener('keydown', down);
   }, []);
   const c = clockParts(minuteOfDay(at), s);
-  const says = `${dayNumber(at) === dayNumber(now) ? 'Today' : dayNumber(at) === dayNumber(now) + 1 ? 'Tomorrow' : sayDate(at, now, s)} ${c.digits} ${c.suffix}`.trim();
+  const says = `${/^To/.exec(sayDay(at, now, s)) ? sayDay(at, now, s) : sayDate(at, now, s)} ${c.digits} ${c.suffix}`.trim();
 
   return (
     <GestureDetector gesture={gesture} touchAction="pan-y">

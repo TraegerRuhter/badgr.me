@@ -1,4 +1,5 @@
 /** Decisions the app needs that aren't about time or colour. Pure, so every setting can be tested. */
+import { tomorrowMorning } from "./actions";
 import type { Alert } from "./engine";
 import type { FreshLine } from "./voice";
 import { type Doc, type Place, type Reminder, isLive, isOpen, newReminder, newTimer } from "./model";
@@ -16,7 +17,7 @@ export function defaultStart(now: number, s: Settings): number | null {
     case "in30":
       return Math.ceil((now + 30 * MIN) / (5 * MIN)) * 5 * MIN;
     case "morning":
-      return atMinute(addDays(now, 1), s["snooze.morning"]);
+      return tomorrowMorning(now, s);
     case "none":
       return null;
   }

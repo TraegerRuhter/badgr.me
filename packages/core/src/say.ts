@@ -3,7 +3,7 @@ import { fireTime, roundTimes } from "./actions";
 import { itemAlerts, take, type Alert, type NagPlan } from "./engine";
 import type { HeadsUp, Reminder, Repeat, Rounds, Timer } from "./model";
 import type { Settings } from "./settings";
-import { HOUR, MIN, dayNumber, ms, parts } from "./time";
+import { HOUR, MIN, addDays, dayNumber, ms, parts } from "./time";
 
 const pad = (n: number): string => String(n).padStart(2, "0");
 export const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
@@ -57,6 +57,9 @@ export function sayDate(t: number, now: number, s: Pick<Settings, "time.order">,
 
 /** Which day it counts as, once "today ends at 3 AM" is taken into account. */
 export const dayOf = (t: number, s: Pick<Settings, "time.rollover">): number => dayNumber(t - s["time.rollover"] * HOUR);
+
+/** The date `n` nights from now: at 1 AM, for someone whose day ends at 3, tomorrow is the one the sun is about to come up on. */
+export const addNights = (now: number, n: number, s: Pick<Settings, "time.rollover">): number => addDays(now - s["time.rollover"] * HOUR, n);
 
 export function sayDay(t: number, now: number, s: Pick<Settings, "time.order" | "time.rollover">): string {
   const d = dayOf(t, s) - dayOf(now, s);

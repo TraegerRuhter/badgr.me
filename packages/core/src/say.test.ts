@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { itemAlerts, nextAlert, take } from "./engine";
+import { snoozeChoices, tomorrowMorning } from "./actions";
+import { parseEntry } from "./parse";
 import { sayAway, sayDay, sayDuration, sayNext, sayShort, sayThen } from "./say";
 import { NOW, S, at, rem } from "./test/kit";
 import { DAY, HOUR, MIN } from "./time";
@@ -46,5 +48,28 @@ describe("what comes next, on the page that's ringing", () => {
       if (a.at > at(15, 0)) expect(text).toMatch(/(Mon|Tue|day) /);
     }
     expect(sayThen(at(15, 7), NOW, s)).toBe("tomorrow 7:00 AM");
+  });
+});
+
+describe("one in the morning, for someone whose day ends at three", () => {
+  const owl = S({ "time.clock": "12", "time.rollover": 3 });
+  const one = at(15, 1);
+  const typed = (text: string, now: number, set = owl) => parseEntry(text, now, set, { categories: [], places: [] }).at;
+  it("typing tomorrow gives what the list calls tomorrow", () => {
+    expect(typed("call mom tomorrow 5pm", one)).toBe(at(15, 17));
+    expect(sayDay(at(15, 17), one, owl)).toBe("Tomorrow");
+    // And by the calendar, for everyone else.
+    expect(typed("call mom tomorrow 5pm", one, s)).toBe(at(16, 17));
+    expect(sayDay(at(16, 17), one, s)).toBe("Tomorrow");
+  });
+  it("so does the snooze, and it's never in the past", () => {
+    expect(tomorrowMorning(one, owl)).toBe(at(15, owl["snooze.morning"] / 60));
+    expect(tomorrowMorning(one, s)).toBe(at(16, s["snooze.morning"] / 60));
+    for (let h = 0; h < 48; h++) for (const roll of [0, 1, 3, 6]) for (const morning of [240, 300, 480]) {
+      const now = at(14, 0) + h * HOUR + 30 * MIN;
+      const set = S({ "time.rollover": roll, "snooze.morning": morning });
+      expect(tomorrowMorning(now, set)).toBeGreaterThan(now);
+      expect(snoozeChoices(rem(now), now, set).every((c) => c.at > now)).toBe(true);
+    }
   });
 });

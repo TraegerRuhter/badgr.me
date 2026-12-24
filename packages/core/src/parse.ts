@@ -7,6 +7,7 @@
 import { NO_REPEAT, type Doc, type Nag, type Repeat, isLive } from "./model";
 import { nextOccurrence } from "./repeat";
 import type { Settings } from "./settings";
+import { addNights } from "./say";
 import { HOUR, MIN, addDays, addMonths, atMinute, daysInMonth, make, nextWholeHour, parts } from "./time";
 
 export interface Understood {
@@ -211,7 +212,7 @@ export function parseEntry(input: string, now: number, s: Settings, doc: Pick<Do
     else if (!halfGiven && minute < 720) minute += 720;
   }) ||
     grab("(?:on )?(today|tomorrow|tmrw|tmr|tom)(?: (morning|afternoon|evening|night))?", "date", (m) => {
-      day = /^today/i.test(m[1]) ? now : addDays(now, 1);
+      day = /^today/i.test(m[1]) ? now : addNights(now, 1, s);
       if (m[2]) partOfDay(m[2]);
     }) ||
     grab(`(?:on |this |next )?(${DAY})(?: (morning|afternoon|evening|night))?`, "date", (m) => {

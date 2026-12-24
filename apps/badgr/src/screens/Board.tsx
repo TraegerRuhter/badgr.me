@@ -32,10 +32,11 @@ export function Board() {
     edit(a.itemId);
   };
   const [first, ...rest] = rows;
+  const rowTime = Math.min(t.type.time * 1.15, 36);
   return (
     <ScrollView role="complementary" aria-label="What rings next" style={{ borderLeftWidth: 1, borderLeftColor: t.color.line }} contentContainerStyle={styles.all}>
       <View style={styles.head}>
-        <T size="title" weight="label" style={{ flex: 1 }}>{first ? 'Rings next' : 'Nothing to ring'}</T>
+        <T size="title" weight="label" style={{ flexGrow: 1 }}>{first ? 'Rings next' : 'Nothing to ring'}</T>
         {first && <T size="head" weight="label" ink="quiet">{sayAway(first.a.at, now)}</T>}
       </View>
       <View style={{ height: 3, backgroundColor: t.color.text }} />
@@ -49,8 +50,8 @@ export function Board() {
       )}
       {rest.map(({ a, title }) => (
         <Pressable key={a.key} role="button" aria-label={says(a.at, title)} onPress={go(a)} style={[styles.row, { borderTopColor: t.color.line }]}>
-          <View style={styles.time}>{clock(a.at, 26, 13)}</View>
-          <T size="head" weight="label" numberOfLines={1} style={{ flex: 1 }}>{title}</T>
+          <View style={{ width: rowTime * 3.6 }}>{clock(a.at, rowTime, rowTime / 2)}</View>
+          <T size="head" weight="label" numberOfLines={2} style={{ flex: 1, paddingVertical: 6 }}>{title}</T>
           <T size="small" ink="quiet">{[sayDay(a.at, now, s) === 'Today' ? '' : sayDayShort(a.at, now, s), what(a, s)].filter(Boolean).join(' · ')}</T>
         </Pressable>
       ))}
@@ -60,8 +61,7 @@ export function Board() {
 
 const styles = StyleSheet.create({
   all: { paddingHorizontal: 28, paddingTop: 26, paddingBottom: 40 },
-  head: { flexDirection: 'row', alignItems: 'baseline', paddingBottom: 6 },
+  head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 12, paddingBottom: 6 },
   first: { paddingTop: 14, paddingBottom: 26 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 50, borderTopWidth: 1 },
-  time: { width: 92 },
 });

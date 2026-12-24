@@ -376,3 +376,24 @@ test('how often it nags is one tap, right under the time', async ({ engine, asse
   await page.getByTestId('save').click();
   await until('changed', async () => { const x = await get(page, 'a'); return x.nag.everyMin === 15 && x.nag.times === 3; });
 });
+
+test('the title grows with what you type, and shrinks again', async ({ engine, assert, onEnd }) => {
+  const { page } = await start({ engine, now, onEnd });
+  await add(page);
+  const tall = async () => (await page.getByLabel('Title').boundingBox()).height;
+  const one = await tall();
+  await page.getByLabel('Title').fill('and another thing '.repeat(14));
+  await until('it grew', async () => (await tall()) > one * 3);
+  await page.getByLabel('Title').fill('Milk');
+  await until('one line again', async () => (await tall()) === one);
+});
+
+test('"in 10 min" is from when you type it, however long the editor has been open', async ({ engine, assert, onEnd }) => {
+  const { page } = await start({ engine, now, onEnd, doc: doc([]) });
+  await add(page);
+  await page.clock.fastForward(45 * 60_000);
+  await page.getByLabel('Title').fill('Tea in 10 min');
+  await page.getByTestId('save').click();
+  const at = await until('added', async () => new Date((await saved(page)).reminders.find((r) => r.title === 'Tea').dueAt).getTime());
+  assert.ok(Math.abs(at - (now + 55 * 60_000)) < 2 * 60_000, `it's ${(at - now) / 60_000} minutes from when the editor opened`);
+});

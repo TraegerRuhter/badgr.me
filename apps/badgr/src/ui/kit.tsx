@@ -1,6 +1,6 @@
 /** The controls. Every one is at least 44 points to touch, says its name, and shows its value. */
 import { Children, createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, TextInput, View, type GestureResponderEvent, type StyleProp, type TextInputInstance, type TextInputProps, type ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, TextInput, View, type GestureResponderEvent, type StyleProp, type TextInputInstance, type TextInputProps, type ViewStyle, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { feel } from '../device/feel';
 import { Icon } from './Icon';
@@ -140,8 +140,8 @@ export function IconKey({ icon, label, onPress, color, size = 22, disabled, on, 
   );
 }
 
-/** Press and hold to keep going, faster and faster. */
-export function useHold(act: () => void): { onPressIn: () => void; onPressOut: () => void; onPress: () => void } {
+/** Press and hold to keep going, faster and faster, until `act` says false: there's no more. */
+export function useHold(act: () => unknown): { onPressIn: () => void; onPressOut: () => void; onPress: () => void } {
   const latest = useRef(act);
   useEffect(() => {
     latest.current = act;
@@ -160,7 +160,7 @@ export function useHold(act: () => void): { onPressIn: () => void; onPressOut: (
       let gap = 160;
       const again = () => {
         held.current = true;
-        latest.current();
+        if (latest.current() === false) return stop();
         feel('tick');
         gap = Math.max(45, gap * 0.88);
         timer.current = setTimeout(again, gap);
@@ -193,8 +193,8 @@ export function Stepper({ label, value, onStep, atMin, atMax, typed, onType, liv
 }) {
   const t = useTheme();
   const [text, setText] = useState<string | null>(null);
-  const less = useHold(() => !atMin && onStep(-1));
-  const more = useHold(() => !atMax && onStep(1));
+  const less = useHold(() => (atMin ? false : onStep(-1)));
+  const more = useHold(() => (atMax ? false : onStep(1)));
   const finish = () => {
     if (text !== null && text.trim() && (live || text !== typed)) onType?.(text);
     setText(null);
@@ -328,6 +328,15 @@ export function Chips<V extends string | number>({ label, options, value, onChan
 /** Keeps the field you're typing in above the keyboard: a sheet tells its fields how to call for help. */
 export const FocusCtx = createContext<((e: { target: unknown }) => void) | null>(null);
 
+/** Asked how tall its words are, a box never says less than it already is. So flatten it, ask, and put it back. */
+function tallOf(el: HTMLElement): number {
+  const was = el.style.height;
+  el.style.height = '0px';
+  const tall = el.scrollHeight;
+  el.style.height = was;
+  return tall;
+}
+
 export function Field({ label, style, big, onFocus, autoFocus, ...rest }: TextInputProps & { label: string; big?: boolean }) {
   // A browser drags the whole page to whatever takes the focus, even something still sliding into place.
   const box = useRef<TextInputInstance>(null);
@@ -339,7 +348,11 @@ export function Field({ label, style, big, onFocus, autoFocus, ...rest }: TextIn
   // A long title wraps and pushes the rest down, instead of sliding off sideways. Phones do that by
   // themselves, and `numberOfLines` would stop them; a browser has to be told its height.
   const [tall, setTall] = useState(0);
+  const { width } = useWindowDimensions();
   const t = useTheme();
+  useLayoutEffect(() => {
+    if (WEB && big && box.current) setTall(tallOf(box.current as unknown as HTMLElement));
+  }, [rest.value, big, width, t]);
   const tell = useContext(FocusCtx);
   const [focus, setFocus] = useState(false);
   return (
@@ -353,7 +366,7 @@ export function Field({ label, style, big, onFocus, autoFocus, ...rest }: TextIn
       allowFontScaling={t.followPhone}
       {...rest}
       {...(big ? { multiline: true, submitBehavior: 'blurAndSubmit' as const, blurOnSubmit: true, scrollEnabled: false } : {})}
-      {...(big && WEB ? { numberOfLines: 1, onContentSizeChange: (e) => setTall(e.nativeEvent.contentSize.height) } : {})}
+      {...(big && WEB ? { numberOfLines: 1 } : {})}
       onFocus={(e) => {
         setFocus(true);
         tell?.(e as never);

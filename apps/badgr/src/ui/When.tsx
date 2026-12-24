@@ -2,7 +2,7 @@
 import { useContext, useMemo, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import {
-  DAY_NAMES, MONTH_NAMES, addDays, appRules, atMinute, clockParts, dayLoad, dayNumber, make, minuteOfDay, monthGrid, parts, sayDate, sayMinute, shortDay, shortMonth, uses24h,
+  DAY_NAMES, MONTH_NAMES, addDays, appRules, atMinute, clockParts, dayLoad, dayNumber, make, minuteOfDay, monthGrid, parts, sayDate, sayDay, sayMinute, shortDay, shortMonth, uses24h,
 } from '@alarmed/core';
 import { useNow } from '../state/clock';
 import { use, useSettings } from '../state/store';
@@ -120,8 +120,9 @@ export function WhenPicker({ at, onChange, past = false, follow, id, children }:
   const clock = t.type.huge * 1.55;
   const today = dayNumber(now);
   const gone = !past && set !== null && set <= now;
-  const day = dayNumber(shown);
-  const dayName = set === null ? 'No day yet' : day === today ? 'Today' : day === today + 1 ? 'Tomorrow' : day === today - 1 ? 'Yesterday' : DAY_NAMES[parts(shown).dow];
+  /** The same word the list will use for it, which after midnight isn't always the calendar's. */
+  const near = (x: number) => /^(Today|Tomorrow|Yesterday)$/.exec(sayDay(x, now, s))?.[0];
+  const dayName = set === null ? 'No day yet' : near(shown) ?? DAY_NAMES[parts(shown).dow];
   /** A usual time that has already passed today means tomorrow. */
   const quick = (minute: number) => {
     // On something left over from yesterday, "5 PM" is about today.
@@ -162,9 +163,11 @@ export function WhenPicker({ at, onChange, past = false, follow, id, children }:
               const d = addDays(now, i);
               const p = parts(d);
               const on = at !== null && dayNumber(at) === dayNumber(d);
+              const n = near(onDay(d, at, s));
+              const name = n === 'Today' ? n : `${n === 'Tomorrow' ? 'Tomorrow, ' : ''}${DAY_NAMES[p.dow]}${n ? '' : ` ${MONTH_NAMES[p.mo]} ${p.d}`}`;
               return (
-                <Key key={i} tone="plain" label={i === 0 ? 'Today' : i === 1 ? `Tomorrow, ${DAY_NAMES[p.dow]}` : `${DAY_NAMES[p.dow]} ${MONTH_NAMES[p.mo]} ${p.d}`} say={`${i === 0 ? 'Today' : i === 1 ? `Tomorrow, ${DAY_NAMES[p.dow]}` : `${DAY_NAMES[p.dow]} ${MONTH_NAMES[p.mo]} ${p.d}`}${busy[dayNumber(d)] ? `, ${busy[dayNumber(d)]} already` : ''}`} on={on ? true : undefined} role="button" onPress={() => onChange(onDay(d, at, s))} style={[styles.stripKey, i > 0 && { borderLeftWidth: 1, borderColor: t.color.edge }]}>
-                  <T size="small" weight="label" color={on ? t.color.ground : t.color.quiet} numberOfLines={1}>{i === 0 ? 'Today' : p.d === 1 ? shortMonth(p.mo) : shortDay(p.dow)}</T>
+                <Key key={i} tone="plain" label={name} say={`${name}${busy[dayNumber(d)] ? `, ${busy[dayNumber(d)]} already` : ''}`} on={on ? true : undefined} role="button" onPress={() => onChange(onDay(d, at, s))} style={[styles.stripKey, i > 0 && { borderLeftWidth: 1, borderColor: t.color.edge }]}>
+                  <T size="small" weight="label" color={on ? t.color.ground : t.color.quiet} numberOfLines={1}>{n === 'Today' ? n : p.d === 1 ? shortMonth(p.mo) : shortDay(p.dow)}</T>
                   <T size="time" weight="digits" color={on ? t.color.ground : undefined}>{p.d}</T>
                   <View style={styles.load}>{Array.from({ length: Math.min(6, busy[dayNumber(d)] ?? 0) }, (_, k) => <View key={k} style={[styles.one, { backgroundColor: on ? t.color.ground : t.color.fill }]} />)}</View>
                 </Key>

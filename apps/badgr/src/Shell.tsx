@@ -103,7 +103,7 @@ export function Shell() {
       <View style={[styles.fill, wide && styles.across]} aria-hidden={hideBehind || undefined}>
         {wide && (
           <View role="navigation" style={[styles.side, { borderRightColor: t.color.line, paddingTop: inset.top + 20 }]}>
-            <View style={styles.name}>{t.face && <Badger size={34} />}<T size="title" weight="label">badgr.me</T></View>
+            <View style={styles.name}>{t.face && <Badger size={34} />}<T size="title" weight="label" style={{ fontSize: Math.min(t.type.title * t.labelScale, 32) }}>badgr.me</T></View>
             <View role="tablist" aria-label="Pages">{TABS.map((x) => <SideKey key={x.id} tab={x} on={x.id === tab} />)}</View>
           </View>
         )}

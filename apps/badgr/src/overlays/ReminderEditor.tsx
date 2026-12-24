@@ -89,9 +89,10 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
   const [mode, setMode] = useState(notesMode(from.notes, s));
   /** Typed in the box for the next item, but not added yet. */
   const [loose, setLoose] = useState('');
-  const [opened] = useState(now);
+  /** "In 10 min" is from when you said it, not from when this was opened: on a desk it can stand open all day. */
+  const [typed, setTyped] = useState(now);
 
-  const read = useMemo(() => (literal ? null : parseEntry(text, opened, s, doc)), [literal, text, opened, s, doc]);
+  const read = useMemo(() => (literal ? null : parseEntry(text, typed, s, doc)), [literal, text, typed, s, doc]);
   const r = useMemo<Reminder>(() => {
     let x = own;
     if (!read) return x;
@@ -185,7 +186,7 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
         label="Title"
         autoFocus={isNew}
         value={text}
-        onChangeText={setText}
+        onChangeText={(x) => { setText(x); setTyped(Date.now()); }}
         onSubmitEditing={save}
         returnKeyType="done"
         placeholder="Badgr me about…"
@@ -352,11 +353,11 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
           <Line label="Paused" help="Stays on the list, makes no noise."><Switch label="Paused" value={r.pausedAt !== null} onChange={() => setOwn(togglePause(r, Date.now()))} /></Line>
         </View>
         {!isNew && (
-          <View style={styles.end}>
-            {r.completedAt ? <Key label="Put it back" icon="reopen" onPress={() => { saveFirst(); undone(r.id); onClose(); }} style={styles.endKey} /> : <Key label="Done" icon="check" onPress={() => { saveFirst(); done([r.id]); onClose(); }} style={styles.endKey} />}
-            <Key label="Copy" icon="copy" onPress={() => { onClose(); copyReminder(final); }} style={styles.endKey} />
-            <Key label="Delete" icon="trash" tone="late" onPress={() => { drop('reminders', [r.id]); onClose(); }} style={[styles.endKey]} />
-          </View>
+          <Strip style={{ marginTop: 18 }}>
+            {r.completedAt ? <Key label="Put it back" icon="reopen" onPress={() => { saveFirst(); undone(r.id); onClose(); }} /> : <Key label="Done" icon="check" onPress={() => { saveFirst(); done([r.id]); onClose(); }} />}
+            <Key label="Copy" icon="copy" onPress={() => { onClose(); copyReminder(final); }} />
+            <Key label="Delete" icon="trash" tone="late" onPress={() => { drop('reminders', [r.id]); onClose(); }} />
+          </Strip>
         )}
         {!isNew && r.doneCount > 0 && <T size="small" ink="quiet" style={{ marginTop: 12 }}>Finished {r.doneCount} {r.doneCount === 1 ? 'time' : 'times'} so far.</T>}
       </Fold>
@@ -374,6 +375,4 @@ const styles = StyleSheet.create({
   nagSays: { flex: 1, textAlign: 'right' },
   nagKey: { minHeight: 48, paddingHorizontal: 0 },
   rules: { borderTopWidth: 1, marginTop: 14 },
-  end: { flexDirection: 'row', gap: 8, marginTop: 18 },
-  endKey: { flex: 1, paddingHorizontal: 6 },
 });

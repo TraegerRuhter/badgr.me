@@ -134,7 +134,10 @@ export interface SnoozeChoice {
   name: "usual" | "for" | "hour" | "tonight" | "tomorrow";
 }
 
-export const tomorrowMorning = (now: number, s: Settings): number => atMinute(addDays(now, 1), s["snooze.morning"]);
+export function tomorrowMorning(now: number, s: Settings): number {
+  const at = atMinute(addDays(now - s["time.rollover"] * HOUR, 1), s["snooze.morning"]);
+  return at > now ? at : atMinute(addDays(now, 1), s["snooze.morning"]);
+}
 
 /** What the snooze buttons offer right now. Two that would land on the same minute are one. */
 export function snoozeChoices(r: Reminder, now: number, s: Settings): SnoozeChoice[] {

@@ -120,3 +120,20 @@ test('holding a stepper keeps going, and typing a value works', async ({ engine,
   await page.keyboard.press('Enter');
   await until('typed', async () => (await saved(page)).settings.values['nag.every'] === 90);
 });
+
+test('holding a stepper to its end lets go of it there', async ({ engine, assert, onEnd }) => {
+  const { page } = await start({ engine, now, onEnd, fakeClock: false });
+  await tab(page, 'Settings');
+  const less = button(page, 'Badgr me every: less');
+  const box = await less.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await until('as low as it goes', async () => (await less.getAttribute('aria-disabled')) === 'true');
+  await page.waitForTimeout(400);
+  await page.mouse.up();
+  // The key went dead under the finger. If it never heard the finger lift, it would pull the next one back down.
+  await button(page, 'Badgr me every: more').click();
+  const up = (await saved(page)).settings.values['nag.every'];
+  await page.waitForTimeout(900);
+  assert.equal((await saved(page)).settings.values['nag.every'], up, 'it was still being held');
+});
