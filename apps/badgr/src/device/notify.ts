@@ -6,6 +6,7 @@ import {
   type Alert, type Doc, type FreshLine, type Settings, IOS_LIMIT, alertMelody, alertText, brief, createCoalescedRunner, phoneAlert, phoneSound, planAlerts, sayDuration, snoozeMinutes, words,
 } from '@alarmed/core';
 import { kv } from './disk';
+import { kept } from './kept';
 import { armReal } from './realAlarm';
 
 export type Permission = 'yes' | 'no' | 'ask' | 'never';
@@ -92,12 +93,7 @@ const run = createCoalescedRunner(async () => {
   const real = await armReal(plan.alerts.filter((a) => phoneAlert(a, s).real), doc, s, fresh);
   if ((await permission()) !== 'yes') return;
 
-  let signed: Record<string, string> = {};
-  try {
-    signed = JSON.parse(kv.get(SIGNED) ?? '{}') as Record<string, string>;
-  } catch {
-    /* start clean */
-  }
+  const signed = kept<string>(SIGNED);
   const rows = await Promise.all(plan.alerts.map(async (a) => ({ a, content: await content(a, doc, s, fresh, real.has(a.key)) })));
   const next = Object.fromEntries(rows.map(({ a, content: c }) => [a.key, JSON.stringify(c)]));
   const held = new Set((await Notifications.getAllScheduledNotificationsAsync()).map((n) => n.identifier));

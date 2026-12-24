@@ -269,3 +269,23 @@ test('a page of notes does not stop the alarms being handed over', async ({ asse
     return true;
   });
 });
+
+test('opens on whatever is left in its storage', async ({ engine, assert, onEnd }) => {
+  const good = JSON.stringify(doc([row('a', 'Milk', now + D), row('b', 'At the shop', null, { place: { placeId: 'p', trigger: 'arrive', again: false, firedAt: null } })], { places: [{ id: 'p', name: 'Shop', lat: 45.5, lng: -122.6, radius: 150 }] }));
+  const side = ['badgr.seen', 'badgr.where', 'badgr.fresh', 'badgr.snaps', 'badgr.folded', 'badgr.synced', 'badgr.pushed', 'badgr.rotated'];
+  for (const junk of ['null', '[]', '{}', '5', '"x"', '{"a":', '', '-1', '[null,1,{"id":7}]', '{"a":null,"p":null}']) {
+    const { page, errors, end } = await start({ engine, now, onEnd, geolocation: { latitude: 45.5, longitude: -122.6 }, permissions: ['geolocation'], storage: { 'badgr.head': 'a', 'badgr.doc.a': good, ...Object.fromEntries(side.map((k) => [k, junk])) } });
+    await button(page, /^Milk/).waitFor();
+    for (const name of ['Places', 'Timers', 'Settings']) await tab(page, name);
+    await button(page, 'Backups', { exact: true }).click();
+    await dialog(page, 'Backups').waitFor();
+    await page.clock.runFor(2 * M);
+    assert.deepEqual(errors, [], `with ${junk}`);
+    await end();
+  }
+  // Half a write: the newest copy is cut off, the one before it is whole.
+  const { page } = await start({ engine, now, onEnd, storage: { 'badgr.head': 'b', 'badgr.doc.a': good, 'badgr.doc.b': good.slice(0, 200) } });
+  await button(page, /^Milk/).waitFor();
+  await page.getByRole('checkbox', { name: 'Finish Milk' }).click();
+  await until('mended', async () => (await get(page, 'a')).completedAt);
+});

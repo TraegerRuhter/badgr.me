@@ -78,7 +78,11 @@ export async function isKept(): Promise<boolean | null> {
     return null;
   }
 }
-/** Ask it to. Firefox asks you in turn, so this waits to be pressed. */
+/** The browsers that decide by themselves are asked every visit: the answer changes once badgr.me is installed. Firefox asks you, so there it waits to be pressed. */
+export function keepQuietly(): void {
+  if (!/Firefox/.test(navigator.userAgent)) void isKept().then((yes) => yes || keepForever());
+}
+/** Ask it to. */
 export async function keepForever(): Promise<boolean | null> {
   try {
     return (await navigator.storage?.persist?.()) ?? null;

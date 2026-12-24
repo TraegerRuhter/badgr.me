@@ -39,5 +39,6 @@ export const big = {
 };
 
 export const onOutside = (_f: (key: string | null, value: string | null) => void): void => {};
+export const keepQuietly = (): void => {};
 export const isKept = async (): Promise<boolean | null> => true;
 export const keepForever = async (): Promise<boolean | null> => true;

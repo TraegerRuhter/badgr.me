@@ -4,7 +4,8 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { finish, fireTime, snoozeUntil } from "./actions";
-import { mergeDocs, put, rebase, remove, replaceDoc, tidy } from "./doc";
+import { applyUndo, diff, mergeDocs, put, rebase, remove, replaceDoc, tidy } from "./doc";
+import { crossings } from "./behave";
 import { addItems } from "./checklist";
 import { type Alert, itemAlerts, nagsSoFar, planAlerts, quietEnd, stillStands, take } from "./engine";
 import { type Doc, type Reminder, NO_REPEAT, NO_ROUNDS, emptyDoc, newReminder, newTimer } from "./model";
@@ -305,6 +306,17 @@ describe("what someone changes, on top of what happened meanwhile", () => {
   it("notes from the other device survive a new priority from this one", () => {
     expect(rebase(daily, { ...daily, priority: 3 }, { ...daily, notes: "two" })).toMatchObject({ priority: 3, notes: "two" });
   });
+  it("undo takes back what was done, and not what someone wrote since", () => {
+    const before = doc([daily]);
+    const after = put(before, "reminders", finish(daily, NOW + MIN, quiet), NOW + MIN);
+    const since = put(after, "reminders", { ...after.reminders[0], notes: "two" }, NOW + 2 * MIN);
+    const back = applyUndo(since, diff(before, after), NOW + 3 * MIN).reminders[0];
+    expect(back).toMatchObject({ dueAt: daily.dueAt, doneCount: 0, notes: "two" });
+    const gone = remove(before, "reminders", daily.id, NOW + MIN);
+    expect(applyUndo(gone, diff(before, gone), NOW + 2 * MIN).reminders[0].deletedAt).toBeNull();
+    const putBack = put(gone, "reminders", { ...gone.reminders[0], deletedAt: null }, NOW + 2 * MIN);
+    expect(applyUndo(putBack, diff(gone, putBack), NOW + 3 * MIN).reminders[0].deletedAt).not.toBeNull();
+  });
   it("restoring a backup beats a clock that's running slow, and leaves this device's own settings alone", () => {
     const mine = put(doc([daily]), "reminders", { ...daily, title: "Newer" }, NOW + 9 * DAY);
     const cur: Doc = { ...mine, settings: { values: { "sync.url": "https://home/api", "nag.every": 10 }, at: { "sync.url": iso(NOW), "nag.every": iso(NOW) } } };
@@ -379,6 +391,21 @@ describe("a notification that's been lying around", () => {
     expect(stillStands(tap(NOW), doc([daily]), NOW - 10 * MIN)).toBe(true);
     expect(stillStands(tap(NOW), doc([{ ...daily, pausedAt: iso(NOW) }]), NOW - 10 * MIN)).toBe(false);
     expect(stillStands({ type: "app", itemId: "", due: NOW }, doc([daily]), NOW)).toBe(false);
+  });
+});
+
+describe("places", () => {
+  const shop = { id: "p", createdAt: iso(NOW), updatedAt: iso(NOW), deletedAt: null, name: "Shop", address: "", lat: 45.5, lng: -122.6, radius: 150, unplaced: false };
+  const here = { lat: 45.6, lng: -122.6, accuracy: 5 };
+  it("putting the pin where you're standing isn't arriving there", () => {
+    const far = crossings({}, [shop], here, NOW, S()).where;
+    const moved = crossings(far, [{ ...shop, ...{ lat: here.lat } }], here, NOW + HOUR, S());
+    expect(moved.events).toEqual([]);
+    expect(crossings(moved.where, [{ ...shop, lat: here.lat }], { ...here, lat: 45.5 }, NOW + 2 * HOUR, S()).events).toEqual([{ placeId: "p", trigger: "leave" }]);
+  });
+  it("a clock that was set back doesn't make it deaf for years", () => {
+    const w = { p: { inside: false, at: NOW + 900 * DAY } };
+    expect(crossings(w, [shop], { ...here, lat: 45.5 }, NOW, S()).events).toEqual([{ placeId: "p", trigger: "arrive" }]);
   });
 });
 

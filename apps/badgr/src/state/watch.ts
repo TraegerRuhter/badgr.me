@@ -10,6 +10,7 @@ import {
 import { applyOrientation, keepAwake } from '../device/screen';
 import { feel } from '../device/feel';
 import { kv } from '../device/disk';
+import { kept } from '../device/kept';
 import { claim } from '../device/tabs';
 import { armOverdue, armPhone, onAlertTap, setBadge, showNow, sweep, type Tap } from '../device/notify';
 import { askRealAlarms, hasRealAlarms } from '../device/realAlarm';
@@ -179,12 +180,8 @@ function tapped(t: Tap): void {
 /** Where you are has changed, or been found out. Works out what that means and rings what was waiting for it. */
 function moved(here: { lat: number; lng: number; accuracy: number }, places: Place[]): void {
   const now = Date.now();
-  let where: Where = {};
-  try {
-    where = JSON.parse(kv.get(WHERE) ?? '{}') as Where;
-  } catch {
-    /* learn it again */
-  }
+  // When it can't be read, it's learned again.
+  const where: Where = kept(WHERE);
   const got = crossings(where, places, here, now, get().s);
   kv.set(WHERE, JSON.stringify({ ...where, ...got.where }));
   if (!got.events.length) return;

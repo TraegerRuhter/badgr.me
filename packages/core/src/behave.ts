@@ -128,7 +128,7 @@ export function metersBetween(a: { lat: number; lng: number }, b: { lat: number;
 }
 
 /** What this device last knew about each place. */
-export type Where = Record<string, { inside: boolean; at: number }>;
+export type Where = Record<string, { inside: boolean; at: number; spot?: string }>;
 
 /**
  * Which places were just entered or left. The first look only learns where you are: being at home
@@ -142,19 +142,22 @@ export function crossings(
   for (const p of places) {
     if (!isLive(p) || p.unplaced) continue;
     const d = metersBetween(here, p);
-    const was = where[p.id];
+    // Moving the pin isn't going anywhere. A place that has been moved is learned afresh.
+    const spot = `${p.lat},${p.lng},${p.radius}`;
+    const known = where[p.id];
+    const was = known && (known.spot === undefined || known.spot === spot) ? known : undefined;
     const give = Math.min(p.radius * 0.5, Math.max(10, here.accuracy * 0.5));
     const inside = was ? (was.inside ? d <= p.radius + give : d <= p.radius) : d <= p.radius;
     if (!was || inside === was.inside) {
-      next[p.id] = was ?? { inside, at: 0 };
+      next[p.id] = { inside, at: was?.at ?? 0, spot };
       continue;
     }
-    if (now - was.at < s["places.again"] * MIN) {
+    if (now >= was.at && now - was.at < s["places.again"] * MIN) {
       // Too soon to believe. Keep the old answer, so it is noticed once the wait is over.
-      next[p.id] = was;
+      next[p.id] = { ...was, spot };
       continue;
     }
-    next[p.id] = { inside, at: now };
+    next[p.id] = { inside, at: now, spot };
     events.push({ placeId: p.id, trigger: inside ? "arrive" : "leave" });
   }
   return { where: next, events };

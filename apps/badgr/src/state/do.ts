@@ -5,6 +5,7 @@ import {
 } from '@alarmed/core';
 import { feel } from '../device/feel';
 import { kv } from '../device/disk';
+import { kept } from '../device/kept';
 import { play } from '../device/sound';
 import { shareText } from '../device/files';
 import { act, open, say } from './ui';
@@ -133,14 +134,7 @@ export function clearTest(): void {
 /* ------------------------------------------------------- lines from the AI */
 
 const FRESH = 'badgr.fresh';
-let fresh: Record<string, FreshLine> = (() => {
-  try {
-    const v: unknown = JSON.parse(kv.get(FRESH) ?? '{}');
-    return typeof v === 'object' && v ? (v as Record<string, FreshLine>) : {};
-  } catch {
-    return {};
-  }
-})();
+let fresh: Record<string, FreshLine> = kept(FRESH);
 export const freshLines = (): Record<string, FreshLine> => fresh;
 let onFresh: () => void = () => {};
 export const whenFresh = (f: () => void): void => {

@@ -227,9 +227,9 @@ export function edit<C extends Collection>(doc: Doc, where: C, id: string, f: (r
 export const remove = <C extends Collection>(doc: Doc, where: C, id: string, now: number): Doc =>
   edit(doc, where, id, (r) => ({ ...r, deletedAt: iso(now) }), now);
 
-/** The rows and settings that differ, as they were. Undo is putting these back, freshly stamped. */
+/** The rows and settings that differ, as they were and as they became. Undo is putting back what changed, freshly stamped. */
 export interface Undo {
-  rows: { where: Collection; id: string; before: Stamped | null }[];
+  rows: { where: Collection; id: string; before: Stamped | null; after: Stamped }[];
   settings: { key: string; before: unknown }[];
 }
 
@@ -238,7 +238,7 @@ export function diff(before: Doc, after: Doc): Undo {
   for (const where of COLLECTIONS) {
     if (before[where] === after[where]) continue;
     const old = new Map((before[where] as Stamped[]).map((x) => [x.id, x]));
-    for (const x of after[where] as Stamped[]) if (old.get(x.id) !== x) rows.push({ where, id: x.id, before: old.get(x.id) ?? null });
+    for (const x of after[where] as Stamped[]) if (old.get(x.id) !== x) rows.push({ where, id: x.id, before: old.get(x.id) ?? null, after: x });
   }
   const keys = new Set([...Object.keys(before.settings.values), ...Object.keys(after.settings.values)]);
   const settings = [...keys].filter((k) => !same(before.settings.values[k], after.settings.values[k])).map((key) => ({ key, before: before.settings.values[key] }));
@@ -247,8 +247,14 @@ export function diff(before: Doc, after: Doc): Undo {
 
 export function applyUndo(doc: Doc, u: Undo, now: number): Doc {
   let out = doc;
-  for (const { where, id, before } of u.rows) {
-    out = before ? put(out, where, before as RowOf<typeof where>, now) : remove(out, where, id, now);
+  for (const { where, id, before, after } of u.rows) {
+    if (!before) {
+      out = remove(out, where, id, now);
+      continue;
+    }
+    // Whatever else has happened to it since isn't what's being taken back.
+    const current = (out[where] as Stamped[]).find((x) => x.id === id);
+    out = put(out, where, (current ? carry(after, before, current) : before) as RowOf<typeof where>, now);
   }
   if (u.settings.length) {
     const values = { ...out.settings.values };
@@ -267,23 +273,28 @@ export function applyUndo(doc: Doc, u: Undo, now: number): Doc {
 const TIMES: readonly string[] = ["dueAt", "anchorAt", "slotAt", "snoozedUntil", "rounds", "roundBase", "roundIndex"];
 const COURSE: readonly string[] = ["kind", "seconds", "since", "steps", "loops", "handsFree", "run"];
 
+/** The difference between two versions of a row, made to a third. */
+function carry<T extends Stamped>(from: T, to: T, current: T): T {
+  const [f, t] = [from, to] as unknown as [Raw, Raw];
+  const out: Raw = { ...(current as unknown as Raw) };
+  const changed = (k: string) => !same(f[k], t[k]);
+  const group = "dueAt" in to ? TIMES : "steps" in to ? COURSE : [];
+  const moved = group.some(changed);
+  for (const k of new Set([...Object.keys(f), ...Object.keys(t)])) {
+    if (group.includes(k) ? moved : changed(k)) out[k] = t[k];
+  }
+  // A new time for something that has been finished since means it isn't finished.
+  if (moved && "completedAt" in t) out.completedAt = t.completedAt;
+  return { ...out, updatedAt: current.updatedAt } as unknown as T;
+}
+
 /**
  * What someone changed in an editor, on top of whatever happened to the row while it was open. It may
  * have rung and been finished, or been ticked off on another device; saving a new title mustn't undo that.
  */
 export function rebase<T extends Reminder | Timer>(from: T, mine: T, current: T | undefined): T {
   if (!current || current === from) return mine;
-  const [f, m] = [from, mine] as unknown as [Raw, Raw];
-  const out: Raw = { ...current };
-  const changed = (k: string) => !same(f[k], m[k]);
-  const group = "dueAt" in mine ? TIMES : COURSE;
-  const moved = group.some(changed);
-  for (const k of new Set([...Object.keys(f), ...Object.keys(m)])) {
-    if (group.includes(k) ? moved : changed(k)) out[k] = m[k];
-  }
-  // A new time for something that has been finished since means it isn't finished.
-  if (moved && "completedAt" in m) out.completedAt = m.completedAt;
-  return { ...out, deletedAt: null, updatedAt: current.updatedAt } as unknown as T;
+  return { ...carry(from, mine, current), deletedAt: null };
 }
 
 /** Swap everything for a backup. What it doesn't have goes to the trash, and all of it counts as changed now. */
