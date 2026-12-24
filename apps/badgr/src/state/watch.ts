@@ -17,7 +17,7 @@ import { claim } from '../device/tabs';
 import { armOverdue, armPhone, onAlertTap, setBadge, showNow, sweep, type Tap } from '../device/notify';
 import { askRealAlarms, hasRealAlarms, hushPhone, phoneRings } from '../device/realAlarm';
 import { play, stop, tick } from '../device/sound';
-import { onPosition, watchRegions } from '../device/position';
+import { onPosition, stillHere, watchRegions } from '../device/position';
 import { backUp, lastBackupAt } from './backups';
 import { onMay, watchMay } from './may';
 import { beat, onTick } from './clock';
@@ -128,6 +128,9 @@ function everyMinute(now: number): void {
   housekeeping(now);
   clearTest();
   if (armOverdue(now)) arm(0);
+  // A crossing that came too soon to believe is looked at again. Nobody will say it twice.
+  const here = stillHere();
+  if (here) moved(here, watchedPlaces(get().doc, get().s, null, Infinity));
   void setBadge(badgeCount(get().doc, get().s, now));
   if (backupDue(lastBackupAt(), now, get().s)) void claim('backup', 60_000).then((mine) => mine && backUp(true));
 }

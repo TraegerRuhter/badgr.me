@@ -33,6 +33,7 @@ export function onRegion(f: (placeId: string, inside: boolean) => void): void {
 }
 let hear: ((here: Here) => void) | null = null;
 let watch: Location.LocationSubscription | null = null;
+let last: Here | null = null;
 export function onPosition(f: (here: Here) => void): void {
   hear = f;
 }
@@ -41,8 +42,14 @@ async function watchWhileOpen(on: boolean): Promise<void> {
   if (!on) {
     watch?.remove();
     watch = null;
-  } else watch ??= await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, distanceInterval: 15 }, (p) => hear?.({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy ?? 100 }));
+    last = null;
+  } else watch ??= await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, distanceInterval: 15 }, (p) => {
+    last = { lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy ?? 100 };
+    hear?.(last);
+  });
 }
+/** Where it last saw you, for as long as it's looking. Someone who stands still isn't reported again. */
+export const stillHere = (): Here | null => last;
 
 export async function wherePermission(): Promise<WherePermission> {
   const back = await Location.getBackgroundPermissionsAsync();

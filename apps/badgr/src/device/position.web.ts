@@ -16,6 +16,8 @@ export const onRegion = (_f: (placeId: string, inside: boolean) => void): void =
 export function onPosition(f: (here: Here) => void): void {
   hear = f;
 }
+/** Where it last saw you, for as long as it's looking. Someone who stands still isn't reported again. */
+export const stillHere = (): Here | null => (watch === null ? null : last);
 const read = (p: GeolocationPosition): Here => ({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy });
 
 export async function wherePermission(): Promise<WherePermission> {

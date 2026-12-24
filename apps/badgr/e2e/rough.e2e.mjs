@@ -603,3 +603,23 @@ test('text as large as an iPhone asks for: every key still says all of its word,
   await add(page);
   assert.deepEqual(await wrong(), [], 'a timer');
 });
+
+test('home again within the wait, and staying there: it still rings once the wait is over', async ({ assert, onEnd }) => {
+  const home = { latitude: 45.5, longitude: -122.6, accuracy: 10 };
+  const place = { id: 'h', name: 'Home', address: '', lat: 45.5, lng: -122.6, radius: 150, unplaced: false, createdAt: iso(now), updatedAt: iso(now) };
+  const { page, ctx } = await start({
+    engine: 'chromium', now, onEnd, geolocation: home, permissions: ['geolocation'],
+    doc: doc([row('a', 'Water the plants', null, { place: { placeId: 'h', trigger: 'arrive', again: false, firedAt: null } })], { places: [place] }),
+  });
+  const inside = () => page.evaluate(() => JSON.parse(localStorage.getItem('badgr.where') ?? '{}').h?.inside);
+  await until('knows it is home', async () => { await page.clock.runFor(500); return (await inside()) === true; });
+  await ctx.setGeolocation({ ...home, latitude: 45.6 });
+  await until('knows it left', async () => { await page.clock.runFor(200); return (await inside()) === false; });
+  await page.clock.runFor(2 * M);
+  await ctx.setGeolocation(home);
+  await page.waitForTimeout(500);
+  await page.clock.runFor(M);
+  assert.equal(await page.getByRole('alertdialog').count(), 0, 'too soon');
+  await page.clock.runFor(4 * M);
+  await page.getByRole('alertdialog', { name: /Water the plants/ }).waitFor({ timeout: 5_000 });
+}, 'chromium');
