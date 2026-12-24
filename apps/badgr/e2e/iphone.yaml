@@ -34,6 +34,10 @@ appId: me.badgr.app
 - tapOn: { id: "test-alarm" }
 - extendedWaitUntil: { visible: "Testing, testing", timeout: 45000 }
 - takeScreenshot: 06-ringing
+- tapOn: "Pick a time to snooze until"
+- extendedWaitUntil: { visible: { id: "ruler" }, timeout: 10000 }
+- takeScreenshot: 06-pick
+- tapOn: "Back"
 - tapOn: { id: "ring-done" }
 - tapOn: { id: "close" }
 - tapOn: "Timers"
@@ -51,6 +55,17 @@ appId: me.badgr.app
 - tapOn: { id: "ring-done" }
 - tapOn: "Reminders"
 - assertVisible: ".*Call the vet.*"
+# A box near the foot of a long sheet has to come up with the keyboard. The picture shows whether it did.
+- tapOn: ".*Call the vet.*"
+- tapOn: "Edit"
+- scrollUntilVisible: { element: { id: "notes-rule" }, direction: DOWN, timeout: 30000 }
+- tapOn: { id: "notes-rule" }
+- scrollUntilVisible: { element: { id: "notes-box" }, direction: DOWN, timeout: 30000 }
+- tapOn: { id: "notes-box" }
+- inputText: "Ring the side door"
+- takeScreenshot: 10-notes
+- tapOn: { id: "save" }
+- extendedWaitUntil: { visible: { id: "add" }, timeout: 15000 }
 # In the background, the phone does the ringing. A minute, because a busy test machine can take half of that to go Home.
 - tapOn: "Timers"
 - tapOn: "Start 1 min now"

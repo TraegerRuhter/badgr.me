@@ -350,7 +350,7 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
             <Segments label="Priority" value={r.priority} onChange={(p) => set({ priority: p as Reminder['priority'] }, 'priority')} options={PRIORITY.map((label, i) => ({ value: i, label }))} />
           </Rule>
 
-          <Rule label="Notes" value={r.notes.trim() ? r.notes.replace(/- \[[ x]\] /g, '').split('\n').filter(Boolean).join(', ') : 'None'} open={part === 'notes'} onToggle={toggle('notes')}>
+          <Rule label="Notes" value={r.notes.trim() ? r.notes.replace(/- \[[ x]\] /g, '').split('\n').filter(Boolean).join(', ') : 'None'} open={part === 'notes'} onToggle={toggle('notes')} testID="notes-rule">
             <NotesBox value={r.notes} onChange={(notes) => set({ notes })} mode={mode} onMode={setMode} onLoose={setLoose} />
           </Rule>
 

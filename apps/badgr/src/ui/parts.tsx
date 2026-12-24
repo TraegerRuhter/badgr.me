@@ -12,11 +12,11 @@ import { Choice, Field, Fold, IconKey, Key, Segments, Stepper } from './kit';
 import { T, useTheme } from './theme';
 
 /** A line that says what's set, and opens to change it. */
-export function Rule({ label, value, open, onToggle, children, off }: { label: string; value: string; open: boolean; onToggle: () => void; children: ReactNode; off?: boolean }) {
+export function Rule({ label, value, open, onToggle, children, off, testID }: { label: string; value: string; open: boolean; onToggle: () => void; children: ReactNode; off?: boolean; testID?: string }) {
   const t = useTheme();
   return (
     <View style={{ borderBottomWidth: 1, borderBottomColor: t.color.line }}>
-      <Pressable role="button" aria-expanded={open} onPress={() => { feel('tap'); onToggle(); }} style={styles.rule}>
+      <Pressable role="button" aria-expanded={open} testID={testID} onPress={() => { feel('tap'); onToggle(); }} style={styles.rule}>
         <T weight="label" size="head">{label}</T>
         <T ink={open ? 'text' : 'quiet'} style={[styles.value, off && { opacity: 0.75 }]} numberOfLines={open ? 4 : 2}>{value}</T>
         <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}><Icon name="chevron" size={18} color={t.color.quiet} /></View>
@@ -142,7 +142,7 @@ export function NotesBox({ value, onChange, mode, onMode, onLoose, autoFocus }: 
         }}
       />
       {mode === 'plain' ? (
-        <Field label="Notes" multiline autoFocus={autoFocus} value={value} onChangeText={onChange} placeholder="Anything worth remembering" />
+        <Field label="Notes" multiline autoFocus={autoFocus} value={value} onChangeText={onChange} placeholder="Anything worth remembering" testID="notes-box" />
       ) : (
         <View>
           {items.map((it, i) => (
