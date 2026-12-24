@@ -94,6 +94,8 @@ async function play({ engine, assert, onEnd, seed, device }) {
         await page.mouse.up();
       } else {
         did.push('reloads');
+        // A sheet that's closing is on its way back through the browser's history, and that would call the reload off.
+        await page.waitForTimeout(150);
         await page.reload();
         await page.waitForSelector('[role="tablist"],[role="navigation"],[role="alertdialog"]', { timeout: 15_000 }).catch(async (e) => {
           throw new Error(`it never came back: ${await page.evaluate(() => JSON.stringify({ html: document.getElementById('root')?.outerHTML.slice(0, 600), at: Date(), fonts: [...document.fonts].map((f) => f.status).join(), kept: Object.keys(localStorage).join() }))} ${errors.join('; ')} step ${story()}`, { cause: e });
