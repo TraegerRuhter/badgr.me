@@ -38,6 +38,8 @@ export const big = {
   del: async (key: string): Promise<void> => void (await Storage.removeItem(key)),
 };
 
+/** Nobody else writes here. */
+export const SHARED = false;
 export const onOutside = (_f: (key: string | null, value: string | null) => void): void => {};
 export const keepQuietly = (): void => {};
 export const isKept = async (): Promise<boolean | null> => true;

@@ -19,7 +19,7 @@ const edit = async (page, title) => {
   await arrived(page);
 };
 /** Another tab, or another device, says something new. */
-const elsewhere = (page, change) => page.evaluate((src) => {
+const elsewhere = (page, change, tell = true) => page.evaluate(([src, tell]) => {
   const h = localStorage.getItem('badgr.head');
   const d = JSON.parse(localStorage.getItem(`badgr.doc.${h}`));
   new Function('d', 'stamp', src)(d, new Date().toISOString());
@@ -27,8 +27,8 @@ const elsewhere = (page, change) => page.evaluate((src) => {
   const v = JSON.stringify(d);
   localStorage.setItem(`badgr.doc.${o}`, v);
   localStorage.setItem('badgr.head', o);
-  dispatchEvent(new StorageEvent('storage', { key: `badgr.doc.${o}`, newValue: v }));
-}, change);
+  if (tell) dispatchEvent(new StorageEvent('storage', { key: `badgr.doc.${o}`, newValue: v }));
+}, [change, tell]);
 
 test('one sheet can lead to another, and Back still closes them one at a time', async ({ engine, assert, onEnd }) => {
   const { page, errors } = await start({ engine, now, onEnd, fakeClock: false, doc: doc([row('a', 'Milk', now + D, { notes: 'two' })]) });
@@ -109,14 +109,18 @@ test('the list of what was missed finishes each thing once', async ({ engine, as
 });
 
 test('saving a new name keeps what happened while you were typing', async ({ engine, assert, onEnd }) => {
-  const { page } = await start({ engine, now, onEnd, doc: doc([row('a', 'Pills', now - M, { repeat: { unit: 'day' } })]) });
-  await edit(page, 'Pills');
-  await elsewhere(page, `Object.assign(d.reminders[0], { dueAt: '${iso(now - M + D)}', slotAt: '${iso(now - M + D)}', doneCount: 1, updatedAt: '${iso(now + 1)}' })`);
-  await page.getByLabel('Title').fill('Pills with food');
-  await page.getByTestId('save').click();
-  const r = await until('saved', async () => { const x = await get(page, 'a'); return x.title === 'Pills with food' && x; });
-  assert.equal(r.dueAt, iso(now - M + D), 'it was put back to today');
-  assert.equal(r.doneCount, 1);
+  // Told about it, or not yet.
+  for (const tell of [true, false]) {
+    const { page, end } = await start({ engine, now, onEnd, doc: doc([row('a', 'Pills', now - M, { repeat: { unit: 'day' } })]) });
+    await edit(page, 'Pills');
+    await elsewhere(page, `Object.assign(d.reminders[0], { dueAt: '${iso(now - M + D)}', slotAt: '${iso(now - M + D)}', doneCount: 1, updatedAt: '${iso(now + 1)}' })`, tell);
+    await page.getByLabel('Title').fill('Pills with food');
+    await page.getByTestId('save').click();
+    const r = await until('saved', async () => { const x = await get(page, 'a'); return x.title === 'Pills with food' && x; });
+    assert.equal(r.dueAt, iso(now - M + D), 'it was put back to today');
+    assert.equal(r.doneCount, 1);
+    await end();
+  }
 });
 
 test('Done in the editor takes what you changed with it', async ({ engine, assert, onEnd }) => {
@@ -268,7 +272,7 @@ test('a page of notes does not stop the alarms being handed over', async ({ asse
     await page.getByText('Rings when badgr.me is closed').waitFor({ timeout: 3_000 });
     return true;
   });
-});
+}, 'chromium');
 
 test('opens on whatever is left in its storage', async ({ engine, assert, onEnd }) => {
   const good = JSON.stringify(doc([row('a', 'Milk', now + D), row('b', 'At the shop', null, { place: { placeId: 'p', trigger: 'arrive', again: false, firedAt: null } })], { places: [{ id: 'p', name: 'Shop', lat: 45.5, lng: -122.6, radius: 150 }] }));

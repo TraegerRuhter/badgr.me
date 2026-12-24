@@ -63,6 +63,8 @@ export const big = {
   del: (key: string) => run('readwrite', (s) => s.delete(key)).then(() => undefined),
 };
 
+/** Other tabs write to the same place. */
+export const SHARED = true;
 /** Another tab wrote something. With no key: this one has been asleep and may have missed it. */
 export function onOutside(f: (key: string | null, value: string | null) => void): void {
   addEventListener('storage', (e) => e.key && f(e.key, e.newValue));

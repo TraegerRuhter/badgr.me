@@ -4,7 +4,7 @@ import {
   type Doc, type Key, type Settings, type Undo, appRules, applyUndo, change, cleanDoc, diff, emptyDoc, fromAlarmed, fromTasks, isAlarmed, iso, mergeDocs,
   replaceDoc, resolve, setTimeZone, tidy,
 } from '@alarmed/core';
-import { kv, onOutside } from '../device/disk';
+import { SHARED, kv, onOutside } from '../device/disk';
 
 export interface State {
   doc: Doc;
@@ -63,7 +63,7 @@ function settle(doc: Doc, patch: Partial<State> = {}): void {
 }
 
 let dirty = false;
-/** What this page last wrote or read. Anything else on the disk is another tab's doing. */
+/** What this page last wrote or read. Anything else on the disk is another tab's doing. Null where there are no tabs. */
 let known: string | null = null;
 export function flush(): void {
   if (!dirty) return;
@@ -72,7 +72,7 @@ export function flush(): void {
   const next = kv.get(HEAD) === 'a' ? 'b' : 'a';
   const text = JSON.stringify(state.doc);
   const ok = kv.set(slot(next), text) && kv.set(HEAD, next);
-  if (ok) known = text;
+  if (ok && SHARED) known = text;
   if (ok === state.unsaved) settle(state.doc, { unsaved: !ok });
 }
 /** Take in what another tab wrote while this one was asleep, or in the very same moment. */
@@ -92,7 +92,7 @@ function save(): void {
 
 // Nothing is tidied yet: what rang while badgr.me was closed has to be noticed before it's moved on.
 settle(load());
-known = kv.get(slot(kv.get(HEAD) === 'b' ? 'b' : 'a')) ?? '';
+if (SHARED) known = kv.get(slot(kv.get(HEAD) === 'b' ? 'b' : 'a')) ?? '';
 if (kv.get(HEAD) === null) save();
 
 // The copy itself, not just the note saying which is newest: two tabs writing at once leave that note the same.
@@ -120,6 +120,8 @@ let undoId = 0;
  * Without one it's bookkeeping.
  */
 export function commit(label: string | null, f: (doc: Doc, now: number, s: Settings) => Doc): number | null {
+  // The word that another tab has changed something may still be on its way. Look, rather than save over it.
+  catchUp();
   const now = Date.now();
   const next = f(state.doc, now, state.s);
   if (next === state.doc) return null;
@@ -138,6 +140,7 @@ export function commit(label: string | null, f: (doc: Doc, now: number, s: Setti
 export function undo(id?: number): string | null {
   const u = id === undefined ? state.undos[state.undos.length - 1] : state.undos.find((x) => x.id === id);
   if (!u) return null;
+  catchUp();
   settle(applyUndo(state.doc, u.undo, Date.now()), { undos: state.undos.filter((x) => x !== u) });
   save();
   return u.label;
