@@ -186,6 +186,11 @@ export function setDue(r: Reminder, at: number | null): Reminder {
   return { ...r, dueAt, anchorAt: dueAt, slotAt: dueAt, snoozedUntil: null, roundBase: null, roundIndex: 0 };
 }
 
+/** Rounds that began earlier today, joined at the next one: just as if the ones before it had been done. */
+export function joinRounds(r: Reminder, began: number, at: number): Reminder {
+  return { ...setDue(r, began), dueAt: iso(at), roundBase: iso(began), roundIndex: Math.round((at - began) / roundGap(r.rounds)) };
+}
+
 export function togglePause(r: Reminder, now: number): Reminder {
   return { ...r, pausedAt: r.pausedAt ? null : iso(now) };
 }

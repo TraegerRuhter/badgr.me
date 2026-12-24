@@ -3,7 +3,10 @@ import { NO_ROUNDS, type Place } from "./model";
 import { parseEntry, parseTimer } from "./parse";
 import { sayRepeat, sayRounds } from "./say";
 import { NOW, S, at, doc, hm } from "./test/kit";
-import { iso } from "./time";
+import { finish, joinRounds } from "./actions";
+import { nextAlert } from "./engine";
+import { newReminder } from "./model";
+import { HOUR, iso, ms } from "./time";
 
 // NOW is Monday 14 December 2026, 8:00.
 const base = doc([]);
@@ -180,8 +183,8 @@ describe("several times a day", () => {
   // It's Monday, 8:00.
   const cases: [string, string][] = [
     ["meds at 9am and 9pm", "meds | 14 09:00 | once | Every 12 hr, 2 times"],
-    ["meds every day at 8am and 8pm", "meds | 15 08:00 | Every day | Every 12 hr, 2 times"],
-    ["pills at 8, 12 and 4 daily", "pills | 15 08:00 | Every day | Every 4 hr, 3 times"],
+    ["meds every day at 8am and 8pm", "meds | 14 20:00 | Every day | Every 12 hr, 2 times"],
+    ["pills at 8, 12 and 4 daily", "pills | 14 12:00 | Every day | Every 4 hr, 3 times"],
     ["walk the dog at 7 and 9pm", "walk the dog | 14 19:00 | once | Every 2 hr, 2 times"],
     ["bus 16:10, 16:40", "bus | 14 16:10 | once | Every 30 min, 2 times"],
     ["drops at noon and 6 tomorrow", "drops | 15 12:00 | once | Every 6 hr, 2 times"],
@@ -192,6 +195,23 @@ describe("several times a day", () => {
   it("numbers that aren't times stay where they are", () => {
     expect(say("buy 2 and 3 inch screws")).toBe("buy 2 and 3 inch screws | - | once | one ring");
     expect(say("read chapters 4, 5 and 6 tomorrow")).toBe("read chapters 4, 5 and 6 | 15 09:00 | once | one ring");
+  });
+  it("said in between: the rest of today still rings, and tomorrow is a whole day", () => {
+    const s = S();
+    const ten = NOW + 2 * HOUR;
+    const read = parseEntry("pills every day at 8am and 8pm", ten, s, withPlaces);
+    const made = joinRounds(newReminder(ten, { title: read.title, repeat: read.repeat!, rounds: { ...NO_ROUNDS, ...read.rounds } }), read.began!, read.at!);
+    const seen = [hm(ms(made.dueAt)!)];
+    let r = made;
+    for (let i = 0; i < 3; i++) seen.push(hm(ms((r = finish(r, ms(r.dueAt)!, s)).dueAt)!));
+    expect(seen).toEqual(["14 20:00", "15 08:00", "15 20:00", "16 08:00"]);
+    expect(nextAlert(made, s, ten)?.at).toBe(ms(made.dueAt));
+    // Once, and it's over after tonight.
+    const once = parseEntry("drops at 8am and 8pm", ten, s, withPlaces);
+    expect(finish(joinRounds(newReminder(ten, { rounds: { ...NO_ROUNDS, ...once.rounds } }), once.began!, once.at!), ten, s).completedAt).not.toBeNull();
+    // Too late for any of today's, and not a gym day at all.
+    expect(parseEntry("pills at 8am and 9am", ten, s, withPlaces).began).toBeNull();
+    expect(parseEntry("drills tue thu at 8am and 8pm", ten, s, withPlaces).began).toBeNull();
   });
   it("times that aren't evenly apart are more than one reminder", () => expect(p("pills at 8am, 1pm and 10pm").rounds).toBeNull());
   it("one time is one time", () => expect(p("call mom at 7:30 pm").rounds).toBeNull());

@@ -8,7 +8,7 @@ import { NO_REPEAT, NO_ROUNDS, type Doc, type Nag, type Repeat, type Rounds, isL
 import { nextOccurrence } from "./repeat";
 import type { Settings } from "./settings";
 import { addNights } from "./say";
-import { HOUR, MIN, addDays, addMonths, atMinute, daysInMonth, make, nextWholeHour, parts } from "./time";
+import { HOUR, MIN, addDays, addMonths, atMinute, daysInMonth, make, nextWholeHour, parts, startOfDay } from "./time";
 
 export interface Understood {
   /** What it took out of the text, in the person's own words. */
@@ -22,6 +22,8 @@ export interface Parsed {
   repeat: Repeat | null;
   /** Several times a day: "at 8am and 8pm", "every 2 hours from 9 to 5". The first is `at`. */
   rounds: Pick<Rounds, "on" | "everyMin" | "end" | "count" | "durationMin" | "mode"> | null;
+  /** When today's first round was, if that has gone by and `at` is a later one. */
+  began: number | null;
   nag: Nag | null;
   headsUp: { amount: number; unit: "minutes" | "hours" | "days" | "weeks" } | null;
   categoryId: string | null;
@@ -82,7 +84,7 @@ function inOrder(words: readonly string[]): number[] | null {
 }
 
 export function parseEntry(input: string, now: number, s: Settings, doc: Pick<Doc, "categories" | "places">): Parsed {
-  const out: Parsed = { title: input.trim(), at: null, repeat: null, rounds: null, nag: null, headsUp: null, categoryId: null, priority: 0, place: null, understood: [] };
+  const out: Parsed = { title: input.trim(), at: null, repeat: null, rounds: null, began: null, nag: null, headsUp: null, categoryId: null, priority: 0, place: null, understood: [] };
   if (!s["add.parse"] || !out.title) return out;
 
   let rest = ` ${input.replace(/\s+/g, " ").trim()} `;
@@ -371,6 +373,19 @@ export function parseEntry(input: string, now: number, s: Settings, doc: Pick<Do
     } else if (out.at === null) {
       const start = r.unit === "hour" ? nextWholeHour(now) : atMinute(now, s["time.morning"]);
       out.at = start > now ? start : nextOccurrence(start, r, now);
+    }
+  }
+
+  if (out.rounds && !out.place && exact === null && minute !== null) {
+    // "Pills at 8am and 8pm", said at ten: tonight's still counts.
+    const { everyMin, end, count, durationMin } = out.rounds;
+    const first = atMinute(now, minute);
+    const next = first + (Math.floor((now - first) / (everyMin * MIN)) + 1) * everyMin * MIN;
+    const last = end === "count" ? first + (count - 1) * everyMin * MIN : first + durationMin * MIN;
+    const today = day === null ? !repeatDays.length || repeatDays.includes(parts(now).dow) : startOfDay(day) === startOfDay(now);
+    if (today && first <= now && next <= last) {
+      out.at = next;
+      out.began = first;
     }
   }
 

@@ -2,7 +2,7 @@
 import { useCallback, useContext, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
-  DAY_NAMES, HOUR, MIN, NO_REPEAT, REGISTRY, addDays, addItems, appRules, blankReminder, fireTime, iso, isLive, melodyName, ms, nagPlan, notesMode, ownColor, parseEntry, parts, preview, put, rebase, roundPreview, sayDate, sayDuration,
+  DAY_NAMES, HOUR, MIN, NO_REPEAT, REGISTRY, addDays, addItems, appRules, blankReminder, fireTime, iso, isLive, joinRounds, melodyName, ms, nagPlan, notesMode, ownColor, parseEntry, parts, preview, put, rebase, roundPreview, sayDate, sayDuration,
   sayHeadsUp, sayNag, sayRepeat, sayRounds, sayShort, sayThen, sayWhen, setDue, shortDay, startNotes, startOfDay, tidyTitle, togglePause, words, type Doc, type Escalate, type HeadsUp, type Nag, type Reminder, type Repeat, type Rounds,
 } from '@alarmed/core';
 import { askWhere } from '../device/position';
@@ -100,7 +100,10 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
     if (read.place && free('place') && free('when')) x = { ...setDue(x, null), place: { again: false, firedAt: null, ...read.place } };
     else if (read.at !== null && free('when') && !x.place) x = setDue(x, read.at);
     if (read.repeat && free('repeat')) x = { ...x, repeat: read.repeat };
-    if (read.rounds && free('rounds') && !x.place) x = { ...x, rounds: { ...x.rounds, ...read.rounds } };
+    if (read.rounds && free('rounds') && !x.place) {
+      x = { ...x, rounds: { ...x.rounds, ...read.rounds } };
+      if (read.began !== null && read.at !== null && free('when')) x = joinRounds(x, read.began, read.at);
+    }
     if (read.nag && free('nag')) x = { ...x, nag: read.nag };
     if (read.headsUp && free('headsUp')) x = { ...x, headsUp: { ...x.headsUp, on: true, ...read.headsUp } };
     if (read.categoryId && free('category')) x = { ...x, categoryId: read.categoryId };

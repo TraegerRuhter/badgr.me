@@ -650,7 +650,8 @@ test('pills twice a day, typed in one breath: both ring, every day, and switchin
   await until('saved', async () => (await made()).length === 1);
   const [r] = await made();
   assert.equal(r.title, 'Pills');
-  assert.equal(r.dueAt, iso(new Date('2026-12-15T08:00:00-08:00').getTime()));
+  // It's 7:05 in the evening: tonight's is still to come, and it's the second of the day.
+  assert.deepEqual([r.dueAt, r.slotAt, r.roundIndex], [iso(new Date('2026-12-14T20:00:00-08:00').getTime()), iso(new Date('2026-12-14T08:00:00-08:00').getTime()), 1]);
   assert.deepEqual([r.rounds.on, r.rounds.everyMin, r.rounds.end, r.rounds.count, r.repeat.unit], [true, 720, 'count', 2, 'day']);
   await add(page);
   await page.getByLabel('Title').fill('Drops at 9am and 9pm');
