@@ -1,10 +1,11 @@
 /** Decisions the app needs that aren't about time or colour. Pure, so every setting can be tested. */
-import { tomorrowMorning } from "./actions";
-import type { Alert } from "./engine";
+import { fireTime, tomorrowMorning } from "./actions";
+import { quietEnd, type Alert } from "./engine";
 import type { FreshLine } from "./voice";
 import { type Doc, type Place, type Reminder, isLive, isOpen, newReminder, newTimer } from "./model";
 import type { Settings } from "./settings";
 import { isChecklist, toChecklist } from "./checklist";
+import { NO_MELODY } from "./melodies";
 import { DAY, HOUR, MIN, SEC, addDays, atMinute, iso, nextWholeHour } from "./time";
 import { viewTimer } from "./timers";
 
@@ -198,6 +199,24 @@ export function backupDue(lastAt: number | null, now: number, s: Settings): bool
   return lastAt === null || now - lastAt >= (s["keep.backup"] === "daily" ? DAY : 7 * DAY) - HOUR;
 }
 export const backupsToDrop = <T>(newestFirst: readonly T[], s: Settings): T[] => newestFirst.slice(s["keep.backups"]);
+
+/** Every setting that is keeping something on the list from being heard. The first three stop it altogether. */
+export type Mute = "alerts.reminders" | "alerts.places" | "alerts.timers" | "alerts.remindersSound" | "alerts.placesSound" | "sound.melody" | "sound.volume" | "quiet.on";
+export function mutes(doc: Pick<Doc, "reminders" | "timers">, s: Settings, now: number): Mute[] {
+  const open = doc.reminders.filter((r) => isOpen(r) && !r.pausedAt);
+  const timed = open.some((r) => !r.place && fireTime(r) !== null);
+  const placed = open.some((r) => r.place);
+  const out: Mute[] = [];
+  if (timed && !s["alerts.reminders"]) out.push("alerts.reminders");
+  if (placed && !s["alerts.places"]) out.push("alerts.places");
+  if (doc.timers.some(isLive) && !s["alerts.timers"]) out.push("alerts.timers");
+  if (timed && s["alerts.reminders"] && !s["alerts.remindersSound"]) out.push("alerts.remindersSound");
+  if (placed && s["alerts.places"] && !s["alerts.placesSound"]) out.push("alerts.placesSound");
+  if ((timed || placed) && s["sound.melody"] === NO_MELODY) out.push("sound.melody");
+  if (s["sound.volume"] === 0) out.push("sound.volume");
+  if (s["quiet.on"] && quietEnd(now, s) !== null) out.push("quiet.on");
+  return out;
+}
 
 export const appRules = (s: Settings) => ({
   ruler: s["add.ruler"],

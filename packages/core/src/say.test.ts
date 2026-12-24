@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { itemAlerts, nextAlert, take } from "./engine";
+import { mutes } from "./behave";
 import { snoozeChoices, tomorrowMorning } from "./actions";
 import { parseEntry } from "./parse";
 import { sayAway, sayDay, sayDuration, sayNext, sayShort, sayThen } from "./say";
-import { NOW, S, at, rem } from "./test/kit";
+import { NOW, S, at, doc, rem } from "./test/kit";
 import { DAY, HOUR, MIN } from "./time";
 
 const s = S({ "time.clock": "12" });
@@ -71,5 +72,22 @@ describe("one in the morning, for someone whose day ends at three", () => {
       expect(tomorrowMorning(now, set)).toBeGreaterThan(now);
       expect(snoozeChoices(rem(now), now, set).every((c) => c.at > now)).toBe(true);
     }
+  });
+});
+
+describe("the check-up owns up to every setting that keeps it quiet", () => {
+  const d = doc([rem(at(14, 9))]);
+  it("nothing to say when nothing is in the way", () => expect(mutes(d, S(), NOW)).toEqual([]));
+  it.each([
+    ["alerts.reminders", false], ["alerts.remindersSound", false], ["sound.melody", "none"], ["sound.volume", 0],
+  ] as const)("%s", (key, value) => {
+    expect(mutes(d, S({ [key]: value }), NOW)).toEqual([key]);
+    // Off for something you don't have is no news.
+    if (key !== "sound.volume") expect(mutes(doc([]), S({ [key]: value }), NOW)).toEqual([]);
+  });
+  it("quiet hours, while they last", () => {
+    const set = S({ "quiet.on": true, "quiet.from": 22 * 60, "quiet.to": 7 * 60 });
+    expect(mutes(d, set, at(14, 23))).toEqual(["quiet.on"]);
+    expect(mutes(d, set, at(14, 12))).toEqual([]);
   });
 });

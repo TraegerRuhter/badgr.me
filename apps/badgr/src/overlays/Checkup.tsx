@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { DAY, REGISTRY, SEC, glance, iso, isLive, newReminder, put, sayThen } from '@alarmed/core';
+import { DAY, DEFAULTS, REGISTRY, SEC, glance, iso, isLive, mutes, newReminder, put, quietEnd, sayThen, type Mute } from '@alarmed/core';
 import { heldByPhone, openPhoneSettings, pushState } from '../device/notify';
 import { askWhere, wherePermission, type WherePermission } from '../device/position';
 import { isKept, keepForever } from '../device/disk';
@@ -61,15 +61,28 @@ export function Checkup({ onClose, under }: { onClose: () => void; under: boolea
   const g = glance(doc, s, now);
   const places = doc.reminders.some((r) => isLive(r) && r.place && !r.completedAt);
   const lost = doc.places.filter((p) => isLive(p) && p.unplaced);
-  const toSetting = (key: 'sync.url') => () => {
+  const toSetting = (key: 'sync.url' | 'sound.melody') => () => {
     onClose();
     goTab('settings');
     setUi({ settingQuery: REGISTRY[key].label });
+  };
+  /** Your own settings, when they're what keeps it quiet. */
+  const turnOn = (key: Exclude<Mute, 'sound.melody' | 'sound.volume' | 'quiet.on'>) => ({ label: 'Turn it on', run: () => setting(key, true) });
+  const why: Record<Mute, () => Omit<Finding, 'id'>> = {
+    'alerts.reminders': () => ({ ok: false, title: 'Reminders are switched off', text: 'They stay on the list and never ring.', fix: turnOn('alerts.reminders') }),
+    'alerts.places': () => ({ ok: false, title: 'Places are switched off', text: 'Nothing rings when you get there, or leave.', fix: turnOn('alerts.places') }),
+    'alerts.timers': () => ({ ok: false, title: 'Timers are switched off', text: 'They run out without a word.', fix: turnOn('alerts.timers') }),
+    'alerts.remindersSound': () => ({ ok: null, title: 'Reminders make no sound', text: 'They show up, silently.', fix: turnOn('alerts.remindersSound') }),
+    'alerts.placesSound': () => ({ ok: null, title: 'Places make no sound', text: 'They show up, silently.', fix: turnOn('alerts.placesSound') }),
+    'sound.melody': () => ({ ok: null, title: 'The alarm sound is “Nothing”', text: 'It shows up, silently, unless a reminder has a sound of its own.', fix: { label: 'Choose', run: toSetting('sound.melody') } }),
+    'sound.volume': () => ({ ok: null, title: 'The volume is at zero', text: 'While badgr.me is open it rings without a sound.', fix: { label: 'Turn it up', run: () => setting('sound.volume', DEFAULTS['sound.volume']) } }),
+    'quiet.on': () => ({ ok: null, title: `Quiet hours until ${sayThen(quietEnd(now, s) ?? now, now, s)}`, text: `${s['quiet.how'] === 'hold' ? 'Whatever was going to ring waits until then.' : 'Whatever rings shows up without a sound.'}${s['quiet.urgent'] ? ' Urgent ones and timers still ring.' : ' Timers still ring.'}` }),
   };
   const out = phoneRunsOut();
   const soon = out !== null && out < now + 3 * DAY ? out : null;
   const list: Finding[] = [];
   if (s['alerts.paused']) list.push({ id: 'paused', ok: false, title: 'Everything is paused', text: 'Nothing will ring until you turn it back on.', fix: { label: 'Turn it on', run: () => setting('alerts.paused', false) } });
+  else for (const key of mutes(doc, s, now)) list.push({ id: key, ...why[key]() });
   if (unsaved) list.push({ id: 'full', ok: false, title: 'No room to save', text: 'Delete some backups, or free up space on this device.', fix: { label: 'Backups', run: () => open({ kind: 'backups' }) } });
   if (may) {
     list.push(
@@ -103,6 +116,8 @@ export function Checkup({ onClose, under }: { onClose: () => void; under: boolea
   if (sync.vault) list.push({ id: 'sync', ok: sync.trouble === null, title: sync.trouble ? 'Sync is stuck' : 'Sync is working', text: sync.trouble ?? (sync.lastAt ? `Last at ${sayThen(sync.lastAt, now, s)}.` : 'About to go.'), fix: sync.trouble ? { label: 'Look', run: () => open({ kind: 'sync' }) } : undefined });
 
   const bad = list.filter((x) => x.ok === false).length;
+  /** Not a word about whether it will ring before that's known. */
+  const sure = bad > 0 || (may !== null && (!WEB || may !== 'yes' || push !== null));
   const test = () => {
     commit(null, (d, n) => put(d, 'reminders', newReminder(n, { id: TEST, title: 'Testing, testing', notes: 'If you can see this, it works.', dueAt: iso(n + 10 * SEC), nag: { mode: 'off', everyMin: 5, times: 1, escalate: 'none', until: null }, source: 'test' }), n));
     arm(0);
@@ -113,7 +128,7 @@ export function Checkup({ onClose, under }: { onClose: () => void; under: boolea
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingBottom: 8 }}>
         {t.face && <Badger size={64} level={bad ? 5 : 0} />}
         <View style={{ flex: 1 }}>
-          <T size="head" weight="label">{bad ? `${bad} ${bad === 1 ? 'thing' : 'things'} could stop it ringing` : 'It will ring.'}</T>
+          <T size="head" weight="label">{bad ? `${bad} ${bad === 1 ? 'thing' : 'things'} could stop it ringing` : sure ? 'It will ring.' : 'Having a look…'}</T>
           <T ink="quiet">{g.next ? `Next: ${sayThen(g.next.at, now, s)}, ${g.next.title || 'untitled'}` : 'Nothing lined up right now.'}</T>
         </View>
       </View>

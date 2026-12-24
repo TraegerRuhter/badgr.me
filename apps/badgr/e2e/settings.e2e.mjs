@@ -1,6 +1,7 @@
 /** Every setting, found by searching for it, changed with its own control on the real screen, and put back. */
 import * as core from '../../../packages/core/src/index.ts';
 import { button, saved, start, tab, until } from './kit.mjs';
+import { seed } from '../scripts/shots-seed.mjs';
 
 const { DEFAULTS, DEPTHS, GROUPS, KEYS, REGISTRY } = core;
 const ON_WEB = KEYS.filter((k) => !REGISTRY[k].on || REGISTRY[k].on === 'web');
@@ -136,4 +137,18 @@ test('holding a stepper to its end lets go of it there', async ({ engine, assert
   const up = (await saved(page)).settings.values['nag.every'];
   await page.waitForTimeout(900);
   assert.equal((await saved(page)).settings.values['nag.every'], up, 'it was still being held');
+});
+
+test('the check-up says so when a setting of your own is why it is quiet, and puts it right', async ({ engine, assert, onEnd }) => {
+  const doc = seed(now);
+  doc.settings.values = { 'alerts.reminders': false, 'sound.volume': 0 };
+  const { page } = await start({ engine, now, onEnd, doc });
+  await tab(page, 'Settings');
+  await button(page, 'Check-up').click();
+  await page.getByText('Reminders are switched off').waitFor();
+  assert.equal(await page.getByText('It will ring.').count(), 0);
+  await button(page, 'Turn it on').first().click();
+  await button(page, 'Turn it up').click();
+  await until('both back', async () => Object.keys((await saved(page)).settings.values).length === 0);
+  assert.equal(await page.getByText('Reminders are switched off').count(), 0);
 });

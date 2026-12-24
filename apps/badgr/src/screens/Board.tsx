@@ -1,7 +1,7 @@
 /** On a big screen with nothing open: the next thing to ring, large enough to read from the door. */
 import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { DAY, clockParts, minuteOfDay, nextAlert, sayAway, sayDay, sayDayShort, words, type Alert, type Settings } from '@alarmed/core';
+import { DAY, clockParts, minuteOfDay, mutes, nextAlert, sayAway, sayDay, sayDayShort, words, type Alert, type Settings } from '@alarmed/core';
 import { useNow } from '../state/clock';
 import { use, useSettings } from '../state/store';
 import { goTab, page } from '../state/ui';
@@ -40,7 +40,7 @@ export function Board() {
         {first && <T size="head" weight="label" ink="quiet">{sayAway(first.a.at, now)}</T>}
       </View>
       <View style={{ height: 3, backgroundColor: t.color.text }} />
-      {!first && <T ink="quiet" style={{ paddingTop: 12 }}>{s['alerts.paused'] ? 'Everything is paused.' : 'Not in the next 7 days.'}</T>}
+      {!first && <T ink="quiet" style={{ paddingTop: 12 }}>{s['alerts.paused'] ? 'Everything is paused.' : mutes(doc, s, now).includes('alerts.reminders') ? 'Reminders are switched off in Settings.' : 'Not in the next 7 days.'}</T>}
       {first && (
         <Pressable role="button" aria-label={says(first.a.at, first.title)} onPress={go(first.a)} style={styles.first}>
           {clock(first.a.at, 132, 40)}
