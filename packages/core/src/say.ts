@@ -201,7 +201,7 @@ export function sayRepeat(r: Repeat, anchorAt: string | null, s: Settings, now: 
 export function sayNag(plan: NagPlan | null): string {
   if (!plan) return "Rings once";
   const how = plan.tighten && plan.louder ? ", closer and louder" : plan.tighten ? ", closer each time" : plan.louder ? ", getting louder" : "";
-  return `Every ${sayDuration(plan.everyMs / MIN)}${plan.times === null ? " until it's done" : `, ${plural(plan.times, "time")}`}${how}`;
+  return `Every ${sayDuration(plan.everyMs / MIN)}${plan.times === null ? " until it’s done" : `, ${plural(plan.times, "time")}`}${how}`;
 }
 
 export function sayRounds(r: Rounds): string {
@@ -222,15 +222,15 @@ export interface Preview {
 
 /** What this reminder is about to do, straight from the engine. */
 export function preview(r: Reminder, s: Settings, now: number, show = 4): Preview {
-  if (r.pausedAt) return { times: [], more: null, sentence: "Paused. It won't ring." };
-  if (s["alerts.paused"]) return { times: [], more: null, sentence: "Everything is paused in Settings, so this won't ring." };
+  if (r.pausedAt) return { times: [], more: null, sentence: "Paused. It won’t ring." };
+  if (s["alerts.paused"]) return { times: [], more: null, sentence: "Everything is paused in Settings, so this won’t ring." };
   if (r.place && !r.place.firedAt) return { times: [], more: null, sentence: `Rings when you ${r.place.trigger === "arrive" ? "get there" : "leave"}.` };
   const at = fireTime(r);
   if (at === null) return { times: [], more: null, sentence: "No time set, so it just sits on the list." };
   const PEEK = 60;
   const found = take(itemAlerts(r, s, now + 1), PEEK);
   if (!found.length) {
-    return { times: [], more: null, sentence: at <= now ? "That time has passed and it has no badgrs left, so it won't ring." : "Its alerts are switched off, so it won't ring." };
+    return { times: [], more: null, sentence: at <= now ? "That time has passed and it has no badgrs left, so it won’t ring." : "Its alerts are switched off, so it won’t ring." };
   }
   let lastDay = dayOf(now, s);
   const times = found.slice(0, show).map((a) => {

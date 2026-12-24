@@ -105,7 +105,7 @@ export function parseRecoveryCode(text: string): Uint8Array {
   for (const char of clean) {
     const value = DECODE[char];
     if (value === undefined) {
-      throw new RecoveryCodeError(`"${char}" isn't a character used in recovery codes`);
+      throw new RecoveryCodeError(`"${char}" isn’t a character used in recovery codes`);
     }
     values.push(value);
   }

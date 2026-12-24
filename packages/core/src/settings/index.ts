@@ -20,7 +20,7 @@ export type Settings = { readonly [K in Key]: ValueOf<Registry[K]> };
 export const DEPTHS: Record<Depth, { name: string; line: string; dig: string }> = {
   1: { name: "Basic", line: "The stuff people actually change.", dig: "" },
   2: { name: "A bit more", line: "Fair enough. A few more.", dig: "A bit more" },
-  3: { name: "Woah, still more", line: "It's getting dark down here.", dig: "Woah, still more" },
+  3: { name: "Woah, still more", line: "It’s getting dark down here.", dig: "Woah, still more" },
   4: { name: "Are you sure?", line: "Nobody has been down here in a while.", dig: "Are you sure?" },
   5: { name: "Come on dude, this is too much", line: "This is where the badger lives. Wipe your feet.", dig: "Come on dude, this is too much" },
 };
@@ -90,10 +90,6 @@ export function change<K extends Key>(bag: SettingsBag, key: K, value: Settings[
 
 export const isChanged = (bag: SettingsBag, key: Key): boolean => key in bag.values;
 
-export function changedKeys(bag: SettingsBag): Key[] {
-  return KEYS.filter((k) => k in bag.values);
-}
-
 /** Next stop for the − and + keys, from wherever the value is. */
 export function step(def: Num, value: number, dir: 1 | -1): number {
   const stops = [...def.stops].sort((a, b) => a - b);
@@ -108,13 +104,15 @@ export function step(def: Num, value: number, dir: 1 | -1): number {
 
 /** Settings that match a search, across every depth. */
 export function searchSettings(query: string, on: "ios" | "web"): Key[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  // A phone types one kind of apostrophe and a keyboard the other.
+  const flat = (x: string) => x.toLowerCase().replace(/[’‘]/g, "'");
+  const words = flat(query).split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   return KEYS.filter((k) => {
     const d: Def = REGISTRY[k];
     if (d.on && d.on !== on) return false;
     const options = d.kind === "pick" ? d.options.map((o) => `${o.label} ${o.note ?? ""}`).join(" ") : "";
-    const hay = `${d.label} ${d.help ?? ""} ${d.words ?? ""} ${options} ${k}`.toLowerCase();
+    const hay = flat(`${d.label} ${d.help ?? ""} ${d.words ?? ""} ${options} ${k}`);
     return words.every((w) => hay.includes(w));
   });
 }

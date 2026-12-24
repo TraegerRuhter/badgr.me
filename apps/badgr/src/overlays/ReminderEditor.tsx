@@ -64,7 +64,7 @@ const upper = (x: string): string => x.charAt(0).toUpperCase() + x.slice(1);
 
 /** Said in full when there's room for it, a cross at the end of the row when there isn't. */
 function JustWords({ onPress }: { onPress: () => void }) {
-  const say = "Just the words. Don't read anything into them";
+  const say = "Just the words. Don’t read anything into them";
   return useContext(Tight)
     ? <IconKey icon="close" size={16} label={say} onPress={onPress} />
     : <Key label="Just the words" say={say} size="small" tone="plain" onPress={onPress} style={styles.literal} />;
@@ -237,7 +237,7 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
             {r.place && nagRow}
           </View>
         )}
-        <T ink={look.sentence.includes("won't") ? 'late' : 'quiet'} aria-live="polite" testID="preview">{look.sentence}{look.times.length ? '.' : ''}</T>
+        <T ink={look.sentence.includes("won’t") ? 'late' : 'quiet'} aria-live="polite" testID="preview">{look.sentence}{look.times.length ? '.' : ''}</T>
       </View>
 
       {!more && <Aside><Key label="More" icon="chevron" onPress={() => setMore(true)} style={{ marginTop: 14 }} testID="more" /></Aside>}
@@ -289,7 +289,7 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
             {r.nag.mode === 'on' && (
               <>
                 <Line label="Every"><Minutes label={`${w.again} every`} value={r.nag.everyMin} stops={REGISTRY['nag.every'].stops} max={43_200} onChange={(everyMin) => nag({ everyMin })} /></Line>
-                <Line label="Until it's done"><Switch label="Until it's done" value={r.nag.times === null} onChange={(x) => nag({ times: x ? null : 6 })} /></Line>
+                <Line label="Until it’s done"><Switch label="Until it’s done" value={r.nag.times === null} onChange={(x) => nag({ times: x ? null : 6 })} /></Line>
                 {r.nag.times !== null && <Line label="How many times"><Count label="How many times" value={r.nag.times} max={1000} onChange={(times) => nag({ times })} /></Line>}
                 <Line label="As I ignore it" stack><Segments label="As I ignore it" value={r.nag.escalate} onChange={(escalate) => nag({ escalate })} options={ESCALATE} /></Line>
                 <Line label="Give up by a certain day"><Switch label="Give up by a certain day" value={r.nag.until !== null} onChange={(x) => nag({ until: x ? iso(addDays(due ?? now, 1)) : null })} /></Line>

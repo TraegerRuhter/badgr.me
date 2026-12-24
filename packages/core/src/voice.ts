@@ -13,39 +13,39 @@ const FROM = [0, 1, 3, 5, 8] as const;
 /** Five moods, mildest first. Within a mood the lines get worse, then stay at the worst. */
 const PACKS: Record<Pack, readonly (readonly string[])[]> = {
   classic: [
-    ["This one's due."],
+    ["This one’s due."],
     ["Gentle nudge: this is still open.", "Friendly reminder. Still waiting on this one."],
-    ["You've put this off a few times now.", "This still isn't done. Come on."],
-    ["This isn't going away just because you keep dismissing it.", "Seriously? Still ignoring this?"],
-    ["At this point it's almost impressive how long you've avoided this.", "Wow. You really are just going to let this rot, huh?"],
+    ["You’ve put this off a few times now.", "This still isn’t done. Come on."],
+    ["This isn’t going away just because you keep dismissing it.", "Seriously? Still ignoring this?"],
+    ["At this point it’s almost impressive how long you’ve avoided this.", "Wow. You really are just going to let this rot, huh?"],
   ],
   drill: [
-    ["On your feet. This one's due."],
-    ["Move it. This task won't complete itself.", "Eyes on the objective. Still not done."],
-    ["I've seen recruits move faster than this.", "You call that follow-through? Get it done."],
+    ["On your feet. This one’s due."],
+    ["Move it. This task won’t complete itself.", "Eyes on the objective. Still not done."],
+    ["I’ve seen recruits move faster than this.", "You call that follow-through? Get it done."],
     ["Same task, same excuses. STILL. NOT. DONE.", "Are you allergic to finishing things?"],
-    ["I could've retired in the time you've dodged this.", "Outstanding. A masterclass in doing absolutely nothing."],
+    ["I could’ve retired in the time you’ve dodged this.", "Outstanding. A masterclass in doing absolutely nothing."],
   ],
   corporate: [
     ["Flagging this action item as due."],
     ["Just circling back on this open item.", "Following up per my last notification."],
     ["Bumping this to the top of your priorities.", "This action item remains unactioned."],
-    ["Let's take this offline, as in, actually do it.", "This has stayed open for several sync cycles now."],
-    ["At this point this task deserves its own quarterly review.", "Let's leverage some follow-through here, going forward."],
+    ["Let’s take this offline, as in, actually do it.", "This has stayed open for several sync cycles now."],
+    ["At this point this task deserves its own quarterly review.", "Let’s leverage some follow-through here, going forward."],
   ],
   wholesome: [
     ["Hey, this little thing is ready for you."],
-    ["No rush. This is still here whenever you're ready.", "You've got this. It's a small one."],
+    ["No rush. This is still here whenever you’re ready.", "You’ve got this. It’s a small one."],
     ["Still cheering you on! Ready when you are.", "A few nudges in. You can totally knock this out."],
-    ["I believe in you. Let's give this one a go.", "It'll feel so good to check this off, promise."],
-    ["Whenever you're ready, no judgment. I'll be right here.", "Look how patient we're both being. Let's finish strong."],
+    ["I believe in you. Let’s give this one a go.", "It’ll feel so good to check this off, promise."],
+    ["Whenever you’re ready, no judgment. I’ll be right here.", "Look how patient we’re both being. Let’s finish strong."],
   ],
   passive: [
-    ["Oh, this? It's due. No big deal."],
-    ["Not that anyone's counting the reminders. But.", "It's fine. I'll just wait. Again."],
-    ["No no, take your time. It's only been a while.", "Cool cool cool. Totally normal to ignore this."],
-    ["I'm sure you have your reasons. I'd love to hear them.", "Wow, still going strong on the not-doing, huh."],
-    ["Honestly? Impressive commitment to the avoidance.", "I've stopped expecting anything. And yet, here we are."],
+    ["Oh, this? It’s due. No big deal."],
+    ["Not that anyone’s counting the reminders. But.", "It’s fine. I’ll just wait. Again."],
+    ["No no, take your time. It’s only been a while.", "Cool cool cool. Totally normal to ignore this."],
+    ["I’m sure you have your reasons. I’d love to hear them.", "Wow, still going strong on the not-doing, huh."],
+    ["Honestly? Impressive commitment to the avoidance.", "I’ve stopped expecting anything. And yet, here we are."],
   ],
   plain: [[""], ["Still open."], ["Still open."], ["Still open."], ["Still open."]],
 };
@@ -96,11 +96,11 @@ export function alertText(a: Alert, doc: Pick<Doc, "reminders" | "timers" | "pla
       const next = t?.kind === "queue" ? t.steps[a.step ?? 0] : null;
       const round = t && t.loops > 1 ? `Round ${a.round + 1} of ${t.loops}` : "";
       if (hide || !next) return { title: name, body: round || "Next one" };
-      const verb = t && !t.handsFree ? "Up next, when you're ready" : "Now";
+      const verb = t && !t.handsFree ? "Up next, when you’re ready" : "Now";
       return { title: next.title || name, body: [`${verb}: ${sayDuration(next.seconds / 60)}`, name, round].filter(Boolean).join(" · ") };
     }
     if (a.kind === "timerNag") return { title: name, body: `Finished ${sayDuration((a.at - a.due) / 60_000)} ago` };
-    return { title: name, body: (!hide && t?.notes.trim() && notesText(t.notes)) || "Time's up" };
+    return { title: name, body: (!hide && t?.notes.trim() && notesText(t.notes)) || "Time’s up" };
   }
 
   const r = doc.reminders.find((x) => x.id === a.itemId) as Reminder | undefined;
@@ -113,7 +113,7 @@ export function alertText(a: Alert, doc: Pick<Doc, "reminders" | "timers" | "pla
   const f = fresh[r.id];
   const attitude = f && r.snoozes > 0 && f.snoozes === r.snoozes && a.nag === 0 ? f.text : line(a.level, s);
   const place = a.kind === "place" && !hide ? doc.places.find((p) => p.id === r.place?.placeId)?.name : undefined;
-  const where = place ? `${r.place?.trigger === "leave" ? "You left" : "You're at"} ${place}` : "";
+  const where = place ? `${r.place?.trigger === "leave" ? "You left" : "You’re at"} ${place}` : "";
   const how = s["voice.notes"];
   const said = !notes ? [attitude] : how === "notes" ? [notes] : how === "voice" ? [attitude] : [attitude, notes];
   return { title, body: [where, ...said].filter(Boolean).join(" · ") || sayTime(a.at, s) };

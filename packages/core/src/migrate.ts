@@ -153,9 +153,9 @@ export function readBackup(text: string, now: number): Doc {
   try {
     v = JSON.parse(text);
   } catch {
-    throw new Error("That isn't a backup file. It doesn't read as one at all.");
+    throw new Error("That isn’t a backup file. It doesn’t read as one at all.");
   }
   if (isDoc(v)) return cleanDoc(v, now);
   if (isAlarmed(v)) return fromAlarmed(v, now);
-  throw new Error("That file is readable, but it isn't a badgr.me or Alarmed backup.");
+  throw new Error("That file is readable, but it isn’t a badgr.me or Alarmed backup.");
 }

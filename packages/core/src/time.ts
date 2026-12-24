@@ -51,10 +51,6 @@ export function setTimeZone(next: string | null): void {
     : null;
 }
 
-export function getTimeZone(): string | null {
-  return zone;
-}
-
 export function parts(ms: number): Parts {
   if (!zoned) {
     const t = new Date(ms);

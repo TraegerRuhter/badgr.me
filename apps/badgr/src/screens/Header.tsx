@@ -56,7 +56,7 @@ export function Header({ tab, onMark }: { tab: Tab; /** Somebody touched somethi
     <View style={{ paddingTop: inset.top + 6, zIndex: 2 }}>
       <View style={[styles.top, { paddingLeft: EDGE }]}>
         <View style={{ width: cols.time - (t.face ? (FACE - RAIL) / 2 + 2 : 0), alignItems: 'flex-end' }}>
-          <T size="time" weight="digits" ink="quiet" aria-label={`It's ${clock.digits} ${clock.suffix}`}>{clock.digits}</T>
+          <T size="time" weight="digits" ink="quiet" aria-label={`It’s ${clock.digits} ${clock.suffix}`}>{clock.digits}</T>
         </View>
         {t.face ? (
           <View style={styles.face}><Badger size={FACE} level={level} /></View>
@@ -95,10 +95,10 @@ function Notice() {
   const has = use((x) => x.doc.reminders.some(isOpen) || x.doc.timers.some(isLive));
   const missed = useUi((u) => u.missed.length);
   const may = useMay();
-  if (unsaved) return <Strip icon="warning" bad text="There's no room to save. Your last change isn't stored." label="Fix it" onPress={() => page.open({ kind: 'backups' })} />;
+  if (unsaved) return <Strip icon="warning" bad text="There’s no room to save. Your last change isn’t stored." label="Fix it" onPress={() => page.open({ kind: 'backups' })} />;
   if (s['alerts.paused']) return <Strip icon="mute" bad text="Everything is paused. Nothing will ring." label="Turn it on" onPress={() => setting('alerts.paused', false)} />;
   if (missed) return <Strip icon="bell" text={`${missed} went off while badgr.me was closed.`} label="See" onPress={() => page.open({ kind: 'missed' })} />;
-  if (has && may !== null && may !== 'yes') return <Strip icon="bell" bad={may === 'no'} text={may === 'ask' ? "badgr.me isn't allowed to notify you yet." : "Notifications are blocked, so it only rings while it's open."} label="Fix it" onPress={() => page.open({ kind: 'checkup' })} />;
+  if (has && may !== null && may !== 'yes') return <Strip icon="bell" bad={may === 'no'} text={may === 'ask' ? "badgr.me isn’t allowed to notify you yet." : "Notifications are blocked, so it only rings while it’s open."} label="Fix it" onPress={() => page.open({ kind: 'checkup' })} />;
   return null;
 }
 function Strip({ icon, text, label, onPress, bad }: { icon: IconName; text: string; label: string; onPress: () => void; bad?: boolean }) {

@@ -133,7 +133,7 @@ describe("a wrong code fails loudly (the point of the checksum)", () => {
   it("names the offending character rather than failing vaguely", () => {
     const body = good.replace(/-/g, "");
     const withU = `U${body.slice(1)}`;
-    expect(() => parseRecoveryCode(withU)).toThrow(/"U" isn't a character/);
+    expect(() => parseRecoveryCode(withU)).toThrow(/"U" isn’t a character/);
   });
 
   it("rejects an empty string without throwing something unhelpful", () => {

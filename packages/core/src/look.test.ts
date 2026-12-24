@@ -75,7 +75,7 @@ describe("how things are said", () => {
   });
   it("nags and repeats", () => {
     expect(sayNag(nagPlan({ mode: "on", everyMin: 5, times: 1, escalate: "none", until: null }, s))).toBe("Every 5 min, 1 time");
-    expect(sayNag(nagPlan({ mode: "on", everyMin: 1, times: null, escalate: "both", until: null }, s))).toBe("Every 1 min until it's done, closer and louder");
+    expect(sayNag(nagPlan({ mode: "on", everyMin: 1, times: null, escalate: "both", until: null }, s))).toBe("Every 1 min until it’s done, closer and louder");
     expect(sayRepeat({ ...NO_REPEAT, unit: "month", monthBy: "weekday" }, iso(at(8, 9)), s, NOW)).toBe("Every month on the 2nd Tuesday");
     expect(sayRepeat({ ...NO_REPEAT, unit: "week", days: [6, 0] }, null, s, NOW)).toBe("Weekends");
   });
@@ -178,6 +178,11 @@ describe("odds and ends", () => {
       expect(seen, k).not.toMatch(/\bnag/i);
     }
     for (const q of ["nag", "nags", "nagging", "badgr", "badger"]) expect(searchSettings(q, "ios"), q).toContain("nag.on");
+  });
+  it("one kind of apostrophe, and a search finds it typed either way", () => {
+    for (const [k, d] of Object.entries(REGISTRY)) expect(`${d.label}${d.help ?? ""}${d.kind === "pick" ? d.options.map((o) => `${o.label}${o.note ?? ""}`).join("") : ""}`, k).not.toContain("'");
+    expect(searchSettings("i'm in", "ios")).toContain("time.zone");
+    expect(searchSettings("I’m in", "ios")).toContain("time.zone");
   });
   it("nothing on the list is lost, however it's grouped", () => {
     const d = doc([rem(at(14, 7)), rem(at(14, 9)), rem(at(15, 9)), rem(at(20, 9)), rem(at(25, 9, 0, 1, 2027)), rem(null), rem(at(14, 9), { categoryId: "deleted-one" })]);

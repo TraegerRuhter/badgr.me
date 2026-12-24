@@ -65,7 +65,7 @@ const TimerRow = memo(function TimerRow({ timer, expanded, onExpand }: { timer: 
   const clock = v.state === 'ready' && timer.kind === 'up' ? '0:00' : sayClock(days ? v.shownMs % DAY : v.shownMs, { up: timer.kind === 'up', tenths: rules.tenths && moving && !over });
   const facts = [
     step ? `${v.state === 'waiting' ? 'Next up when you’re ready' : `${v.step + 1} of ${timer.steps.length}`}${v.loops > 1 ? `, round ${v.loop + 1} of ${v.loops}` : ''}` : v.loops > 1 && v.state !== 'ready' ? `Round ${v.loop + 1} of ${v.loops}` : '',
-    over ? "Time's up" : timer.kind === 'up' ? (timer.since && moving ? `Since ${sayWhen(now - v.shownMs, now, s)}` : 'Counts up') : v.state === 'ready' ? sayTimer(timer, s) : step && !expanded ? '' : `of ${sayDuration((v.leftMs / (1 - v.progress || 1)) / 60_000)}`,
+    over ? "Time’s up" : timer.kind === 'up' ? (timer.since && moving ? `Since ${sayWhen(now - v.shownMs, now, s)}` : 'Counts up') : v.state === 'ready' ? sayTimer(timer, s) : step && !expanded ? '' : `of ${sayDuration((v.leftMs / (1 - v.progress || 1)) / 60_000)}`,
     v.state === 'paused' ? 'Paused' : '',
     v.finishAt !== null && rules.showFinish ? `Ends ${sayWhen(v.finishAt, now, s).replace(/^Today /, '')}` : '',
   ].filter(Boolean);

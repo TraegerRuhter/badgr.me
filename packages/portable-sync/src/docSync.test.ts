@@ -151,7 +151,7 @@ describe("by file", () => {
     expect(b.titles()).toEqual(["from badgr.me 1"]);
   });
   it("says so when the contents aren't a document", () => {
-    expect(() => decodeDoc('{"badgr":2}\n{"nope":1}', T)).toThrow(/isn't a badgr.me document/);
+    expect(() => decodeDoc('{"badgr":2}\n{"nope":1}', T)).toThrow(/isn’t a badgr.me document/);
     expect(decodeDoc(encodeDoc(emptyDoc(T)), T)).toEqual(emptyDoc(T));
   });
 });

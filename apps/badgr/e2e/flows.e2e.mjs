@@ -201,7 +201,7 @@ test('places: pin one from a search, then walk there', async ({ assert, onEnd })
   await page.waitForTimeout(800);
   await ctx.setGeolocation({ latitude: 45.52, longitude: -122.67, accuracy: 10 });
   await ring(page).waitFor({ timeout: 10_000 });
-  assert.match(await ring(page).innerText(), /You're at Corner Shop/);
+  assert.match(await ring(page).innerText(), /You’re at Corner Shop/);
 }, 'chromium');
 
 test('what went off while it was closed is listed, not lost', async ({ engine, assert, onEnd }) => {
@@ -252,7 +252,7 @@ test('backups: make one, change things, go back, and change your mind', async ({
   writeFileSync(join(dir, 'junk.json'), '{"hello":1}');
   const [pick] = await Promise.all([page.waitForEvent('filechooser'), button(page, 'Open a file').click()]);
   await pick.setFiles(join(dir, 'junk.json'));
-  await page.getByText("isn't a badgr.me or Alarmed backup").waitFor();
+  await page.getByText("isn’t a badgr.me or Alarmed backup").waitFor();
 });
 
 test('two tabs agree, and only one makes the noise', async ({ engine, assert, onEnd }) => {
@@ -393,7 +393,7 @@ test('everything moves to another device by a code, once', async ({ engine, asse
   const last = code.at(-1) === '7' ? '8' : '7';
   await box.fill(code.slice(0, -1) + last);
   await b.page.getByTestId('bring').click();
-  await b.page.getByText(/That code doesn't open it/).waitFor({ timeout: 30_000 });
+  await b.page.getByText(/That code doesn’t open it/).waitFor({ timeout: 30_000 });
   await box.fill(code.toLowerCase().replaceAll('-', ' '));
   await b.page.getByTestId('bring').click();
   await until('B has it', () => byTitle(b.page, 'Packed on A'), 30_000);

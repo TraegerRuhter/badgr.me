@@ -101,7 +101,7 @@ export async function shareItem(id: string): Promise<void> {
   if (!text) return;
   const how = await shareText(text);
   if (how === 'copied') say('Copied. Paste it wherever you like.');
-  if (how === 'failed') say("Couldn't share that.", { bad: true });
+  if (how === 'failed') say("Couldn’t share that.", { bad: true });
 }
 
 /** Someone reached or left a place: everything waiting on that goes off now. */

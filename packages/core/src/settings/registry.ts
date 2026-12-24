@@ -36,7 +36,7 @@ export const REGISTRY = {
   "look.size": num(1, "look", "Text size", 1, "percent", [0.85, 0.9, 0.95, 1, 1.05, 1.1, 1.15, 1.2, 1.25, 1.3, 1.35, 1.5], { words: "font bigger smaller scale" }),
   "nag.on": toggle(1, "nag", "Badgr me by default", true, { help: "Badgrs are the rings after the first one. Reminders set to Default follow this.", words: "nag-me nags nagging badgers repeat alert" }),
   "nag.every": num(1, "nag", "Badgr me every", 5, "min", [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 360, 720, 1440], { words: "nag-me interval" }),
-  "nag.times": num(1, "nag", "Badgr me this many times", 6, "times", [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 30, 50], { zero: "Until it's done", words: "nag-me relentless count" }),
+  "nag.times": num(1, "nag", "Badgr me this many times", 6, "times", [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 30, 50], { zero: "Until it’s done", words: "nag-me relentless count" }),
   "voice.pack": pick(1, "voice", "Voice", "classic", [
     { value: "classic", label: "Classic" },
     { value: "drill", label: "Drill sergeant" },
@@ -75,7 +75,7 @@ export const REGISTRY = {
   "quiet.from": clock(2, "quiet", "From", 22 * 60),
   "quiet.to": clock(2, "quiet", "Until", 7 * 60),
   "quiet.how": pick(2, "quiet", "During quiet hours", "hold", [
-    { value: "hold", label: "Hold them", note: "Alarms wait until it's over" },
+    { value: "hold", label: "Hold them", note: "Alarms wait until it’s over" },
     { value: "hush", label: "Hush them", note: "They show up without sound" },
   ]),
   "quiet.urgent": toggle(2, "quiet", "Let urgent ones through", true, { help: "Anything marked priority 3.", words: "priority bypass" }),
@@ -96,7 +96,7 @@ export const REGISTRY = {
     { value: "open", label: "Everything open" },
     { value: "none", label: "No number" },
   ], { words: "badge count red" }),
-  "sound.volume": num(2, "sound", "Volume in the app", 0.9, "percent", [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1], { zero: "Silent", help: "Notifications use the phone's own volume.", local: true }),
+  "sound.volume": num(2, "sound", "Volume in the app", 0.9, "percent", [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1], { zero: "Silent", help: "Notifications use the phone’s own volume.", local: true }),
   "sound.haptics": toggle(2, "sound", "Buzz when I tap things", true, { words: "in-app vibrate haptic", local: true }),
   "swipe.on": toggle(2, "swipe", "Swipe on rows", true, { words: "gestures" }),
   "swipe.right": pick(2, "swipe", "Swipe right", "done", ACTIONS, { words: "gesture swap directions" }),
@@ -112,7 +112,7 @@ export const REGISTRY = {
   "look.boldTitles": toggle(2, "look", "Bold titles", true, { words: "use bold titles" }),
   "look.boldIcons": toggle(2, "look", "Bold icons", false, { words: "use bold graphics" }),
   "look.fillIcons": toggle(2, "look", "Fill icons with colour", false, { words: "fill-in graphics with color" }),
-  "look.phoneSize": toggle(2, "look", "Follow the phone's text size", true, { words: "use system text size dynamic type accessibility" }),
+  "look.phoneSize": toggle(2, "look", "Follow the phone’s text size", true, { words: "use system text size dynamic type accessibility" }),
   "keep.undo": num(2, "keep", "Undo stays up for", 6, "sec", [3, 4, 5, 6, 8, 10, 15, 20, 30, 60], { words: "toast" }),
 
   /* ------------------------------------------------------ 3. Woah, still more */
@@ -185,7 +185,7 @@ export const REGISTRY = {
     { value: "metric", label: "Metres" },
     { value: "us", label: "Feet and miles" },
   ], { words: "km miles" }),
-  "time.zone": zone(3, "time", "Pretend I'm in", { words: "time zone override" }),
+  "time.zone": zone(3, "time", "Pretend I’m in", { words: "time zone override" }),
   "time.rollover": num(3, "time", "“Today” ends at", 0, "hours", [0, 1, 2, 3, 4, 5, 6], { zero: "Midnight", help: "For night owls: 1 AM still counts as today.", words: "day boundary late night" }),
   "time.morning": clock(3, "time", "A date with no time means", 9 * 60, { words: "default time" }),
   "import.list": text(3, "import", "Import from this list", { on: "ios", local: true, placeholder: "Reminders", words: "reminders app integration" }),
@@ -195,14 +195,14 @@ export const REGISTRY = {
   "import.auto": toggle(3, "import", "Import every time I open badgr.me", false, { on: "ios", local: true, words: "auto import" }),
 
   /* --------------------------------------------------------- 4. Are you sure? */
-  "alerts.real": toggle(4, "alerts", "Ring through silent mode", false, { on: "ios", local: true, help: "Uses the phone's real alarm system for the main alarm.", words: "alarmkit focus loud break through" }),
+  "alerts.real": toggle(4, "alerts", "Ring through silent mode", false, { on: "ios", local: true, help: "Uses the phone’s real alarm system for the main alarm.", words: "alarmkit focus loud break through" }),
   "alerts.urgent": toggle(4, "alerts", "Mark alarms as time-sensitive", true, { on: "ios", help: "Lets them through Focus, if you allow it.", words: "focus interruption level" }),
   "alerts.private": toggle(4, "alerts", "Hide titles on the lock screen", false, { words: "privacy secret preview" }),
   "alerts.stack": pick(4, "alerts", "Stack notifications", "item", [
     { value: "item", label: "By reminder" },
     { value: "all", label: "All together" },
   ], { words: "group thread" }),
-  "alerts.grace": num(4, "alerts", "Still ring if I'm this late opening it", 2, "min", [1, 2, 5, 10, 15, 30, 60], { help: "Later than that, you get a list of what you missed.", words: "missed while away" }),
+  "alerts.grace": num(4, "alerts", "Still ring if I’m this late opening it", 2, "min", [1, 2, 5, 10, 15, 30, 60], { help: "Later than that, you get a list of what you missed.", words: "missed while away" }),
   "nag.escalate": pick(4, "nag", "As I keep ignoring it", "none", [
     { value: "none", label: "Same pace" },
     { value: "tighten", label: "Closer together" },
@@ -217,7 +217,7 @@ export const REGISTRY = {
   "nag.budget": num(4, "nag", "Most badgrs one reminder can queue", 20, "count", [1, 2, 3, 5, 8, 10, 15, 20, 30, 40], { words: "nags per task cap slots" }),
   "alerts.slots": num(4, "alerts", "Alarms to keep queued", 60, "count", [4, 8, 16, 24, 32, 40, 48, 56, 60, 64], { help: "iPhones allow 64 at once.", words: "global budget limit" }),
   "alerts.refill": toggle(4, "alerts", "Warn me when the queue runs dry", true, { help: "One last alert asking you to open badgr.me so it can line up more.", words: "refill" }),
-  "voice.ai": toggle(4, "voice", "Ask an AI for fresh insults", false, { help: "Only after a snooze. Sends that reminder's title to your server.", words: "ai rewrites llm" }),
+  "voice.ai": toggle(4, "voice", "Ask an AI for fresh insults", false, { help: "Only after a snooze. Sends that reminder’s title to your server.", words: "ai rewrites llm" }),
   "voice.aiUrl": text(4, "voice", "AI server", { check: "url", placeholder: "https://…/v1/nag-copy", local: true, words: "nag-ai endpoint" }),
   "voice.aiKey": text(4, "voice", "AI server password", { secret: true, local: true, words: "nag-ai shared secret" }),
   "look.density": pick(4, "look", "Row height", "regular", [
@@ -228,7 +228,7 @@ export const REGISTRY = {
   "look.font": pick(4, "look", "Letters", "badgr", [
     { value: "badgr", label: "badgr.me" },
     { value: "soft", label: "Softer" },
-    { value: "phone", label: "The phone's own" },
+    { value: "phone", label: "The phone’s own" },
     { value: "legible", label: "Extra legible" },
     { value: "mono", label: "Typewriter" },
   ], { words: "font typeface dyslexia atkinson" }),
@@ -268,7 +268,7 @@ export const REGISTRY = {
   "sync.settings": toggle(4, "sync", "Sync my settings too", true, { local: true }),
 
   /* --------------------------------------- 5. Come on dude, this is too much */
-  "voice.mine": lines(5, "voice", "Your own lines", "You said you'd do this", { help: "Mild first, meanest last. Used when Voice is set to Mine.", words: "custom write personality" }),
+  "voice.mine": lines(5, "voice", "Your own lines", "You said you’d do this", { help: "Mild first, meanest last. Used when Voice is set to Mine.", words: "custom write personality" }),
   "voice.words": pick(5, "voice", "Call things", "badgr", [
     { value: "badgr", label: "Badgrs, Rounds, Heads-up" },
     { value: "alarmed", label: "Nag-Me, DayMinder, Pre-Alarm" },
@@ -280,7 +280,7 @@ export const REGISTRY = {
   "look.corners": num(5, "look", "Corner roundness", 0, "x", [0, 0.5, 1, 1.5, 2], { zero: "Square", words: "radius bubbly round soft" }),
   "look.spring": num(5, "look", "Bounciness", 0.2, "percent", [0, 0.1, 0.2, 0.35, 0.5, 0.7], { zero: "None", words: "spring animation" }),
   "look.speed": num(5, "look", "Animation speed", 1, "x", [0.25, 0.5, 0.75, 1, 1.5, 2, 3], { words: "duration slow fast" }),
-  "look.face": toggle(5, "look", "The badger's face", true, { help: "Gets grumpier the longer you ignore something.", words: "mascot" }),
+  "look.face": toggle(5, "look", "The badger’s face", true, { help: "Gets grumpier the longer you ignore something.", words: "mascot" }),
   "list.claws": toggle(5, "list", "Claw marks", true, { help: "One scratch for each badgr so far.", words: "nagged scratches count" }),
   "list.exact": toggle(5, "list", "Show seconds until", false, { help: "For people who enjoy stress.", words: "countdown precise" }),
   "time.zero": toggle(5, "time", "Write 07:30, not 7:30", false, { words: "leading zero" }),
@@ -290,12 +290,12 @@ export const REGISTRY = {
     { value: "iso", label: "12-14" },
   ], { words: "date format day month" }),
   "timers.tenths": toggle(5, "timers", "Show tenths of a second", false, { words: "precision milliseconds" }),
-  "timers.finish": toggle(5, "timers", "Show when it'll finish", true, { words: "ends at eta" }),
+  "timers.finish": toggle(5, "timers", "Show when it’ll finish", true, { words: "ends at eta" }),
   "sound.pitch": num(5, "sound", "Pitch", 1, "x", [0.5, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 2], { help: "In the app only.", words: "speed rate chipmunk" }),
   "sound.tick": toggle(5, "sound", "Tick while a timer runs", false, { words: "clock ticking" }),
   "sound.done": melody(5, "sound", "Finishing something plays", "none", { words: "completion reward" }),
-  "ring.hold": num(5, "alerts", "Hold Done for", 0, "ms", [0, 250, 500, 1000, 2000, 5000], { zero: "Just tap", help: "So you can't finish it half asleep.", words: "ringing screen press" }),
-  "ring.dismiss": toggle(5, "alerts", "Allow “not now” on the ringing screen", true, { help: "Off: it's done or snoozed, nothing else.", words: "dismiss close" }),
+  "ring.hold": num(5, "alerts", "Hold Done for", 0, "ms", [0, 250, 500, 1000, 2000, 5000], { zero: "Just tap", help: "So you can’t finish it half asleep.", words: "ringing screen press" }),
+  "ring.dismiss": toggle(5, "alerts", "Allow “not now” on the ringing screen", true, { help: "Off: it’s done or snoozed, nothing else.", words: "dismiss close" }),
   "ring.order": pick(5, "alerts", "When several ring at once, show", "oldest", [
     { value: "oldest", label: "The oldest first" },
     { value: "newest", label: "The newest first" },

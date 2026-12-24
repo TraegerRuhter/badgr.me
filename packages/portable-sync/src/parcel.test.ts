@@ -14,7 +14,7 @@ describe("moving by code", () => {
     expect(Buffer.from(box).includes("Feed the cat")).toBe(false);
     expect((await openParcel(box, code, T)).reminders.map((r) => r.title)).toEqual(["Feed the cat"]);
     const wrong = { ...code, secret: (code.secret[0] === "0" ? "1" : "0") + code.secret.slice(1) };
-    await expect(openParcel(box, wrong, T)).rejects.toThrow(/doesn't open it/);
+    await expect(openParcel(box, wrong, T)).rejects.toThrow(/doesn’t open it/);
   });
   it("reads a code however it's typed", async () => {
     const c = await newCode(random);

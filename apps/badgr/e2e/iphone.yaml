@@ -24,7 +24,7 @@ appId: me.badgr.app
 - extendedWaitUntil: { visible: "Allow", timeout: 40000 }
 - tapOn: "Allow"
 - assertVisible: ".*Call the vet.*"
-- extendedWaitUntil: { notVisible: "badgr.me isn't allowed to notify you yet.", timeout: 15000 }
+- extendedWaitUntil: { notVisible: "badgr.me isn’t allowed to notify you yet.", timeout: 15000 }
 - takeScreenshot: 03-list
 - tapOn: "Settings"
 - assertVisible: "Basic"
@@ -51,7 +51,7 @@ appId: me.badgr.app
 # Closed and opened again, it's all still there, and the minute that was running still ends on time.
 - stopApp
 - launchApp: { permissions: { location: always } }
-- extendedWaitUntil: { visible: "Time's up", timeout: 90000 }
+- extendedWaitUntil: { visible: "Time’s up", timeout: 90000 }
 - tapOn: { id: "ring-done" }
 - tapOn: "Reminders"
 - assertVisible: ".*Call the vet.*"
@@ -70,5 +70,5 @@ appId: me.badgr.app
 - tapOn: "Timers"
 - tapOn: "Start 1 min now"
 - pressKey: Home
-- extendedWaitUntil: { visible: ".*Time's up.*", timeout: 120000 }
+- extendedWaitUntil: { visible: ".*Time’s up.*", timeout: 120000 }
 - takeScreenshot: 09-notification

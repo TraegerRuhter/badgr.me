@@ -188,8 +188,6 @@ const styles = StyleSheet.create({
   foot: { flex: 1, minHeight: 52 },
   shown: { flexDirection: 'row', justifyContent: 'center', gap: 14 },
   unit: { flexDirection: 'row', alignItems: 'baseline', gap: 3 },
-  pads: { flexDirection: 'row', flexWrap: 'wrap', margin: -3 },
-  third: { width: `${100 / 3}%`, padding: 3 },
   pad: { minHeight: 50 },
   step: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   stepName: { flex: 1, backgroundColor: 'transparent', paddingHorizontal: 4 },

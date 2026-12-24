@@ -42,7 +42,7 @@ export async function openParcel(blob: Uint8Array, code: ParcelCode, now: number
   try {
     key = unlockVault(code.secret, blob).dataKey;
   } catch {
-    throw new Error("That code doesn't open it. Check the last eight letters.");
+    throw new Error("That code doesn’t open it. Check the last eight letters.");
   }
   return decodeDoc((await openTextWith(nobleAead(key), blob)).text, now);
 }

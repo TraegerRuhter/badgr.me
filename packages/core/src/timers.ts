@@ -6,7 +6,6 @@ import type { Run, Step, Timer } from "./model";
 import { EMPTY_RUN } from "./model";
 import { ms } from "./time";
 
-export const isRunning = (t: Timer): boolean => t.run.startedAt !== null;
 
 const stepMs = (s: Step): number => Math.max(0, s.seconds) * 1000;
 const loops = (t: Timer): number => Math.max(1, Math.floor(t.loops) || 1);

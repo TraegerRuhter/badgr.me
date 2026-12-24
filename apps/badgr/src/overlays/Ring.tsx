@@ -161,7 +161,6 @@ const styles = StyleSheet.create({
   tight: { flex: 1, padding: 10, gap: 8 },
   big: { minHeight: 56 },
   foot: { flexDirection: 'row' },
-  row: { flexDirection: 'row', gap: 8 },
   done: { minHeight: 68, overflow: 'hidden' },
   fill: { position: 'absolute', left: 0, top: 0, bottom: 0 },
 });

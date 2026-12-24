@@ -30,7 +30,7 @@ export function encodeDoc(doc: Doc): string {
 export function decodeDoc(text: string, now: number): Doc {
   if (!text.startsWith(MARK)) return fromTasks(parseNdjson(text), null, now);
   const parsed: unknown = JSON.parse(text.slice(MARK.length));
-  if (!isDoc(parsed)) throw new Error("The vault opened, but what's inside isn't a badgr.me document");
+  if (!isDoc(parsed)) throw new Error("The vault opened, but what’s inside isn’t a badgr.me document");
   return cleanDoc(parsed, now);
 }
 
@@ -143,7 +143,7 @@ export function httpBlobStore(base: string, vaultId: Uint8Array, key: string, fe
       if (res.status === 404) return null;
       if (!res.ok) throw new SyncHttpError(res.status, "reading");
       const etag = res.headers.get("etag");
-      if (!etag) throw new Error("That server doesn't send ETags, so two devices could overwrite each other. Not using it.");
+      if (!etag) throw new Error("That server doesn’t send ETags, so two devices could overwrite each other. Not using it.");
       return { blob: new Uint8Array(await res.arrayBuffer()), etag };
     },
     async put(blob, etag) {
@@ -187,6 +187,6 @@ export async function syncDoc(ctx: DocSyncContext, store: BlobStore, pause: (ms:
     }
     await pause(150 * 2 ** attempt + Math.random() * 200);
   }
-  throw new Error("Other devices kept saving at the same moment. It'll try again shortly.");
+  throw new Error("Other devices kept saving at the same moment. It’ll try again shortly.");
 }
 

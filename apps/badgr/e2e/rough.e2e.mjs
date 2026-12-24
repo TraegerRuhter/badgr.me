@@ -212,11 +212,11 @@ test('no room to save: it says so, and catches up when there is', async ({ engin
   await add(page);
   await page.getByLabel('Title').fill('Buy a bigger phone');
   await page.getByTestId('save').click();
-  await page.getByText('There\'s no room to save').waitFor();
+  await page.getByText('There’s no room to save').waitFor();
   await page.evaluate(() => { window.full = false; });
   await page.getByRole('checkbox', { name: 'Finish Buy a bigger phone' }).click();
   await until('saved after all', async () => (await saved(page)).reminders.length === 1);
-  await until('no longer says so', async () => (await page.getByText('There\'s no room to save').count()) === 0);
+  await until('no longer says so', async () => (await page.getByText('There’s no room to save').count()) === 0);
   assert.ok(true);
 });
 
