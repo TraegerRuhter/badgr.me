@@ -4,7 +4,7 @@
  * Takes out only what it is sure of and leaves the rest in the title. What it understood is shown
  * as chips before anything is saved, so a wrong guess costs one tap.
  */
-import { NO_REPEAT, type Doc, type Nag, type Repeat, isLive } from "./model";
+import { NO_REPEAT, NO_ROUNDS, type Doc, type Nag, type Repeat, type Rounds, isLive } from "./model";
 import { nextOccurrence } from "./repeat";
 import type { Settings } from "./settings";
 import { addNights } from "./say";
@@ -13,13 +13,15 @@ import { HOUR, MIN, addDays, addMonths, atMinute, daysInMonth, make, nextWholeHo
 export interface Understood {
   /** What it took out of the text, in the person's own words. */
   text: string;
-  kind: "date" | "time" | "repeat" | "nag" | "headsUp" | "category" | "priority" | "place";
+  kind: "date" | "time" | "repeat" | "rounds" | "nag" | "headsUp" | "category" | "priority" | "place";
 }
 
 export interface Parsed {
   title: string;
   at: number | null;
   repeat: Repeat | null;
+  /** Several times a day: "at 8am and 8pm", "every 2 hours from 9 to 5". The first is `at`. */
+  rounds: Pick<Rounds, "on" | "everyMin" | "end" | "count" | "durationMin" | "mode"> | null;
   nag: Nag | null;
   headsUp: { amount: number; unit: "minutes" | "hours" | "days" | "weeks" } | null;
   categoryId: string | null;
@@ -58,8 +60,29 @@ function guessHalf(h: number): number {
   return h <= 6 ? h + 12 : h;
 }
 
+const CLOCK = "(?:\\d{1,2}(?:[:.]\\d{2})?(?: ?(?:am|pm|a\\.m\\.?|p\\.m\\.?|a|p))?|noon|midday)";
+/** Minutes of the day for a few times said in one breath, each later than the one before. "7 and 9pm" are both in the evening; "9 to 5" is a day at work. */
+function inOrder(words: readonly string[]): number[] | null {
+  const out: number[] = [];
+  let after = 1440;
+  for (const w of [...words].reverse()) {
+    const m = /^(\d{1,2})(?:[:.](\d{2}))? ?([ap])?/i.exec(w);
+    const h = m ? Number(m[1]) : 12;
+    const mi = m ? Number(m[2] ?? 0) : 0;
+    const half = m ? m[3]?.toLowerCase() : "p";
+    if (h > 23 || mi > 59 || (half && (h < 1 || h > 12))) return null;
+    const at = (x: number) => x * 60 + mi;
+    const could = half ? [at((h % 12) + (half === "p" ? 12 : 0))] : h === 0 || h > 12 || /^0/.test(w) ? [at(h)] : out.length ? [at(h % 12), at((h % 12) + 12)] : [at(guessHalf(h))];
+    const best = could.filter((x) => x < after).pop();
+    if (best === undefined) return null;
+    out.unshift(best);
+    after = best;
+  }
+  return out;
+}
+
 export function parseEntry(input: string, now: number, s: Settings, doc: Pick<Doc, "categories" | "places">): Parsed {
-  const out: Parsed = { title: input.trim(), at: null, repeat: null, nag: null, headsUp: null, categoryId: null, priority: 0, place: null, understood: [] };
+  const out: Parsed = { title: input.trim(), at: null, repeat: null, rounds: null, nag: null, headsUp: null, categoryId: null, priority: 0, place: null, understood: [] };
   if (!s["add.parse"] || !out.title) return out;
 
   let rest = ` ${input.replace(/\s+/g, " ").trim()} `;
@@ -127,6 +150,32 @@ export function parseEntry(input: string, now: number, s: Settings, doc: Pick<Do
     out.headsUp = { amount: num(m[1]), unit: ({ min: "minutes", hour: "hours", day: "days", week: "weeks" } as const)[u] };
   });
 
+  /* --- several times a day --- */
+  const several = (times: number[] | null, r: Partial<Rounds>): boolean => {
+    if (!times) return false;
+    const { on, everyMin, end, count, durationMin, mode } = { ...NO_ROUNDS, on: true, mode: "clock" as const, ...r };
+    out.rounds = { on, everyMin, end, count, durationMin, mode };
+    minute = times[0];
+    halfGiven = true;
+    return true;
+  };
+  const daily = grab(`every (?:${NUM} )?(min(?:ute)?s?|h(?:ou)?rs?),? (?:from |between )(${CLOCK}) ?(?:-|–|to|until|till|and) ?(${CLOCK})`, "rounds", (m) => {
+    const every = Math.round((m[1] ? num(m[1]) : 1) * (unit(m[2]) === "hour" ? 60 : 1));
+    const t = inOrder([m[3], m[4]]);
+    return t !== null && every >= 1 && every <= t[1] - t[0] && several(t, { everyMin: every, end: "duration", durationMin: t[1] - t[0] });
+  });
+  if (!daily) {
+    grab(`(?:at |@ ?)?${CLOCK}(?:(?:,? and |,? & |, ?)(?:at )?${CLOCK}){1,7}`, "rounds", (m) => {
+      const words = m[0].match(new RegExp(`${CLOCK}(?=\\s|,|$)`, "gi")) ?? [];
+      // "Milk 2 and 3" are numbers. Said with "at", a colon or an "am" they're times.
+      if (!/^(?:at |@)|:|\d ?[ap]\.?m|noon|midday/i.test(m[0])) return false;
+      const t = inOrder(words);
+      const gap = t && t.length > 1 ? t[1] - t[0] : 0;
+      // Rounds are evenly spaced. Three times that aren't is more than one reminder holds.
+      return t !== null && gap >= 1 && t.every((x, i) => i === 0 || x - t[i - 1] === gap) && several(t, { everyMin: gap, end: "count", count: t.length });
+    });
+  }
+
   /* --- repeats --- */
   const rep = (p: Partial<Repeat>): Repeat => ({ ...NO_REPEAT, days: [], ...p });
   let repeatDays: number[] = [];
@@ -175,6 +224,9 @@ export function parseEntry(input: string, now: number, s: Settings, doc: Pick<Do
       out.repeat = rep({ unit: "week", days: repeatDays });
     });
 
+  // "Every 2 hours from 9 to 5" isn't about one day, unless another is named below.
+  if (daily && !out.repeat) out.repeat = rep({ unit: "day" });
+
   /* --- "in 20 minutes" --- */
   grab(`in ${NUM}(?: an?)? ?(?:of )?${UNIT}`, "time", (m) => {
     const n = num(m[1]);
@@ -195,7 +247,7 @@ export function parseEntry(input: string, now: number, s: Settings, doc: Pick<Do
     } else minute = guessHalf(h) * 60 + mi;
     return true;
   };
-  if (exact === null) {
+  if (exact === null && !out.rounds) {
     // "7p" is a time. "2 a day" is a dose.
     grab("(?:at |by |@ ?)?(\\d{1,2})(?::|\\.)?(\\d{2})?(?: ?(am|pm|a\\.m\\.?|p\\.m\\.?)|(a|p))", "time", (m) => setTime(Number(m[1]), Number(m[2] ?? 0), m[3] ?? m[4])) ||
       grab("(?:at |by |@ ?)?(\\d{1,2}):(\\d{2})", "time", (m) => {
@@ -273,7 +325,7 @@ export function parseEntry(input: string, now: number, s: Settings, doc: Pick<Do
     grab(`in (${MONTH})(?: (\\d{4}))?`, "date", (m) => {
       const mo = monthIndex(m[1]);
       // Some time this month could be any day of it. Better asked than guessed.
-      return (m[2] || mo !== parts(now).mo) && onDate(m[2] ? Number(m[2]) : null, mo, 1) && day !== null && day > now;
+      return (m[2] !== undefined || mo !== parts(now).mo) && onDate(m[2] ? Number(m[2]) : null, mo, 1) && day !== null && day > now;
     }) ||
     grab("next week", "date", () => {
       day = addDays(now, 7);

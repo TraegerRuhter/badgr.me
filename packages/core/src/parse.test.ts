@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { type Place } from "./model";
+import { NO_ROUNDS, type Place } from "./model";
 import { parseEntry, parseTimer } from "./parse";
-import { sayRepeat } from "./say";
+import { sayRepeat, sayRounds } from "./say";
 import { NOW, S, at, doc, hm } from "./test/kit";
 import { iso } from "./time";
 
@@ -170,4 +170,29 @@ describe("several days at once, and months", () => {
     expect(new Date(p("move in june 2028").at ?? 0).toDateString()).toBe("Thu Jun 01 2028");
     expect(p("party in december").at).toBeNull();
   });
+});
+
+describe("several times a day", () => {
+  const say = (text: string): string => {
+    const x = p(text);
+    return [x.title, x.at === null ? "-" : hm(x.at), x.repeat ? sayRepeat(x.repeat, iso(x.at!), S(), NOW) : "once", x.rounds ? sayRounds({ ...NO_ROUNDS, ...x.rounds }) : "one ring"].join(" | ");
+  };
+  // It's Monday, 8:00.
+  const cases: [string, string][] = [
+    ["meds at 9am and 9pm", "meds | 14 09:00 | once | Every 12 hr, 2 times"],
+    ["meds every day at 8am and 8pm", "meds | 15 08:00 | Every day | Every 12 hr, 2 times"],
+    ["pills at 8, 12 and 4 daily", "pills | 15 08:00 | Every day | Every 4 hr, 3 times"],
+    ["walk the dog at 7 and 9pm", "walk the dog | 14 19:00 | once | Every 2 hr, 2 times"],
+    ["bus 16:10, 16:40", "bus | 14 16:10 | once | Every 30 min, 2 times"],
+    ["drops at noon and 6 tomorrow", "drops | 15 12:00 | once | Every 6 hr, 2 times"],
+    ["stretch every 2 hours from 9 to 5", "stretch | 14 09:00 | Every day | Every 2 hr for 8 hr"],
+    ["stretch every hour between 9am and 5pm weekdays", "stretch | 14 09:00 | Weekdays | Every 1 hr for 8 hr"],
+  ];
+  it.each(cases)("%s", (text, want) => expect(say(text)).toBe(want));
+  it("numbers that aren't times stay where they are", () => {
+    expect(say("buy 2 and 3 inch screws")).toBe("buy 2 and 3 inch screws | - | once | one ring");
+    expect(say("read chapters 4, 5 and 6 tomorrow")).toBe("read chapters 4, 5 and 6 | 15 09:00 | once | one ring");
+  });
+  it("times that aren't evenly apart are more than one reminder", () => expect(p("pills at 8am, 1pm and 10pm").rounds).toBeNull());
+  it("one time is one time", () => expect(p("call mom at 7:30 pm").rounds).toBeNull());
 });

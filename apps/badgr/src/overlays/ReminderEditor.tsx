@@ -20,7 +20,7 @@ import { MonthGrid, WhenPicker } from '../ui/When';
 
 type Part = 'nag' | 'repeat' | 'rounds' | 'headsUp' | 'snooze' | 'sound' | 'category' | 'priority' | 'notes' | 'until' | 'end';
 /** What was set by hand. The words you type never overrule your fingers. */
-type Hand = 'when' | 'repeat' | 'nag' | 'headsUp' | 'category' | 'priority' | 'place';
+type Hand = 'when' | 'repeat' | 'rounds' | 'nag' | 'headsUp' | 'category' | 'priority' | 'place';
 
 export const PRIORITY = ['None', 'Low', 'Medium', 'Urgent'] as const;
 const ESCALATE: { value: Escalate; label: string }[] = [
@@ -100,6 +100,7 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
     if (read.place && free('place') && free('when')) x = { ...setDue(x, null), place: { again: false, firedAt: null, ...read.place } };
     else if (read.at !== null && free('when') && !x.place) x = setDue(x, read.at);
     if (read.repeat && free('repeat')) x = { ...x, repeat: read.repeat };
+    if (read.rounds && free('rounds') && !x.place) x = { ...x, rounds: { ...x.rounds, ...read.rounds } };
     if (read.nag && free('nag')) x = { ...x, nag: read.nag };
     if (read.headsUp && free('headsUp')) x = { ...x, headsUp: { ...x.headsUp, on: true, ...read.headsUp } };
     if (read.categoryId && free('category')) x = { ...x, categoryId: read.categoryId };
@@ -122,7 +123,7 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
   const follow = useCallback((at: number) => following(setDue(r, at), s, at), [r, s]);
   const nagRow = <NagRow label={w.nag} again={w.again} every={plan ? plan.everyMs / MIN : null} says={plan ? sayNag(plan) : 'Rings once'} onPick={nagEvery} />;
   const rep = (p: Partial<Repeat>) => set({ repeat: { ...r.repeat, ...p } }, 'repeat');
-  const rounds = (p: Partial<Rounds>) => set({ rounds: { ...r.rounds, ...p }, roundBase: null, roundIndex: 0 });
+  const rounds = (p: Partial<Rounds>) => set({ rounds: { ...r.rounds, ...p }, roundBase: null, roundIndex: 0 }, 'rounds');
   const heads = (p: Partial<HeadsUp>) => set({ headsUp: { ...r.headsUp, ...p } }, 'headsUp');
   const toggle = (p: Part) => () => setPart(part === p ? null : p);
 

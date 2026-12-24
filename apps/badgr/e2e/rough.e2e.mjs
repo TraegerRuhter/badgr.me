@@ -640,3 +640,26 @@ test('at home, asked to say something on getting home: it does not ring for bein
   await page.clock.runFor(2 * M);
   assert.equal(await page.getByRole('alertdialog').count(), 0);
 }, 'chromium');
+
+test('pills twice a day, typed in one breath: both ring, every day, and switching it off by hand sticks', async ({ engine, assert, onEnd }) => {
+  const { page } = await start({ engine, now, onEnd, doc: doc([]) });
+  await add(page);
+  await page.getByLabel('Title').fill('Pills every day at 8am and 8pm');
+  await page.getByTestId('save').click();
+  const made = async () => (await saved(page)).reminders.filter((r) => !r.deletedAt);
+  await until('saved', async () => (await made()).length === 1);
+  const [r] = await made();
+  assert.equal(r.title, 'Pills');
+  assert.equal(r.dueAt, iso(new Date('2026-12-15T08:00:00-08:00').getTime()));
+  assert.deepEqual([r.rounds.on, r.rounds.everyMin, r.rounds.end, r.rounds.count, r.repeat.unit], [true, 720, 'count', 2, 'day']);
+  await add(page);
+  await page.getByLabel('Title').fill('Drops at 9am and 9pm');
+  await page.getByTestId('more').click();
+  await page.getByRole('dialog').getByRole('button', { name: /^Rounds/ }).click();
+  await page.getByRole('switch', { name: 'Rounds', exact: true }).click();
+  await page.getByLabel('Title').fill('Eye drops at 9am and 9pm');
+  await page.getByTestId('save').click();
+  await until('the second', async () => (await made()).length === 2);
+  const eye = (await made()).find((x) => x.title === 'Eye drops');
+  assert.equal(eye.rounds.on, false);
+});
