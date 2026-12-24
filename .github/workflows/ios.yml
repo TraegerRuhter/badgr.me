@@ -105,18 +105,26 @@ jobs:
           BADGR_DATA="$RUNNER_TEMP/home" PORT=8788 node services/home/src/index.ts > shots/home.log 2>&1 &
           cd shots
           bad=0
-          maestro --udid "$ID" test ../apps/badgr/e2e/iphone.yaml || bad=1
+          # Without it, a script that failed would count as fine for having been written down.
+          set -o pipefail
+          # Now and then the test tool can't get hold of the phone at all. That says nothing about the app, so it gets another go.
+          use() {
+            maestro --udid "$ID" test "../apps/badgr/e2e/$1.yaml" 2>&1 | tee "$RUNNER_TEMP/said" && return
+            grep -q "driver not ready" "$RUNNER_TEMP/said" && maestro --udid "$ID" test "../apps/badgr/e2e/$1.yaml" && return
+            bad=1
+          }
+          use iphone
           # The tour goes round either way. Its pictures are worth having most when something is wrong.
-          maestro --udid "$ID" test ../apps/badgr/e2e/iphone-tour.yaml || bad=1
-          maestro --udid "$ID" test ../apps/badgr/e2e/iphone-sync.yaml || bad=1
-          maestro --udid "$ID" test ../apps/badgr/e2e/iphone-import.yaml || bad=1
-          maestro --udid "$ID" test ../apps/badgr/e2e/iphone-place.yaml || bad=1
-          maestro --udid "$ID" test ../apps/badgr/e2e/iphone-real.yaml || bad=1
+          use iphone-tour
+          use iphone-sync
+          use iphone-import
+          use iphone-place
+          use iphone-real
           # The test tool loses the phone when the system's alarm takes the screen, so nobody touches it then.
           sleep 75; xcrun simctl io "$ID" screenshot r03-over-home.png
-          maestro --udid "$ID" test ../apps/badgr/e2e/iphone-real-back.yaml || bad=1
+          use iphone-real-back
           xcrun simctl ui "$ID" content_size accessibility-medium
-          maestro --udid "$ID" test ../apps/badgr/e2e/iphone-big.yaml || bad=1
+          use iphone-big
           curl -fsS localhost:8788/hello | tee home-hello.json
           grep -q '"bytes":[1-9]' home-hello.json || bad=1
           cd ..
