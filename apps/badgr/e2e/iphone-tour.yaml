@@ -8,7 +8,7 @@ appId: me.badgr.app
 - tapOn: { id: "ring-done", optional: true }
 
 # A row, its drawer, and what's in there.
-- tapOn: { text: "Reminders", optional: true }
+- tapOn: { text: "Reminders(, .*)?", optional: true }
 - tapOn: "Call the vet, .*"
 - extendedWaitUntil: { visible: "Edit", timeout: 10000 }
 - takeScreenshot: t01-drawer
@@ -100,7 +100,7 @@ appId: me.badgr.app
 - tapOn: { id: "close", optional: true }
 
 # Timers: a row's drawer, and the editor.
-- tapOn: { text: "Timers", optional: true }
+- tapOn: { text: "Timers(, .*)?", optional: true }
 - tapOn: { text: ".*1 min.*, .*Time’s up.*", optional: true }
 - waitForAnimationToEnd: { timeout: 2000 }
 - takeScreenshot: t40-timer
@@ -112,7 +112,7 @@ appId: me.badgr.app
 # By day, in the light coat, and on its side.
 - tapOn: { text: "Settings", optional: true }
 - tapOn: { text: "Light", optional: true }
-- tapOn: { text: "Reminders", optional: true }
+- tapOn: { text: "Reminders(, .*)?", optional: true }
 - waitForAnimationToEnd: { timeout: 2000 }
 - takeScreenshot: t50-light
 - setOrientation: LANDSCAPE_LEFT

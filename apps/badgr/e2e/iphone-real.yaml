@@ -16,6 +16,6 @@ appId: me.badgr.app
 - waitForAnimationToEnd: { timeout: 2000 }
 - takeScreenshot: r02-on
 - tapOn: { text: "Clear", optional: true }
-- tapOn: "Timers"
+- tapOn: "Timers(, .*)?"
 - tapOn: "Start 1 min now"
 - pressKey: Home

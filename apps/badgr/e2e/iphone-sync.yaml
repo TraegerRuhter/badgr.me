@@ -15,7 +15,8 @@ appId: me.badgr.app
 - takeScreenshot: s01-server
 - tapOn: "Clear"
 - tapOn: "Sync"
-- extendedWaitUntil: { visible: "Found", timeout: 20000 }
+# An iPhone reads the whole line as one: what it is, and how it is.
+- extendedWaitUntil: { visible: "Home server, Found", timeout: 20000 }
 - tapOn: { id: "new-vault" }
 - inputText: "wet dog under the porch"
 - tapOn: "Passphrase again"
