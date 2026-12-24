@@ -111,6 +111,8 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
     return x;
   }, [own, read, hands]);
   const shownKind = r.place ? 'place' : read?.at != null && !hands.has('when') ? 'time' : kind;
+  /** With no date there's nothing to ring, repeat or silence, unless it was snoozed from the list: then it has a time after all. */
+  const rings = shownKind !== 'none' || r.snoozedUntil !== null;
 
   const set = (patch: Partial<Reminder>, hand?: Hand) => {
     setOwn({ ...r, ...patch });
@@ -288,19 +290,21 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
             </Rule>
           )}
 
-          <Rule label={w.nag} value={r.nag.mode === 'default' ? `Same as Settings: ${sayNag(plan).toLowerCase()}` : r.nag.mode === 'off' ? 'Off. Rings once' : sayNag(plan)} open={part === 'nag'} onToggle={toggle('nag')}>
-            <Segments label={w.nag} value={r.nag.mode} onChange={(m) => nag(m === 'on' && r.nag.mode === 'default' ? { mode: m, everyMin: s['nag.every'], times: s['nag.times'] || null, escalate: s['nag.escalate'] } : { mode: m })} options={[{ value: 'default', label: 'As in Settings' }, { value: 'on', label: 'My way' }, { value: 'off', label: 'Off' }]} />
-            {r.nag.mode === 'on' && (
-              <>
-                <Line label="Every"><Minutes label={`${w.again} every`} value={r.nag.everyMin} stops={REGISTRY['nag.every'].stops} max={43_200} onChange={(everyMin) => nag({ everyMin })} /></Line>
-                <Line label="Until it’s done"><Switch label="Until it’s done" value={r.nag.times === null} onChange={(x) => nag({ times: x ? null : 6 })} /></Line>
-                {r.nag.times !== null && <Line label="How many times"><Count label="How many times" value={r.nag.times} max={1000} onChange={(times) => nag({ times })} /></Line>}
-                <Line label="As I ignore it" stack><Segments label="As I ignore it" value={r.nag.escalate} onChange={(escalate) => nag({ escalate })} options={ESCALATE} /></Line>
-                <Line label="Give up by a certain day"><Switch label="Give up by a certain day" value={r.nag.until !== null} onChange={(x) => nag({ until: x ? iso(addDays(due ?? now, 1)) : null })} /></Line>
-                {r.nag.until !== null && <WhenPicker at={ms(r.nag.until)} onChange={(at) => nag({ until: iso(at) })} />}
-              </>
-            )}
-          </Rule>
+          {rings && (
+            <Rule label={w.nag} value={r.nag.mode === 'default' ? `Same as Settings: ${sayNag(plan).toLowerCase()}` : r.nag.mode === 'off' ? 'Off. Rings once' : sayNag(plan)} open={part === 'nag'} onToggle={toggle('nag')}>
+              <Segments label={w.nag} value={r.nag.mode} onChange={(m) => nag(m === 'on' && r.nag.mode === 'default' ? { mode: m, everyMin: s['nag.every'], times: s['nag.times'] || null, escalate: s['nag.escalate'] } : { mode: m })} options={[{ value: 'default', label: 'As in Settings' }, { value: 'on', label: 'My way' }, { value: 'off', label: 'Off' }]} />
+              {r.nag.mode === 'on' && (
+                <>
+                  <Line label="Every"><Minutes label={`${w.again} every`} value={r.nag.everyMin} stops={REGISTRY['nag.every'].stops} max={43_200} onChange={(everyMin) => nag({ everyMin })} /></Line>
+                  <Line label="Until it’s done"><Switch label="Until it’s done" value={r.nag.times === null} onChange={(x) => nag({ times: x ? null : 6 })} /></Line>
+                  {r.nag.times !== null && <Line label="How many times"><Count label="How many times" value={r.nag.times} max={1000} onChange={(times) => nag({ times })} /></Line>}
+                  <Line label="As I ignore it" stack><Segments label="As I ignore it" value={r.nag.escalate} onChange={(escalate) => nag({ escalate })} options={ESCALATE} /></Line>
+                  <Line label="Give up by a certain day"><Switch label="Give up by a certain day" value={r.nag.until !== null} onChange={(x) => nag({ until: x ? iso(addDays(due ?? now, 1)) : null })} /></Line>
+                  {r.nag.until !== null && <WhenPicker at={ms(r.nag.until)} onChange={(at) => nag({ until: iso(at) })} />}
+                </>
+              )}
+            </Rule>
+          )}
 
           {r.dueAt && (
             <Rule label={w.rounds} value={sayRounds(r.rounds)} open={part === 'rounds'} onToggle={toggle('rounds')}>
@@ -334,16 +338,20 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
             </Rule>
           )}
 
-          <Rule label={w.snooze} value={r.snoozeMin === null ? `Same as Settings: ${sayDuration(s['snooze.minutes'])}` : sayDuration(r.snoozeMin)} open={part === 'snooze'} onToggle={toggle('snooze')}>
-            <Line label="Same as Settings"><Switch label={`${w.snooze}: same as Settings`} value={r.snoozeMin === null} onChange={(x) => set({ snoozeMin: x ? null : s['snooze.minutes'] })} /></Line>
-            {r.snoozeMin !== null && <Line label="Snooze for"><Minutes label="Snooze for" value={r.snoozeMin} stops={REGISTRY['snooze.minutes'].stops} max={43_200} onChange={(snoozeMin) => set({ snoozeMin })} /></Line>}
-          </Rule>
+          {rings && (
+            <Rule label={w.snooze} value={r.snoozeMin === null ? `Same as Settings: ${sayDuration(s['snooze.minutes'])}` : sayDuration(r.snoozeMin)} open={part === 'snooze'} onToggle={toggle('snooze')}>
+              <Line label="Same as Settings"><Switch label={`${w.snooze}: same as Settings`} value={r.snoozeMin === null} onChange={(x) => set({ snoozeMin: x ? null : s['snooze.minutes'] })} /></Line>
+              {r.snoozeMin !== null && <Line label="Snooze for"><Minutes label="Snooze for" value={r.snoozeMin} stops={REGISTRY['snooze.minutes'].stops} max={43_200} onChange={(snoozeMin) => set({ snoozeMin })} /></Line>}
+            </Rule>
+          )}
 
-          <Rule label={w.sound} value={!r.show ? 'No alert at all' : !r.sound ? 'Alert without sound' : r.melody === null ? `Same as Settings: ${melodyName(s['sound.melody'])}` : melodyName(r.melody)} open={part === 'sound'} onToggle={toggle('sound')}>
-            <Line label="Show an alert"><Switch label="Show an alert" value={r.show} onChange={(show) => set({ show })} /></Line>
-            {r.show && <Line label="Play a sound"><Switch label="Play a sound" value={r.sound} onChange={(sound) => set({ sound })} /></Line>}
-            {r.show && r.sound && <MelodyPicker label={w.sound} value={r.melody} fallback={s['sound.melody']} onChange={(melody) => set({ melody })} />}
-          </Rule>
+          {rings && (
+            <Rule label={w.sound} value={!r.show ? 'No alert at all' : !r.sound ? 'Alert without sound' : r.melody === null ? `Same as Settings: ${melodyName(s['sound.melody'])}` : melodyName(r.melody)} open={part === 'sound'} onToggle={toggle('sound')}>
+              <Line label="Show an alert"><Switch label="Show an alert" value={r.show} onChange={(show) => set({ show })} /></Line>
+              {r.show && <Line label="Play a sound"><Switch label="Play a sound" value={r.sound} onChange={(sound) => set({ sound })} /></Line>}
+              {r.show && r.sound && <MelodyPicker label={w.sound} value={r.melody} fallback={s['sound.melody']} onChange={(melody) => set({ melody })} />}
+            </Rule>
+          )}
 
           <Rule label="Category" value={cat?.name ?? 'None'} open={part === 'category'} onToggle={toggle('category')}>
             <Chips label="Category" value={r.categoryId ?? ''} onChange={(id) => set({ categoryId: id || null }, 'category')} options={[{ value: '', label: 'None' }, ...cats.map((c) => ({ value: c.id, label: c.name, color: ownColor(c.color, t) }))]} />
@@ -358,7 +366,7 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
             <NotesBox value={r.notes} onChange={(notes) => set({ notes })} mode={mode} onMode={setMode} onLoose={setLoose} />
           </Rule>
 
-          <Line label="Paused" help="Stays on the list, makes no noise."><Switch label="Paused" value={r.pausedAt !== null} onChange={() => setOwn(togglePause(r, Date.now()))} /></Line>
+          {(rings || r.pausedAt) && <Line label="Paused" help="Stays on the list, makes no noise."><Switch label="Paused" value={r.pausedAt !== null} onChange={() => setOwn(togglePause(r, Date.now()))} /></Line>}
         </View>
         {!isNew && (
           <Strip style={{ marginTop: 18 }}>

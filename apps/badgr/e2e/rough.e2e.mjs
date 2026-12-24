@@ -664,3 +664,34 @@ test('pills twice a day, typed in one breath: both ring, every day, and switchin
   const eye = (await made()).find((x) => x.title === 'Eye drops');
   assert.equal(eye.rounds.on, false);
 });
+
+test('no date: nothing about ringing is offered, and it comes back with a time, or once it is snoozed', async ({ engine, assert, onEnd }) => {
+  const { page } = await start({ engine, now, onEnd, doc: doc([row('a', 'Someday', null, { nag: { mode: 'on', everyMin: 7, times: 3, escalate: 'none', until: null } })]) });
+  const sheet = page.getByRole('dialog');
+  const lines = async () => {
+    const out = [];
+    for (const [name, role] of [['Badgrs', 'button'], ['Snooze', 'button'], ['Sound', 'button'], ['Category', 'button'], ['Priority', 'button'], ['Notes', 'button'], ['Paused', 'switch']]) if (await sheet.getByRole(role, { name: new RegExp(`^${name}`) }).count()) out.push(name);
+    return out;
+  };
+  await button(page, /^Someday/).click();
+  assert.equal(await button(page, /earlier$/).count(), 0, 'earlier than what?');
+  assert.equal(await button(page, /later$/).count() > 0, true);
+  assert.equal(await button(page, 'Pause', { exact: true }).count(), 0);
+  await button(page, 'Edit', { exact: true }).click();
+  await arrived(page);
+  assert.deepEqual(await lines(), ['Category', 'Priority', 'Notes']);
+  await sheet.getByRole('radio', { name: 'At a time' }).click();
+  assert.deepEqual(await lines(), ['Badgrs', 'Snooze', 'Sound', 'Category', 'Priority', 'Notes', 'Paused']);
+  await sheet.getByRole('radio', { name: 'No date' }).click();
+  await page.getByTestId('save').click();
+  await page.waitForTimeout(400);
+  assert.equal((await get(page, 'a')).nag.everyMin, 7, 'hidden, not thrown away');
+  // Put off until later, it has a time after all.
+  await button(page, 'Snooze', { exact: true }).click();
+  await button(page, /^15 min /).click();
+  await until('snoozed', async () => (await get(page, 'a')).snoozedUntil);
+  if (!(await button(page, 'Edit', { exact: true }).count())) await button(page, /^Someday/).click();
+  await button(page, 'Edit', { exact: true }).click();
+  await arrived(page);
+  assert.deepEqual(await lines(), ['Badgrs', 'Snooze', 'Sound', 'Category', 'Priority', 'Notes', 'Paused']);
+});

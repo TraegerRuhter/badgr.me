@@ -1,6 +1,6 @@
 import { memo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { appRules, ownColor, row as describe, sayShort, words, type Category, type Reminder, type SwipeAction } from '@alarmed/core';
+import { appRules, fireTime, ownColor, row as describe, sayShort, words, type Category, type Reminder, type SwipeAction } from '@alarmed/core';
 import { copyReminder, drop, pauseReminder, shareItem, shift, snooze, snoozeTomorrow, undone } from '../state/do';
 import { page, setUi } from '../state/ui';
 import { useSettings } from '../state/store';
@@ -40,6 +40,8 @@ function Drawer({ r }: { r: Reminder }) {
   const s = useSettings();
   const [snoozing, setSnoozing] = useState(false);
   const { nudges } = appRules(s);
+  /** Nothing to be earlier than, or to pause. Later still makes sense: from now. */
+  const undated = !r.place && fireTime(r) === null;
   const w = words(s);
   if (snoozing) {
     return (
@@ -51,12 +53,13 @@ function Drawer({ r }: { r: Reminder }) {
   return (
     <View style={styles.drawer}>
       {!r.place && (
-        <Strip cols={nudges.length + 1}>
-          {([-1, 1] as const).flatMap((dir) => [
+        <Strip cols={nudges.length + (undated ? 2 : 1)}>
+          {(undated ? [1] : [-1, 1]).flatMap((dir) => [
             ...nudges.map((m, i) => (
               <Nudge key={`${dir}${m}${i}`} label={`${dir < 0 ? '−' : '+'}${sayShort(m)}`} say={`${dir < 0 ? '−' : '+'}${sayShort(m)}, ${dir < 0 ? 'earlier' : 'later'}`} onPress={() => shift([r.id], dir * m)} />
             )),
-            dir < 0 ? <Key key="edit" label="Edit" onPress={() => page.edit(r.id)} /> : <Key key="notes" label="Notes" onPress={() => openNotes(r.id)} />,
+            ...(dir < 0 || undated ? [<Key key="edit" label="Edit" onPress={() => page.edit(r.id)} />] : []),
+            ...(dir > 0 ? [<Key key="notes" label="Notes" onPress={() => openNotes(r.id)} />] : []),
           ])}
         </Strip>
       )}
@@ -64,7 +67,7 @@ function Drawer({ r }: { r: Reminder }) {
         {r.place && <Key label="Edit" icon="pencil" stacked onPress={() => page.edit(r.id)} />}
         {r.place && <Key label="Notes" icon="note" stacked onPress={() => openNotes(r.id)} />}
         <Key label={w.snooze === 'Snooze' ? 'Snooze' : 'Later'} icon="snooze" stacked onPress={() => setSnoozing(true)} />
-        <Key label={r.pausedAt ? 'Resume' : 'Pause'} icon={r.pausedAt ? 'play' : 'pause'} stacked onPress={() => pauseReminder([r.id])} />
+        {(!undated || r.pausedAt) && <Key label={r.pausedAt ? 'Resume' : 'Pause'} icon={r.pausedAt ? 'play' : 'pause'} stacked onPress={() => pauseReminder([r.id])} />}
         <Key label="Copy" icon="copy" stacked onPress={() => copyReminder(r.id)} />
         <Key label="Share" icon="share" stacked onPress={() => void shareItem(r.id)} />
         <Key label="Delete" icon="trash" stacked onPress={() => drop('reminders', [r.id])} />
