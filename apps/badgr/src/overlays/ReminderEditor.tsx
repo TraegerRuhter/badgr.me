@@ -1,9 +1,9 @@
 /** New and edit are the same screen. Everything a reminder can do, with what it will do said in one line. */
-import { useMemo, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
-  DAY_NAMES, HOUR, NO_REPEAT, REGISTRY, addDays, addItems, appRules, blankReminder, fireTime, iso, isLive, melodyName, ms, nagPlan, notesMode, ownColor, parseEntry, parts, preview, put, rebase, roundPreview, sayDate, sayDuration,
-  sayHeadsUp, sayNag, sayRepeat, sayRounds, sayWhen, setDue, shortDay, startNotes, startOfDay, tidyTitle, togglePause, words, type Doc, type Escalate, type HeadsUp, type Nag, type Reminder, type Repeat, type Rounds,
+  DAY_NAMES, HOUR, MIN, NO_REPEAT, REGISTRY, addDays, addItems, appRules, blankReminder, fireTime, iso, isLive, melodyName, ms, nagPlan, notesMode, ownColor, parseEntry, parts, preview, put, rebase, roundPreview, sayDate, sayDuration,
+  sayHeadsUp, sayNag, sayRepeat, sayRounds, sayShort, sayWhen, setDue, shortDay, startNotes, startOfDay, tidyTitle, togglePause, words, type Doc, type Escalate, type HeadsUp, type Nag, type Reminder, type Repeat, type Rounds,
 } from '@alarmed/core';
 import { askWhere } from '../device/position';
 import { copyReminder, done, drop, undone } from '../state/do';
@@ -13,7 +13,8 @@ import { commit, use, useSettings } from '../state/store';
 import { act, addPlace, open, say } from '../state/ui';
 import { Chips, Field, Fold, Key, Segments, Switch } from '../ui/kit';
 import { Count, Line, MelodyPicker, Minutes, NotesBox, Rule } from '../ui/parts';
-import { Sheet } from '../ui/Sheet';
+import { Icon } from '../ui/Icon';
+import { Sheet, Tight } from '../ui/Sheet';
 import { T, useTheme } from '../ui/theme';
 import { MonthGrid, WhenPicker } from '../ui/When';
 
@@ -25,6 +26,35 @@ export const PRIORITY = ['None', 'Low', 'Medium', 'Urgent'] as const;
 const ESCALATE: { value: Escalate; label: string }[] = [
   { value: 'none', label: 'Same pace' }, { value: 'tighten', label: 'Closer' }, { value: 'louder', label: 'Louder' }, { value: 'both', label: 'Both' },
 ];
+
+const NAGS = [1, 5, 15, 30, 60] as const;
+/** The point of the whole thing, so it sits right under the time: how often it bugs you until you do it. One tap. */
+function NagRow({ every, label, onPick }: { /** Null when it won't. */ every: number | null; label: string; onPick: (every: number | null) => void }) {
+  const t = useTheme();
+  // Your own number has its place among the usual ones.
+  const list = every === null || (NAGS as readonly number[]).includes(every) ? NAGS : [...NAGS, every].sort((a, b) => a - b);
+  const key = (value: number | null, text: string, spoken: string) => {
+    const on = value === every;
+    return (
+      <Key key={text} label={text} say={spoken} role="radio" on={on} onPress={() => onPick(value)} style={[styles.nagKey, on && value !== null && { backgroundColor: t.color.accent }]}>
+        <T weight="digits" size="head" numberOfLines={1} color={on ? (value === null ? t.color.ground : t.color.onAccent) : undefined}>{text}</T>
+      </Key>
+    );
+  };
+  return (
+    <View role="radiogroup" aria-label={`${label} me every`} style={styles.nagRow} testID="nag-row">
+      <Icon name="bell" size={20} color={every === null ? t.color.quiet : t.color.accent} solid={every !== null} />
+      <T weight="heavy" ink={every === null ? 'quiet' : 'text'} numberOfLines={1}>{label}</T>
+      {key(null, 'Off', 'Off, ring once')}
+      {list.map((m) => key(m, sayShort(m), `${sayShort(m)}, ${label} every ${sayDuration(m)}`))}
+    </View>
+  );
+}
+
+/** Things closer together while the keyboard is up. */
+function Block({ children }: { children: React.ReactNode }) {
+  return <View style={[styles.block, useContext(Tight) && styles.blockTight]}>{children}</View>;
+}
 
 export function ReminderEditor({ draft: from, base = from, isNew, start, onClose, under }: { draft: Reminder; base?: Reminder; isNew: boolean; start?: 'notes' | 'place'; onClose: () => void; under: boolean }) {
   const t = useTheme();
@@ -68,6 +98,13 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
     if (hand) setHands(new Set([...hands, hand]));
   };
   const nag = (p: Partial<Nag>) => set({ nag: { ...r.nag, ...p } }, 'nag');
+  /** From the row under the time. How many times, and how it grows, stay as they are here or in Settings. */
+  const plan = nagPlan(r.nag, s);
+  const nagEvery = (every: number | null) => nag({
+    ...(r.nag.mode === 'default' ? { times: s['nag.times'] || null, escalate: s['nag.escalate'] } : {}),
+    ...(every === null ? { mode: 'off' } : { mode: 'on', everyMin: every }),
+  });
+  const nagRow = <NagRow label={w.nag} every={plan ? plan.everyMs / MIN : null} onPick={nagEvery} />;
   const rep = (p: Partial<Repeat>) => set({ repeat: { ...r.repeat, ...p } }, 'repeat');
   const rounds = (p: Partial<Rounds>) => set({ rounds: { ...r.rounds, ...p }, roundBase: null, roundIndex: 0 });
   const heads = (p: Partial<HeadsUp>) => set({ headsUp: { ...r.headsUp, ...p } }, 'headsUp');
@@ -76,7 +113,6 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
   const due = ms(r.dueAt);
   /** None chosen means the day it falls on. */
   const weekdays = r.repeat.days.length ? r.repeat.days : [parts(due ?? now).dow];
-  const plan = nagPlan(r.nag, s);
   const places = doc.places.filter(isLive);
   const cats = doc.categories.filter((c) => isLive(c) && c.scope === 'reminder');
   const cat = cats.find((c) => c.id === r.categoryId);
@@ -146,14 +182,14 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
         </View>
       )}
 
-      <View style={styles.block}>
+      <Block>
         <Segments
           label="When it should ring"
           value={shownKind}
           onChange={setKindTo}
           options={[{ value: 'time', label: 'At a time', icon: 'clock' }, { value: 'place', label: 'At a place', icon: 'pin' }, { value: 'none', label: 'No date' }]}
         />
-        {shownKind === 'time' && <WhenPicker at={due} onChange={(at) => { setOwn(setDue(r, at)); setKind('time'); setHands(new Set([...hands, 'when'])); }} />}
+        {shownKind === 'time' && <WhenPicker at={due} onChange={(at) => { setOwn(setDue(r, at)); setKind('time'); setHands(new Set([...hands, 'when'])); }}>{nagRow}</WhenPicker>}
         {shownKind === 'place' && (
           <View style={{ gap: 10 }}>
             {places.length > 0 && (
@@ -171,10 +207,11 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
                 <Line label="Every time, not just once"><Switch label="Every time, not just once" value={r.place.again} onChange={(again) => r.place && set({ place: { ...r.place, again } }, 'place')} /></Line>
               </>
             )}
+            {r.place && nagRow}
           </View>
         )}
         <T ink={look.sentence.includes("won't") ? 'late' : 'quiet'} aria-live="polite" testID="preview">{look.sentence}{look.times.length ? '.' : ''}</T>
-      </View>
+      </Block>
 
       {!more && <Key label="More" icon="chevron" tone="ghost" onPress={() => setMore(true)} style={{ marginTop: 6 }} testID="more" />}
       <Fold open={more}>
@@ -311,6 +348,9 @@ const styles = StyleSheet.create({
   tag: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 3 },
   literal: { paddingHorizontal: 8, minHeight: 36 },
   block: { gap: 12, marginTop: 8 },
+  blockTight: { gap: 6, marginTop: 0 },
+  nagRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  nagKey: { flex: 1, paddingHorizontal: 0 },
   rules: { borderTopWidth: 1, marginTop: 14 },
   days: { flexDirection: 'row', gap: 4 },
   dayKey: { flex: 1, paddingHorizontal: 0 },

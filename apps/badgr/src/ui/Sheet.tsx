@@ -13,6 +13,9 @@ import { T, useTheme, useWide } from './theme';
 /** Which open thing this is, so the browser's Back leaves it the way its own × does. */
 export const OverlayKey = createContext<number | null>(null);
 
+/** True while the keyboard is up and there's little room: pieces inside draw themselves closer together. */
+export const Tight = createContext(false);
+
 export interface SheetProps {
   title: string;
   onClose: () => void;
@@ -108,7 +111,7 @@ export function Sheet({ title, onClose, children, footer, extra, short, under, b
         keyboardDismissMode="interactive"
         automaticallyAdjustKeyboardInsets={false}
       >
-        {children}
+        <Tight value={typing}>{children}</Tight>
       </ScrollView>
       {foot && !lifted && <View style={[styles.foot, { borderTopColor: t.color.line, paddingBottom: keyboard ? 8 : Math.max(12, inset.bottom) }, typing && { paddingTop: 8 }]}>{foot}</View>}
     </>

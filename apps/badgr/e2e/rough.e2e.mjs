@@ -158,14 +158,14 @@ test('"All" means all of what the search shows', async ({ engine, assert, onEnd 
 
 test('+ on a queue lengthens the step you are on', async ({ engine, onEnd }) => {
   const steps = [{ id: 'x', title: 'Plank', seconds: 60 }, { id: 'y', title: 'Rest', seconds: 60 }];
-  const { page } = await start({ engine, now, onEnd, doc: { ...doc([]), timers: [{ id: 't', title: 'Workout', kind: 'queue', steps, createdAt: iso(now), updatedAt: iso(now), run: { startedAt: now - 10_000, bankedMs: 0, addedMs: 0 } }] } });
+  const { page } = await start({ engine, now, onEnd, doc: { ...doc([]), timers: [{ id: 't', title: 'Workout', kind: 'queue', steps, createdAt: iso(now), updatedAt: iso(now), run: { startedAt: now, bankedMs: 0, addedMs: 0 } }] } });
   await tab(page, 'Timers');
   await page.getByText('Workout: Plank').click();
   await button(page, '+1 min', { exact: true }).click();
   await until('longer', async () => (await page.getByRole('timer').first().innerText()).startsWith('1:5'));
-  await page.clock.runFor(100_000);
+  await page.clock.runFor(105_000);
   await page.getByText('Workout: Plank').waitFor();
-  await page.clock.runFor(12_000);
+  await page.clock.runFor(17_000);
   await page.getByText('Workout: Rest').waitFor();
   await until('its own minute', async () => /^0:5/.test(await page.getByRole('timer').first().innerText()));
 });
@@ -315,10 +315,39 @@ test('with the keyboard up, what you are writing gets the room', async ({ engine
       const b = await button(page, name).first().boundingBox();
       assert.ok(b.y + b.height <= 388, `${name} is under the keyboard, by ${way} (${Math.round(b.y + b.height)})`);
     }
+    const nags = await page.getByTestId('nag-row').boundingBox();
+    assert.ok(nags.y + nags.height <= 388, 'how often it nags is in sight too');
     const box = await dialog(page).boundingBox();
     assert.ok(box.height > 350 && Math.abs(box.y + box.height - 388) < 2, `the sheet ends where the keyboard begins, by ${way} (${JSON.stringify(box)})`);
     await page.getByTestId('save').click();
     await until('added', async () => (await saved(page)).reminders.some((r) => r.title === 'Call mom'));
     await end();
   }
+});
+
+test('how often it nags is one tap, right under the time', async ({ engine, assert, onEnd }) => {
+  const { page } = await start({ engine, now, onEnd, fakeClock: false, doc: { ...doc([row('a', 'Own way', now + D, { nag: { mode: 'on', everyMin: 7, times: 3, escalate: 'none', until: null } })]), settings: { values: { 'nag.on': true, 'nag.every': 5, 'nag.times': 0 }, at: {} } } });
+  const nag = (name) => page.getByTestId('nag-row').getByRole('radio', { name });
+  await add(page);
+  // As Settings says, until you say otherwise.
+  assert.equal(await nag('5m, Nag every 5 min').getAttribute('aria-checked'), 'true');
+  await nag('1m, Nag every 1 min').click();
+  await page.getByLabel('Title').fill('feed the cat');
+  assert.match(await page.getByTestId('preview').innerText(), /then every min|:01 PM/);
+  await page.getByTestId('save').click();
+  const r = await until('added', async () => (await saved(page)).reminders.find((x) => x.title === 'Feed the cat'));
+  assert.deepEqual([r.nag.mode, r.nag.everyMin, r.nag.times], ['on', 1, null], 'until it is done, as in Settings');
+  // Typed in words, the row follows.
+  await add(page);
+  await page.getByLabel('Title').fill('stretch nag every 30 min');
+  await until('it follows the words', async () => (await nag('30m, Nag every 30 min').getAttribute('aria-checked')) === 'true');
+  await nag('Off, ring once').click();
+  await page.getByTestId('save').click();
+  await until('off', async () => (await saved(page)).reminders.find((x) => x.title === 'Stretch')?.nag.mode === 'off');
+  // One with its own number shows it.
+  await edit(page, 'Own way');
+  assert.equal(await nag('7m, Nag every 7 min').getAttribute('aria-checked'), 'true');
+  await nag('15m, Nag every 15 min').click();
+  await page.getByTestId('save').click();
+  await until('changed', async () => { const x = await get(page, 'a'); return x.nag.everyMin === 15 && x.nag.times === 3; });
 });

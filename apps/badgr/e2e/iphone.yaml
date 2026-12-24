@@ -3,7 +3,8 @@ appId: me.badgr.app
 ---
 - launchApp:
     permissions: { notifications: unset, location: always }
-- assertVisible: "Nothing to bug you about."
+# The first launch on a cold machine can take a good while.
+- extendedWaitUntil: { visible: "Nothing to bug you about.", timeout: 90000 }
 - takeScreenshot: 01-empty
 - tapOn: { id: "add" }
 # A new phone explains its keyboard first.

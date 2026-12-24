@@ -54,7 +54,7 @@ async function play({ engine, assert, onEnd, seed, device }) {
       if (n < 74) {
         let all = await targets(page);
         // A sheet on its way up covers the page before anything on it can be reached.
-        for (let k = 0; !all.length && k < 10; k++) {
+        for (let k = 0; !all.length && k < 40; k++) {
           await page.waitForTimeout(100);
           all = await targets(page);
         }
