@@ -1,6 +1,7 @@
 import { AppState } from 'react-native';
 import { keepQuietly } from '../device/disk';
 import { askedFor, install, onNewVersion, reload } from '../device/install';
+import { readClock } from '../device/locale';
 import { onRegion } from '../device/position';
 import { importOnOpen } from './apple';
 import { backUp, backups, bringOldBackups } from './backups';
@@ -11,6 +12,7 @@ import { crossedRegion, startWatching } from './watch';
 
 /** Everything that runs whether or not a screen is showing. iOS may start badgr.me with none. */
 export function startApp(): void {
+  readClock();
   startWatching();
   keepQuietly();
   onRegion(crossedRegion);

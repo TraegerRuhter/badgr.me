@@ -397,3 +397,36 @@ test('"in 10 min" is from when you type it, however long the editor has been ope
   const at = await until('added', async () => new Date((await saved(page)).reminders.find((r) => r.title === 'Tea').dueAt).getTime());
   assert.ok(Math.abs(at - (now + 55 * 60_000)) < 2 * 60_000, `it's ${(at - now) / 60_000} minutes from when the editor opened`);
 });
+
+test('with the keyboard up, the box you are typing in is still in sight', async ({ engine, assert, onEnd }) => {
+  const { page } = await start({ engine, now, onEnd, device: { viewport: { width: 402, height: 754 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true } });
+  /** What an iPhone does: half of the page goes, and it only says so through these. */
+  const keyboard = (up) => page.evaluate((h) => {
+    for (const [o, k] of [[visualViewport, 'height'], [window, 'innerHeight']]) Object.defineProperty(o, k, { configurable: true, get: () => h });
+    visualViewport.dispatchEvent(new Event('resize'));
+    dispatchEvent(new Event('resize'));
+  }, up ? 388 : 754);
+  const inSight = (box) => until('it can be seen', () => box.evaluate((el) => {
+    const b = el.getBoundingClientRect();
+    const on = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+    return b.top >= 0 && b.bottom <= 388 && !!on && (on === el || el.contains(on));
+  }));
+  await tab(page, 'Places');
+  await button(page, /^Edit Post office/).click();
+  await arrived(page);
+  await button(page, /^Reaches: .*Type a value/).click();
+  await keyboard(true);
+  await inSight(page.getByRole('textbox', { name: 'Reaches' }));
+  await keyboard(false);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await tab(page, 'Settings');
+  await button(page, 'Categories').click();
+  await arrived(page);
+  await button(page, 'New category').click();
+  const name = page.getByRole('dialog').getByRole('textbox').last();
+  await name.focus();
+  await keyboard(true);
+  await inSight(name);
+  assert.ok(true);
+});

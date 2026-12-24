@@ -1,13 +1,13 @@
 /** Something open over the page: a sheet on a phone, a panel beside the list on anything wide. */
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View, type HostInstance, type ScrollViewInstance } from 'react-native';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, View, type GestureResponderEvent, type HostInstance, type LayoutChangeEvent, type ScrollViewInstance } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { refocus, useModal, useRoom } from '../device/modal';
 import { halfWritten, onLeave } from '../state/ui';
-import { Foot, IconKey } from './kit';
+import { FocusCtx, Foot, IconKey } from './kit';
 import { T, useTheme, useWide } from './theme';
 
 /** Which open thing this is, so the browser's Back leaves it the way its own × does. */
@@ -43,6 +43,63 @@ function useTyping(up: boolean): boolean {
     return () => clearTimeout(id);
   }, [up]);
   return typing;
+}
+
+/**
+ * A keyboard comes up over half the page and the sheet makes itself smaller, with the box you had
+ * just touched now somewhere below its edge. This scrolls it back to where it can be seen.
+ */
+function useInView(up: boolean) {
+  const page = useRef<ScrollViewInstance>(null);
+  const inside = useRef<HostInstance>(null);
+  const at = useRef<{ box: HostInstance | null; up: boolean; tall: number; from: number; top: number; touched: number; line: number }>({ box: null, up, tall: 0, from: 0, top: 0, touched: 0, line: 0 });
+  const bring = useCallback((grown: boolean) => {
+    const { box, up: typing } = at.current;
+    if (!typing || !box) return;
+    box.measureInWindow((_x, y, _w, high) => inside.current?.measureInWindow((_ix, start) => {
+      const { tall, from, top, line } = at.current;
+      if (!high || !tall) return;
+      const AIR = 14;
+      const fits = high + AIR * 2 <= tall;
+      // More than fits, like a long page of notes: then it's the line that was touched, and typing on moves by itself.
+      if (!fits && grown) return;
+      const a = top + y - start + (fits ? 0 : Math.max(0, Math.min(high, line) - 24));
+      const b = fits ? a + high : a + 48;
+      const to = b + AIR > from + tall ? b + AIR - tall : a - AIR < from ? Math.max(0, a - AIR) : from;
+      if (Math.abs(to - from) > 1) page.current?.scrollTo({ y: to, animated: false });
+    }));
+  }, []);
+  useEffect(() => {
+    at.current.up = up;
+    if (!up) return undefined;
+    const id = setTimeout(() => bring(false), 80);
+    return () => clearTimeout(id);
+  }, [up, bring]);
+  const tell = useCallback((box: HostInstance | null) => {
+    at.current.box = box;
+    box?.measureInWindow((_x, y) => {
+      at.current.line = at.current.touched - y;
+    });
+    setTimeout(() => bring(false), 80);
+  }, [bring]);
+  const props = {
+    onLayout: (e: LayoutChangeEvent) => {
+      at.current.tall = e.nativeEvent.layout.height;
+      bring(false);
+    },
+    onContentSizeChange: () => bring(true),
+    onScroll: (e: { nativeEvent: { contentOffset: { y: number } } }) => {
+      at.current.from = e.nativeEvent.contentOffset.y;
+    },
+    onTouchStart: (e: GestureResponderEvent) => {
+      at.current.touched = e.nativeEvent.pageY;
+    },
+    scrollEventThrottle: 16,
+  };
+  const wrap = { ref: inside, onLayout: (e: LayoutChangeEvent) => {
+    at.current.top = e.nativeEvent.layout.y;
+  } };
+  return { page, tell, props, wrap };
 }
 
 export function Sheet({ title, onClose, children, footer, extra, short, under, background, half }: SheetProps) {
@@ -89,14 +146,14 @@ export function Sheet({ title, onClose, children, footer, extra, short, under, b
   const slide = useAnimatedStyle(() => ({ transform: [{ translateY: y.get() * height }] }));
   const dim = useAnimatedStyle(() => ({ opacity: 1 - y.get() }));
   useModal(box, !under, onClose);
-  const page = useRef<ScrollViewInstance>(null);
+  const { page, tell, props: watch, wrap } = useInView(up);
   const first = useRef(title);
   useEffect(() => {
     if (first.current === title) return;
     first.current = title;
     page.current?.scrollTo({ y: 0, animated: false });
     refocus(box);
-  }, [title]);
+  }, [title, page]);
 
   const head = (
     <View style={[styles.head, { borderBottomColor: t.color.line }, typing && styles.headSmall]}>
@@ -117,8 +174,9 @@ export function Sheet({ title, onClose, children, footer, extra, short, under, b
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
         automaticallyAdjustKeyboardInsets={false}
+        {...watch}
       >
-        <Tight value={typing}>{children}</Tight>
+        <View {...wrap}><FocusCtx value={tell}><Tight value={typing}>{children}</Tight></FocusCtx></View>
       </ScrollView>
       {foot && !lifted && <Foot value={keyboard || wide ? 0 : Math.max(0, inset.bottom - 10)}><View style={[styles.foot, { borderTopColor: t.color.edge }]}>{foot}</View></Foot>}
     </>
@@ -126,7 +184,7 @@ export function Sheet({ title, onClose, children, footer, extra, short, under, b
 
   if (wide) {
     return (
-      <View ref={box} role="dialog" aria-label={title} aria-hidden={under || undefined} style={[styles.panel, { backgroundColor: background ?? t.color.raised, borderLeftColor: t.color.line }, under && styles.away]}>
+      <View ref={box} role="dialog" aria-label={title} aria-hidden={under || undefined} style={[styles.panel, { backgroundColor: background ?? t.color.raised, borderLeftColor: t.color.line, marginBottom: keyboard }, under && styles.away]}>
         {body}
       </View>
     );

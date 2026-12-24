@@ -1,6 +1,6 @@
 /** The controls. Every one is at least 44 points to touch, says its name, and shows its value. */
 import { Children, createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, TextInput, View, type GestureResponderEvent, type StyleProp, type TextInputInstance, type TextInputProps, type ViewStyle, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, StyleSheet, TextInput, View, type GestureResponderEvent, type HostInstance, type StyleProp, type TextInputInstance, type TextInputProps, type ViewStyle, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { feel } from '../device/feel';
 import { Icon } from './Icon';
@@ -193,6 +193,13 @@ export function Stepper({ label, value, onStep, atMin, atMax, typed, onType, liv
 }) {
   const t = useTheme();
   const [text, setText] = useState<string | null>(null);
+  const box = useRef<TextInputInstance>(null);
+  const tell = useContext(FocusCtx);
+  const typing = text !== null;
+  // It takes the focus as it appears, before there's anything to point at.
+  useEffect(() => {
+    if (typing) tell?.(box.current as HostInstance | null);
+  }, [typing, tell]);
   const less = useHold(() => (atMin ? false : onStep(-1)));
   const more = useHold(() => (atMax ? false : onStep(1)));
   const finish = () => {
@@ -207,6 +214,7 @@ export function Stepper({ label, value, onStep, atMin, atMax, typed, onType, liv
       </Key>
       {text !== null ? (
         <TextInput
+          ref={box}
           autoFocus
           selectTextOnFocus
           value={text}
@@ -220,7 +228,7 @@ export function Stepper({ label, value, onStep, atMin, atMax, typed, onType, liv
           aria-label={label}
           placeholder={hint}
           placeholderTextColor={t.color.quiet}
-          style={[textStyle(t, 'body', 'strong'), styles.stepValue, { color: t.color.text, fontSize: Math.max(16, t.type.body), textAlign: 'center', minWidth: 64, outlineWidth: 0 }]}
+          style={[textStyle(t, 'body', 'strong'), styles.stepValue, { color: t.color.text, fontSize: Math.max(16, t.type.body), textAlign: 'center', outlineWidth: 0, ...(wide ? { flex: 1, minWidth: 64 } : { width: 92 }) }]}
         />
       ) : (
         <Pressable
@@ -325,8 +333,8 @@ export function Chips<V extends string | number>({ label, options, value, onChan
   );
 }
 
-/** Keeps the field you're typing in above the keyboard: a sheet tells its fields how to call for help. */
-export const FocusCtx = createContext<((e: { target: unknown }) => void) | null>(null);
+/** Keeps the box you're typing in above the keyboard: it tells the sheet it's on that it is the one. */
+export const FocusCtx = createContext<((box: HostInstance | null) => void) | null>(null);
 
 /** Asked how tall its words are, a box never says less than it already is. So flatten it, ask, and put it back. */
 function tallOf(el: HTMLElement): number {
@@ -369,7 +377,7 @@ export function Field({ label, style, big, onFocus, autoFocus, ...rest }: TextIn
       {...(big && WEB ? { numberOfLines: 1 } : {})}
       onFocus={(e) => {
         setFocus(true);
-        tell?.(e as never);
+        tell?.(box.current as HostInstance | null);
         onFocus?.(e);
       }}
       onBlur={(e) => {

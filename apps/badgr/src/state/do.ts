@@ -1,6 +1,6 @@
 /** Everything you can do to a reminder or a timer, each with its message and its way back. */
 import {
-  acknowledge, addTime, aiRequest, appRules, crossed, doneMelody, edit, finish, fireTime, nudge, pause, put, readAi, remove, reopen, reset, sayDuration, sayTimer, sayWhen, setDue, skip,
+  acknowledge, addTime, aiRequest, appRules, crossed, doneMelody, edit, finish, fireTime, nudge, pause, put, readAi, remove, reopen, reset, sayDuration, sayTimer, sayWhen, skip,
   rebase, snoozeMinutes, snoozeUntil, soundPlan, stamp, start, togglePause, tomorrowMorning, uid, viewTimer, type FreshLine, type Reminder, type Timer, MIN,
 } from '@alarmed/core';
 import { feel } from '../device/feel';
@@ -102,13 +102,6 @@ export async function shareItem(id: string): Promise<void> {
   const how = await shareText(text);
   if (how === 'copied') say('Copied. Paste it wherever you like.');
   if (how === 'failed') say("Couldn't share that.", { bad: true });
-}
-
-export function moveTo(ids: readonly string[], at: number | null): void {
-  act(`${many(ids.length, 'reminder')} moved`, (d, t) => ids.reduce((doc, id) => edit(doc, 'reminders', id, (r) => (r.place ? r : setDue(r, at)), t), d));
-}
-export function patchMany(ids: readonly string[], label: string, patch: Partial<Reminder>): void {
-  act(label, (d, t) => ids.reduce((doc, id) => edit(doc, 'reminders', id, (r) => ({ ...r, ...patch }), t), d));
 }
 
 /** Someone reached or left a place: everything waiting on that goes off now. */

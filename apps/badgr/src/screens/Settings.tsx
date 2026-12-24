@@ -63,7 +63,7 @@ export function Settings() {
         <Field label="Find a setting" value={q} onChangeText={setQ} placeholder={`Find one of ${KEYS.filter(isShown).length} settings`} autoCorrect={false} autoCapitalize="none" returnKeyType="search" style={styles.fill} />
         {q ? <Key label="Clear" size="small" tone="plain" onPress={() => setQ('')} /> : changed.length > 0 && <Key label={`${changed.length} changed`} size="small" on={mine} onPress={() => setMine(!mine)} />}
       </View>
-      <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingBottom: room }}>
+      <ScrollView ref={scroll} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingBottom: room }}>
         {flat ? (
           <View style={styles.layer}>
             {flat.map((k) => {

@@ -7,6 +7,7 @@ import {
   type Alert, type Doc, type Place, type Where, DAY, MIN, alertMelody, alertText, alertsBetween, backupDue, badgeCount, crossings, isAuto, isLive, isWaiting, nextAlert, ringOrder,
   ringRules, soundPlan, splitMissed, stayAwake, stillStands, ticking, watchedPlaces,
 } from '@alarmed/core';
+import { readClock } from '../device/locale';
 import { applyOrientation, keepAwake } from '../device/screen';
 import { feel } from '../device/feel';
 import { kv } from '../device/disk';
@@ -249,6 +250,7 @@ export function startWatching(): void {
 
   AppState.addEventListener('change', (to) => {
     if (to === 'active') {
+      readClock();
       look();
       beat();
       arm(0);
