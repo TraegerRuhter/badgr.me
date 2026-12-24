@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { fileDay, sayAway, sayWhen, syncRules } from '@alarmed/core';
 import { looksLikeRecoveryCode } from '@alarmed/crypto';
 import { copy, giveFile, takeFile } from '../device/files';
@@ -17,6 +17,13 @@ import { T, useTheme } from '../ui/theme';
 type Going = 'start' | 'new' | 'join' | 'code';
 
 /** Your own devices, in step. */
+/**
+ * An iPhone offers to make up a password, in a panel over half the sheet, and drops what you were typing. This one is
+ * typed again on every device you have, so it has to be yours. Apple has no switch for that. Passing for a texted code
+ * is what people get by with, and `e2e/iphone-sync.yaml` types one to see that it still does.
+ */
+const OWN = Platform.OS === 'ios' ? { textContentType: 'oneTimeCode' as const } : {};
+
 export function Sync({ onClose, under }: { onClose: () => void; under: boolean }) {
   const t = useTheme();
   const s = useSettings();
@@ -101,8 +108,8 @@ export function Sync({ onClose, under }: { onClose: () => void; under: boolean }
       <Sheet title="Pick a passphrase" half onClose={() => setStep('start')} under={under} short footer={<Key label={busy ? 'Making the lock…' : 'Make the vault'} tone="accent" disabled={busy || pass.length < 10 || pass !== again} onPress={() => void start()} style={{ flex: 1, minHeight: 50 }} testID="make-vault" />}>
         <View style={{ gap: 12 }}>
           <T>Four or five words that don’t belong together work well. You’ll type it once on each device.</T>
-          <Field label="Passphrase" value={pass} onChangeText={setPass} secureTextEntry autoComplete="new-password" autoCapitalize="none" autoCorrect={false} placeholder="Passphrase" autoFocus />
-          <Field label="Passphrase again" value={again} onChangeText={setAgain} secureTextEntry autoComplete="new-password" autoCapitalize="none" autoCorrect={false} placeholder="Once more" />
+          <Field label="Passphrase" value={pass} onChangeText={setPass} secureTextEntry autoComplete="new-password" {...OWN} autoCapitalize="none" autoCorrect={false} placeholder="Passphrase" autoFocus />
+          <Field label="Passphrase again" value={again} onChangeText={setAgain} secureTextEntry autoComplete="new-password" {...OWN} autoCapitalize="none" autoCorrect={false} placeholder="Once more" />
           {weak ? <T ink="late">Ten letters at the very least.</T> : again && pass !== again ? <T ink="late">Those two aren’t the same.</T> : null}
           {err}
         </View>
@@ -161,7 +168,7 @@ export function Sync({ onClose, under }: { onClose: () => void; under: boolean }
             </Rule>
             <Rule label="Passphrase" value="Change it" open={part === 'pass'} onToggle={() => { setPart(part === 'pass' ? null : 'pass'); setPass(''); setAgain(''); setTrouble(''); }}>
               <Field label="Passphrase now" value={pass} onChangeText={setPass} secureTextEntry autoCapitalize="none" autoCorrect={false} placeholder="The one you have" />
-              <Field label="New passphrase" value={again} onChangeText={setAgain} secureTextEntry autoCapitalize="none" autoCorrect={false} placeholder="The new one, ten letters or more" />
+              <Field label="New passphrase" value={again} onChangeText={setAgain} secureTextEntry {...OWN} autoCapitalize="none" autoCorrect={false} placeholder="The new one, ten letters or more" />
               <Key label={busy ? 'Changing the lock…' : 'Change it'} disabled={busy || !pass || again.length < 10} onPress={() => void run(async () => { await newPassphrase(pass, again); setPass(''); setAgain(''); setPart(null); say('Changed. Your other devices keep working.'); })} />
             </Rule>
             <Line label="Pause"><Switch label="Pause sync" value={!rules.on} onChange={(v) => setting('sync.paused', v)} /></Line>
