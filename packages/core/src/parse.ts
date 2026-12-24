@@ -130,11 +130,20 @@ export function parseEntry(input: string, now: number, s: Settings, doc: Pick<Do
   /* --- repeats --- */
   const rep = (p: Partial<Repeat>): Repeat => ({ ...NO_REPEAT, days: [], ...p });
   let repeatDays: number[] = [];
-  const list = `${DAY}s?(?:(?:,| and| &|, and) ${DAY}s?)*`;
+  const then = "(?:,? and |,? & |, ?|/| )";
+  const list = `${DAY}s?(?:${then}${DAY}s?)*`;
   grab(`every (weekday|weekend)s?|(weekdays|weekends)`, "repeat", (m) => {
     repeatDays = /weekday/i.test(m[0]) ? [1, 2, 3, 4, 5] : [6, 0];
     out.repeat = rep({ unit: "week", days: repeatDays });
   }) ||
+    // "Mon-Fri" is a habit. "Fri-Sun" may well be one weekend away, so that needs the "every".
+    grab(`(every |on )?(${DAY})s? ?(?:-|–|to|thru|through) ?(${DAY})s?`, "repeat", (m) => {
+      const [a, b] = [dayIndex(m[2]), dayIndex(m[3])];
+      const span = Array.from({ length: ((b - a + 7) % 7) + 1 }, (_, i) => (a + i) % 7);
+      if (span.length < 2 || (span.length < 5 && !/^every/i.test(m[0]))) return false;
+      repeatDays = span;
+      out.repeat = rep({ unit: "week", days: span });
+    }) ||
     grab(`every (other |${NUM} weeks? on )?(${list})`, "repeat", (m) => {
       repeatDays = (m[3].match(new RegExp(DAY, "gi")) ?? []).map(dayIndex).filter((d) => d >= 0);
       const n = m[1] ? (/other/i.test(m[1]) ? 2 : num(m[2])) : 1;
@@ -158,6 +167,12 @@ export function parseEntry(input: string, now: number, s: Settings, doc: Pick<Do
       out.repeat = rep({ unit: "day" });
       halfGiven = true;
       minute = { morning: s["snooze.morning"], afternoon: 15 * 60, evening: s["snooze.evening"], night: 21 * 60 }[m[1].toLowerCase() as "morning"];
+    }) ||
+    // Several days in a row are never just the first one.
+    grab(`(?:on )?${DAY}s?(?:${then}${DAY}s?){1,6}`, "repeat", (m) => {
+      repeatDays = [...new Set((m[0].match(new RegExp(DAY, "gi")) ?? []).map(dayIndex).filter((d) => d >= 0))];
+      if (repeatDays.length < 2) return false;
+      out.repeat = rep({ unit: "week", days: repeatDays });
     });
 
   /* --- "in 20 minutes" --- */
@@ -254,6 +269,11 @@ export function parseEntry(input: string, now: number, s: Settings, doc: Pick<Do
         }
       }
       return false;
+    }) ||
+    grab(`in (${MONTH})(?: (\\d{4}))?`, "date", (m) => {
+      const mo = monthIndex(m[1]);
+      // Some time this month could be any day of it. Better asked than guessed.
+      return (m[2] || mo !== parts(now).mo) && onDate(m[2] ? Number(m[2]) : null, mo, 1) && day !== null && day > now;
     }) ||
     grab("next week", "date", () => {
       day = addDays(now, 7);

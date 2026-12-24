@@ -145,3 +145,29 @@ describe("quick timers", () => {
   ])("%s", (text, title, seconds) => expect(parseTimer(text)).toEqual({ title, seconds }));
   it("wants a number", () => expect(parseTimer("tea")).toBeNull());
 });
+
+describe("several days at once, and months", () => {
+  const cases: [string, string, string, string][] = [
+    ["gym mon wed fri 7am", "gym", "Every Mon, Wed, Fri", "16 07:00"],
+    ["gym every mon wed fri 7am", "gym", "Every Mon, Wed, Fri", "16 07:00"],
+    ["gym on Tuesdays and Thursdays 6pm", "gym", "Every Tue, Thu", "15 18:00"],
+    ["gym tue/thu 6pm", "gym", "Every Tue, Thu", "15 18:00"],
+    ["standup mon-fri 9:30am", "standup", "Weekdays", "14 09:30"],
+    ["standup Monday to Friday at 9:30", "standup", "Weekdays", "14 09:30"],
+    ["market every sat-sun 10am", "market", "Weekends", "19 10:00"],
+  ];
+  it.each(cases)("%s", (text, title, repeat, when) => {
+    const x = p(text);
+    expect(x.title).toBe(title);
+    expect(sayRepeat(x.repeat!, iso(x.at!), S(), NOW)).toBe(repeat);
+    expect(hm(x.at ?? 0)).toBe(when);
+  });
+  it("a trip from Friday to Sunday isn't every week", () => expect(p("cabin fri-sun").repeat).toBeNull());
+  it("one day is still one day", () => expect(p("report Friday 5pm").repeat).toBeNull());
+  it("some time in a month is its first", () => {
+    expect(new Date(p("renew passport in March").at ?? 0).toDateString()).toBe("Mon Mar 01 2027");
+    expect(p("renew passport in March").title).toBe("renew passport");
+    expect(new Date(p("move in june 2028").at ?? 0).toDateString()).toBe("Thu Jun 01 2028");
+    expect(p("party in december").at).toBeNull();
+  });
+});
