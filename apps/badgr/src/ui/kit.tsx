@@ -401,8 +401,13 @@ export function Fold({ open, children }: { open: boolean; children: ReactNode })
   const t = useTheme();
   const ms = t.motion.still ? 0 : t.motion.ms(170);
   const [shown, setShown] = useState(open);
+  /** Done opening: as tall as what's in it, whatever happens in there. */
+  const [settled, setSettled] = useState(open);
   const [tall, setTall] = useState(0);
   if (open && !shown) setShown(true);
+  if (open && !ms && !settled) setSettled(true);
+  if (!open && settled) setSettled(false);
+  /** -1: no height of its own. */
   const h = useSharedValue(open ? -1 : 0);
   const first = useRef(true);
   useEffect(() => {
@@ -410,33 +415,31 @@ export function Fold({ open, children }: { open: boolean; children: ReactNode })
       first.current = false;
       return undefined;
     }
-    if (!ms) {
-      h.set(open ? -1 : 0);
-      if (open) return undefined;
-      const id = setTimeout(() => setShown(false), 0);
-      return () => clearTimeout(id);
-    }
-    if (!open) {
-      h.set(tall);
-      h.set(withTiming(0, { duration: ms }));
-      const id = setTimeout(() => setShown(false), ms + 20);
-      return () => clearTimeout(id);
-    }
-    return undefined;
+    if (open) return undefined;
+    h.set(ms ? tall : 0);
+    if (ms) h.set(withTiming(0, { duration: ms }));
+    const id = setTimeout(() => setShown(false), ms ? ms + 20 : 0);
+    return () => clearTimeout(id);
     // `tall` is read, not watched: a measurement must not restart the animation.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, ms]);
   useEffect(() => {
-    if (!open || !tall || !ms || h.get() === -1) return;
+    if (!open || settled || !tall) return;
     h.set(withTiming(tall, { duration: ms }));
-    const id = setTimeout(() => h.set(-1), ms + 40);
+    const id = setTimeout(() => setSettled(true), ms + 40);
     return () => clearTimeout(id);
-  }, [open, tall, ms, h]);
+  }, [open, settled, tall, ms, h]);
+  useEffect(() => {
+    if (settled) h.set(-1);
+  }, [settled, h]);
   const style = useAnimatedStyle(() => (h.get() === -1 ? { height: 'auto', overflow: 'visible' } : { height: h.get(), overflow: 'hidden' }));
   if (!shown && !open) return null;
+  // While it opens, what's inside is out of the flow. On a phone anything in the flow of
+  // a box with no height gets no height either, and then there's nothing to open to.
+  const body = settled ? null : open ? styles.foldLoose : { height: tall };
   return (
     <Animated.View style={style}>
-      <View onLayout={(e) => setTall(e.nativeEvent.layout.height)} style={styles.foldBody}>{children}</View>
+      <View onLayout={(e) => setTall(e.nativeEvent.layout.height)} style={body}>{children}</View>
     </Animated.View>
   );
 }
@@ -475,5 +478,5 @@ const styles = StyleSheet.create({
   choiceText: { flex: 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: { paddingHorizontal: 13 },
-  foldBody: { position: 'relative' },
+  foldLoose: { position: 'absolute', top: 0, left: 0, right: 0 },
 });

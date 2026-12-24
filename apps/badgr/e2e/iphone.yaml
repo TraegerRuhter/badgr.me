@@ -55,10 +55,11 @@ appId: me.badgr.app
 - tapOn: { id: "ring-done" }
 - tapOn: "Reminders"
 - assertVisible: ".*Call the vet.*"
-# A box near the foot of a long sheet has to come up with the keyboard. The picture shows whether it did.
 # The row, whose name goes on after a comma. The line at the top ends in the same words.
 - tapOn: "Call the vet, .*"
+- extendedWaitUntil: { visible: "Edit", timeout: 10000 }
 - tapOn: "Edit"
+# A box near the foot of a long sheet has to come up with the keyboard. The picture shows whether it did.
 - scrollUntilVisible: { element: { id: "notes-rule" }, direction: DOWN, timeout: 30000 }
 - tapOn: { id: "notes-rule" }
 - scrollUntilVisible: { element: { id: "notes-box" }, direction: DOWN, timeout: 30000 }

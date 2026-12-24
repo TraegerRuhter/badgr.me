@@ -1,0 +1,124 @@
+# Every drawer, panel and page the app has, opened on an iPhone, with a picture of each.
+# A browser and a phone lay the same page out with different code, so what opens in one may not in the other.
+# Goes after iphone.yaml, on the same phone. A missing step doesn't stop the tour: the pictures tell.
+appId: me.badgr.app
+---
+- launchApp: { permissions: { notifications: allow, location: always } }
+- extendedWaitUntil: { visible: { id: "add" }, timeout: 90000 }
+- tapOn: { id: "ring-done", optional: true }
+
+# A row, its drawer, and what's in there.
+- tapOn: { text: "Reminders", optional: true }
+- tapOn: "Call the vet, .*"
+- extendedWaitUntil: { visible: "Edit", timeout: 10000 }
+- takeScreenshot: t01-drawer
+- tapOn: { text: "Snooze", optional: true }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: t02-snooze
+- tapOn: { text: "Back", optional: true }
+- tapOn: { text: "Call the vet, .*", optional: true }
+- swipe: { from: { text: "Call the vet, .*" }, direction: LEFT, duration: 500 }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: t03-swiped
+- tapOn: { text: "Notes", optional: true }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: t04-notes
+- tapOn: { id: "close", optional: true }
+- longPressOn: { text: "Call the vet, .*", optional: true }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: t05-picking
+- tapOn: { text: "Stop picking", optional: true }
+- tapOn: { text: "Search", optional: true }
+- inputText: "vet"
+- takeScreenshot: t06-search
+- tapOn: { text: "Stop searching", optional: true }
+
+# The editor, with its clock, its month and every line that opens.
+- tapOn: { text: "Call the vet, .*", optional: true }
+- tapOn: { text: "Edit", optional: true }
+- extendedWaitUntil: { visible: "Edit reminder", timeout: 10000, optional: true }
+- takeScreenshot: t10-editor
+- tapOn: { text: "Time, .* Change it", optional: true }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: t11-clock
+- tapOn: { text: "Date, .* Change it", optional: true }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: t12-month
+- tapOn: { text: "Date, .* Change it", optional: true }
+- swipe: { start: "50%,80%", end: "50%,35%", duration: 400 }
+- tapOn: { id: "more", optional: true }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: t13-more
+- swipe: { start: "50%,80%", end: "50%,30%", duration: 400 }
+- takeScreenshot: t14-more
+- tapOn: { text: "Repeat.*", optional: true }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: t15-repeat
+- tapOn: { id: "close", optional: true }
+- tapOn: { id: "close", optional: true }
+
+# Settings, all the way down, with a group open on each floor.
+- tapOn: { text: "Settings", optional: true }
+- takeScreenshot: t20-settings
+- scrollUntilVisible: { element: { id: "dig-2" }, direction: DOWN, timeout: 30000, optional: true }
+- tapOn: { id: "dig-2", optional: true }
+- waitForAnimationToEnd: { timeout: 2000 }
+- tapOn: { id: "group-2-look", optional: true }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: t21-second
+- scrollUntilVisible: { element: { id: "dig-3" }, direction: DOWN, timeout: 40000, optional: true }
+- tapOn: { id: "dig-3", optional: true }
+- waitForAnimationToEnd: { timeout: 2000 }
+- tapOn: { id: "group-3-look", optional: true }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: t22-third
+- scrollUntilVisible: { element: { id: "dig-4" }, direction: DOWN, timeout: 40000, optional: true }
+- tapOn: { id: "dig-4", optional: true }
+- scrollUntilVisible: { element: { id: "dig-5" }, direction: DOWN, timeout: 40000, optional: true }
+- tapOn: { id: "dig-5", optional: true }
+- scrollUntilVisible: { element: { text: "Back to the surface" }, direction: DOWN, timeout: 60000, optional: true }
+- takeScreenshot: t23-badger
+- tapOn: { text: "Back to the surface", optional: true }
+- waitForAnimationToEnd: { timeout: 3000 }
+
+# What the tools at the top of Settings open.
+- tapOn: { text: "Sync", optional: true }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: t30-sync
+- tapOn: { id: "close", optional: true }
+- tapOn: { text: "Backups", optional: true }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: t31-backups
+- tapOn: { id: "close", optional: true }
+- tapOn: { text: "Categories", optional: true }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: t32-categories
+- tapOn: { id: "close", optional: true }
+- tapOn: { text: "Help", optional: true }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: t33-help
+- tapOn: { id: "close", optional: true }
+
+# Timers: a row's drawer, and the editor.
+- tapOn: { text: "Timers", optional: true }
+- tapOn: { text: ".*1 min.*, .*Time’s up.*", optional: true }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: t40-timer
+- tapOn: { id: "add", optional: true }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: t41-new-timer
+- tapOn: { id: "close", optional: true }
+
+# By day, in the light coat, and on its side.
+- tapOn: { text: "Settings", optional: true }
+- tapOn: { text: "Light", optional: true }
+- tapOn: { text: "Reminders", optional: true }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: t50-light
+- setOrientation: LANDSCAPE_LEFT
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: t51-sideways
+- tapOn: { id: "add", optional: true }
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: t52-sideways-new
+- setOrientation: PORTRAIT
