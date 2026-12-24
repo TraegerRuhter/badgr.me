@@ -5,7 +5,7 @@ import { copyTimer, drop, runNow } from '../state/do';
 import { useNow } from '../state/clock';
 import { askMay } from '../state/may';
 import { use, useSettings } from '../state/store';
-import { act, open, say } from '../state/ui';
+import { act, open, say, setUi } from '../state/ui';
 import { Chips, Field, Key, Segments, Strip, Switch } from '../ui/kit';
 import { Count, Line, MelodyPicker, NotesBox, Rule } from '../ui/parts';
 import { Sheet } from '../ui/Sheet';
@@ -86,10 +86,12 @@ export function TimerEditor({ draft: from, base = from, isNew, onClose, under }:
   const ok = canStart(final);
   const save = () => {
     act(isNew ? `${title || sayTimer(final, s)} added` : `${title || 'Timer'} saved`, (d, n) => put(d, 'timers', rebase(base, final, d.timers.find((y) => y.id === final.id)), n));
+    if (isNew) setUi({ query: null });
     onClose();
   };
   const go = () => {
     runNow(final, base);
+    if (isNew) setUi({ query: null });
     onClose();
     void askMay();
   };

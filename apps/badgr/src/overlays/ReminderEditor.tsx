@@ -10,7 +10,7 @@ import { copyReminder, done, drop, undone } from '../state/do';
 import { useNow } from '../state/clock';
 import { askMay } from '../state/may';
 import { commit, use, useSettings } from '../state/store';
-import { act, addPlace, open, say } from '../state/ui';
+import { act, addPlace, open, say, setUi } from '../state/ui';
 import { Chips, Field, Fold, IconKey, Key, Segments, Strip, Switch } from '../ui/kit';
 import { Count, Line, MelodyPicker, Minutes, NotesBox, Rule } from '../ui/parts';
 import { Sheet, Tight } from '../ui/Sheet';
@@ -154,6 +154,8 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
     if (!canSave || lost) return;
     const at = fireTime(final);
     act(isNew ? (at !== null && at > now ? `${title}: ${sayWhen(at, now, s)}` : `“${title}” added`) : `“${title}” saved`, keep);
+    // Added while looking at what's done, or at a search: back to where it now is.
+    if (isNew) setUi({ showDone: false, query: null });
     onClose();
     // Asked now, when it's plain why, and never before there's something to ring about.
     void askMay();

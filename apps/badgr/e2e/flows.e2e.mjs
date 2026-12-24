@@ -505,3 +505,19 @@ test('beside the list, the next thing you open takes the place of the last, unle
   assert.equal(await open.count(), 1);
   assert.equal(await page.getByLabel('Title').inputValue(), 'Half a thou');
 });
+
+test('something added while looking at what is done, or searching, is there to see', async ({ engine, onEnd }) => {
+  const { page } = await start({ engine, now, onEnd });
+  await page.getByRole('tab', { name: 'Done' }).click();
+  await add(page);
+  await page.getByLabel('Title').fill('Buy stamps in 5 min');
+  await page.getByTestId('save').click();
+  await button(page, /^Buy stamps/).waitFor();
+  await button(page, 'Search').click();
+  await page.getByRole('textbox', { name: 'Search' }).fill('laundry');
+  await until('only the laundry', async () => (await button(page, /^Buy stamps/).count()) === 0);
+  await add(page);
+  await page.getByLabel('Title').fill('Buy envelopes in 5 min');
+  await page.getByTestId('save').click();
+  await button(page, /^Buy envelopes/).waitFor();
+});
