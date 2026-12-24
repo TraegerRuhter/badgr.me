@@ -229,6 +229,7 @@ function Hours({ at, onChange, onLive, follow, id, past }: RulerProps) {
   const clamp = useCallback((x: number) => Math.min(hi, Math.max(at < lo ? Math.min(at, lo) : lo, x)), [hi, lo, at]);
   const live = useRef(onLive);
   const change = useRef(onChange);
+  const felt = useRef(0);
   useEffect(() => {
     live.current = onLive;
     change.current = onChange;
@@ -236,7 +237,11 @@ function Hours({ at, onChange, onLive, follow, id, past }: RulerProps) {
   const step = useCallback((offset: number, tile: number, held: boolean) => {
     setMid(tile);
     if (!held) return;
-    feel('tick');
+    // Flung, the lines go by faster than a finger can feel them one by one.
+    if (Date.now() - felt.current > 55) {
+      felt.current = Date.now();
+      feel('tick');
+    }
     live.current(clamp(snapTime(origin + offset)));
   }, [origin, clamp]);
   useAnimatedReaction(

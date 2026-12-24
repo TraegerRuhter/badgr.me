@@ -49,7 +49,7 @@ export function snooze(ids: readonly string[], until?: number): void {
   if (!first) return;
   const at = (r: Reminder, t: number) => until ?? t + snoozeMinutes(r, s) * MIN;
   const when = at(first, now);
-  const label = `${ids.length > 1 ? many(ids.length, 'reminder') : name(first)} snoozed ${when - now < 12 * 60 * MIN ? `for ${sayDuration((when - now) / MIN)}` : `until ${sayWhen(when, now, s)}`}`;
+  const label = `${ids.length > 1 ? many(ids.length, 'reminder') : name(first)} snoozed ${when - now < 12 * 60 * MIN ? `for ${sayDuration(Math.max(1, Math.round((when - now) / MIN)))}` : `until ${sayWhen(when, now, s)}`}`;
   act(label, (d, t) => ids.reduce((doc, id) => edit(doc, 'reminders', id, (r) => (r.completedAt ? r : snoozeUntil(r, at(r, t))), t), d));
   ids.forEach((id) => void askAi(id));
 }

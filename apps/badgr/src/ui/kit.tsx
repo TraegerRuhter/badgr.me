@@ -442,7 +442,7 @@ const styles = StyleSheet.create({
   iconKey: { width: HIT, height: HIT, paddingHorizontal: 0, paddingVertical: 0, flexGrow: 0 },
   frame: { borderWidth: 1, overflow: 'hidden' },
   flush: { borderTopWidth: 1, borderBottomWidth: 1 },
-  stripRow: { flexDirection: 'row' },
+  stripRow: { flexDirection: 'row', flexGrow: 1 },
   stripCell: { flexBasis: 0, flexShrink: 1, minWidth: 0 },
   segment: { minHeight: 46 },
   stepper: { flexDirection: 'row', alignItems: 'stretch', minHeight: HIT, borderWidth: 1, overflow: 'hidden' },

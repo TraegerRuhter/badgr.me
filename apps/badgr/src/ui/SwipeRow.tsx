@@ -1,6 +1,6 @@
 /** Slide a row sideways. Nothing happens until you let go, so you can always change your mind. */
-import { useEffect, useState, type ReactNode } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Platform, Pressable, StyleSheet, View, useWindowDimensions, type HostInstance } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -9,7 +9,7 @@ import { feel } from '../device/feel';
 import { useSettings } from '../state/store';
 import { Icon } from './Icon';
 import type { IconName } from './icons';
-import { Key, useSpring } from './kit';
+import { Key, Strip, useSpring } from './kit';
 import { T, useTheme } from './theme';
 
 export interface RowButton {
@@ -28,6 +28,7 @@ const FACE: Record<Exclude<SwipeAction, 'buttons' | 'none'>, { icon: IconName; l
   delete: { icon: 'trash', label: 'Delete' },
 };
 const WIDE = 60;
+const WEB = Platform.OS === 'web';
 
 export function SwipeRow({ children, act, buttons, disabled, only }: { children: ReactNode; act: (a: SwipeAction) => void; buttons: RowButton[]; disabled?: boolean; only?: readonly SwipeAction[] }) {
   const t = useTheme();
@@ -42,7 +43,13 @@ export function SwipeRow({ children, act, buttons, disabled, only }: { children:
   const past = useSharedValue(false);
   const [open, setOpen] = useState(false);
   const spring = useSpring();
-  const full = buttons.length * WIDE + 8;
+  const full = buttons.length * WIDE;
+  const row = useRef<HostInstance>(null);
+  /** Pulled sideways: a browser still calls letting go of it a click. */
+  const pulled = useRef(false);
+  const pull = () => {
+    pulled.current = true;
+  };
   const off = disabled || (right === 'none' && left === 'none');
 
   const settle = (to: number) => {
@@ -59,6 +66,22 @@ export function SwipeRow({ children, act, buttons, disabled, only }: { children:
     settle(0);
     if (a !== 'none') act(a);
   };
+  useEffect(() => {
+    const el = WEB ? (row.current as unknown as HTMLElement | null) : null;
+    const down = () => {
+      pulled.current = false;
+    };
+    const click = (e: Event) => {
+      if (pulled.current) e.stopPropagation();
+      pulled.current = false;
+    };
+    el?.addEventListener('pointerdown', down, true);
+    el?.addEventListener('click', click, true);
+    return () => {
+      el?.removeEventListener('pointerdown', down, true);
+      el?.removeEventListener('click', click, true);
+    };
+  }, [off]);
   if (disabled && open) setOpen(false);
   useEffect(() => {
     if (!disabled) return;
@@ -70,6 +93,10 @@ export function SwipeRow({ children, act, buttons, disabled, only }: { children:
     enabled: !off,
     activeOffsetX: [-14, 14],
     failOffsetY: [-12, 12],
+    onActivate: () => {
+      'worklet';
+      scheduleOnRN(pull);
+    },
     onUpdate: (e) => {
       'worklet';
       let to = base.get() + e.translationX;
@@ -105,10 +132,8 @@ export function SwipeRow({ children, act, buttons, disabled, only }: { children:
     if (a === 'none') return null;
     if (a === 'buttons') {
       return (
-        <View style={[styles.buttons, side === 'right' ? { left: 4 } : { right: 4 }]} aria-hidden={!open}>
-          {open && buttons.map((b) => (
-            <Key key={b.label} label={b.label} stacked onPress={() => { settle(0); b.run(); }} tone={b.bad ? 'late' : 'key'} icon={b.icon} style={{ width: WIDE - 4 }} />
-          ))}
+        <View style={[styles.buttons, { width: full }, side === 'right' ? { left: 0 } : { right: 0 }]} aria-hidden={!open}>
+          {open && <Strip style={styles.fill}>{buttons.map((b) => <Key key={b.label} label={b.label} stacked onPress={() => { settle(0); b.run(); }} tone={b.bad ? 'late' : 'key'} icon={b.icon} />)}</Strip>}
         </View>
       );
     }
@@ -126,13 +151,17 @@ export function SwipeRow({ children, act, buttons, disabled, only }: { children:
       <Animated.View style={[StyleSheet.absoluteFill, showRight]} pointerEvents={open ? 'box-none' : 'none'}>{under(right, 'right')}</Animated.View>
       <Animated.View style={[StyleSheet.absoluteFill, showLeft]} pointerEvents={open ? 'box-none' : 'none'}>{under(left, 'left')}</Animated.View>
       <GestureDetector gesture={pan} touchAction="pan-y">
-        <Animated.View style={[{ backgroundColor: t.color.ground }, slide]}>{children}</Animated.View>
+        <Animated.View ref={row} style={[{ backgroundColor: t.color.ground }, slide]}>
+          {children}
+          {open && <Pressable accessible={false} aria-hidden tabIndex={-1} onPress={() => settle(0)} style={StyleSheet.absoluteFill} testID="put-back" />}
+        </Animated.View>
       </GestureDetector>
     </View>
   );
 }
 const styles = StyleSheet.create({
   box: { overflow: 'hidden' },
-  buttons: { position: 'absolute', top: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  buttons: { position: 'absolute', top: 0, bottom: 0, flexDirection: 'row' },
+  fill: { flex: 1 },
   hint: { position: 'absolute', top: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
 });

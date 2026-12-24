@@ -122,9 +122,20 @@ test('swiping: right finishes, a short pull does nothing, left shows buttons', a
   await pull(50);
   await page.waitForTimeout(400);
   assert.equal((await byTitle(page, 'Drink some water')).dueAt, due, 'a short pull did something');
+  // Letting go of the mouse is a click as well, and that must not open the row.
+  assert.equal(await row.getAttribute('aria-expanded'), 'false', 'a pull opened it');
   await pull(-220);
   await page.waitForTimeout(500);
-  await button(page, 'Snooze', { exact: true }).first().click();
+  assert.equal(await row.getAttribute('aria-expanded'), 'false', 'a pull opened it');
+  // A tap anywhere on it puts it back.
+  await page.getByTestId('put-back').click({ position: { x: 350, y: 20 } });
+  await until('put back', async () => (await button(page, 'Snooze', { exact: true }).count()) === 0);
+  assert.equal(await row.getAttribute('aria-expanded'), 'false', 'putting it back opened it');
+  await page.waitForTimeout(400);
+  await pull(-220);
+  await page.waitForTimeout(500);
+  assert.equal(await button(page, 'Snooze', { exact: true }).count(), 1);
+  await button(page, 'Snooze', { exact: true }).click();
   await until('snoozed by button', async () => (await byTitle(page, 'Drink some water')).snoozedUntil);
   await page.waitForTimeout(500);
   await pull(230);

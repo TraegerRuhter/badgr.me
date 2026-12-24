@@ -1,6 +1,6 @@
 /** Every date, duration and description the app shows. One formatter each, so two screens can't disagree. */
 import { fireTime, roundTimes } from "./actions";
-import { itemAlerts, take, type NagPlan } from "./engine";
+import { itemAlerts, take, type Alert, type NagPlan } from "./engine";
 import type { HeadsUp, Reminder, Repeat, Rounds, Timer } from "./model";
 import type { Settings } from "./settings";
 import { HOUR, MIN, dayNumber, ms, parts } from "./time";
@@ -84,10 +84,11 @@ export function sayDayShort(t: number, now: number, s: Pick<Settings, "time.orde
 
 const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
-/** "9 min", "1 hr 30 min", "2 days 3 hr". At most two parts. */
+/** "9 min", "1 min 30 sec", "1 hr 30 min", "2 days 3 hr". At most two parts. */
 export function sayDuration(minutes: number): string {
   const total = Math.max(0, Math.round(minutes * 60));
   if (total < 60) return `${total} sec`;
+  if (total < 3_600 && total % 60) return `${Math.floor(total / 60)} min ${total % 60} sec`;
   const mins = Math.round(total / 60);
   if (mins < 60) return `${mins} min`;
   if (mins < 1440) {
@@ -122,7 +123,8 @@ export function sayAway(t: number, now: number, exact = false): string {
   }
   if (size < MIN) return gap > 0 ? "in under a minute" : "just now";
   const mins = gap > 0 ? Math.ceil(size / MIN) : Math.floor(size / MIN);
-  const rough = mins < 60 ? mins : mins < 1440 ? (mins < 600 ? mins : Math.round(mins / 60) * 60) : (gap > 0 ? Math.round(mins / 1440) : Math.floor(mins / 1440)) * 1440;
+  // Ahead, count the nights: what's under "Wednesday" on a Monday is in 2 days, whatever the hour.
+  const rough = mins < 60 ? mins : mins < 1440 ? (mins < 600 ? mins : Math.round(mins / 60) * 60) : (gap > 0 ? Math.max(1, dayNumber(t) - dayNumber(now)) : Math.floor(mins / 1440)) * 1440;
   return gap > 0 ? `in ${sayDuration(rough)}` : `${sayDuration(rough)} late`;
 }
 
@@ -238,6 +240,9 @@ export function preview(r: Reminder, s: Settings, now: number, show = 4): Previe
   const tail = more === "endless" ? " and on it goes" : more ? ` and ${more} more` : "";
   return { times, more, sentence: `Rings ${times.join(", ")}${tail}` };
 }
+
+/** What comes if you leave it: another badgr, or not until the next time round. Always with the day, if that isn't today. */
+export const sayNext = (a: Alert, now: number, s: Settings): string => `${a.kind === "nag" ? `${words(s).again} again` : "Next one"} ${sayThen(a.at, now, s)}`;
 
 /** Every round of the day, worded. */
 export function roundPreview(r: Reminder, s: Settings, now: number): string[] {

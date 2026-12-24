@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions, type HostInstance } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { alertText, appRules, clockParts, minuteOfDay, mood, nextAlert, ringOrder, ringRules, sayAway, sayDuration, sayTime, words } from '@alarmed/core';
+import { alertText, appRules, clockParts, minuteOfDay, mood, nextAlert, ringOrder, ringRules, sayAway, sayDuration, sayNext } from '@alarmed/core';
 import { feel } from '../device/feel';
 import { useModal } from '../device/modal';
 import { stop } from '../device/sound';
@@ -69,7 +69,7 @@ export function Ring() {
             <T weight="digits" size="huge" color={ink} numberOfLines={1} style={{ fontSize: big, lineHeight: big, flexShrink: 0 }}>{c.digits}<T weight="digits" size="title" color={ink}>{c.suffix ? ` ${c.suffix}` : ''}</T></T>
             <View style={styles.right}>
               {order.length > 1 && <T weight="label" color={ink}>1 of {order.length}</T>}
-              {next && <T size="head" weight="label" color={ink}>{words(s).again} again {sayTime(next.at, s)}</T>}
+              {next && <T size="head" weight="label" color={ink}>{sayNext(next, now, s)}</T>}
               {now - a.due >= 60_000 && <T size="small" weight="strong" color={ink}>{sayAway(a.due, now)}</T>}
             </View>
           </View>

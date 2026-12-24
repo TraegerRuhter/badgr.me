@@ -101,8 +101,10 @@ async function play({ engine, assert, onEnd, seed, device }) {
       await page.waitForTimeout(120);
       // React Native's own remark when the map keeps the start of a touch to itself.
       assert.deepEqual(errors.filter((e) => !/Cannot record touch/.test(e)), [], story());
-      const state = await page.evaluate(() => ({ raw: localStorage.getItem(`badgr.doc.${localStorage.getItem('badgr.head')}`), open: document.querySelectorAll('[role="dialog"]').length, depth: history.state?.depth ?? 0, dead: /Something broke|went wrong/i.test(document.body.innerText) }));
+      const state = await page.evaluate(() => ({ raw: localStorage.getItem(`badgr.doc.${localStorage.getItem('badgr.head')}`), open: document.querySelectorAll('[role="dialog"]').length, depth: history.state?.depth ?? 0, dead: /Something broke|went wrong/i.test(document.body.innerText), odd: /\bNaN\b|\bundefined\b|Infinity|Invalid Date|\[object|(?<!\p{L})null(?!\p{L})/u.exec(document.body.innerText)?.[0] ?? '', moved: [document.scrollingElement, document.body, document.getElementById('root')].map((e) => [e.scrollLeft, e.scrollTop]).flat().filter(Boolean).length }));
       assert.ok(!state.dead, `it fell over. ${story()}`);
+      assert.equal(state.odd, '', `it said something no person would. ${story()}`);
+      assert.equal(state.moved, 0, `the whole page moved. ${story()}`);
       assert.equal(state.depth, state.open, `Back would close the wrong number of things. ${story()}`);
       if (state.raw === given) continue;
       const doc = JSON.parse(state.raw);
