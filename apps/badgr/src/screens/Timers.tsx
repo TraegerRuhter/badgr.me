@@ -6,7 +6,7 @@ import {
 import { copyTimer, drop, moreTime, nextStep, playPause, quiet, rewind, runNow, shareItem } from '../state/do';
 import { useNow } from '../state/clock';
 import { get, use, useSettings } from '../state/store';
-import { addTimer, edit, open, useUi } from '../state/ui';
+import { page, useUi } from '../state/ui';
 import { feel } from '../device/feel';
 import { Badger } from '../ui/Badger';
 import { Icon } from '../ui/Icon';
@@ -75,12 +75,12 @@ const TimerRow = memo(function TimerRow({ timer, expanded, onExpand }: { timer: 
 
   const act = (a: SwipeAction) => {
     if (a === 'delete') drop('timers', [timer.id]);
-    if (a === 'edit') edit(timer.id);
-    if (a === 'notes') open({ kind: 'notes', id: timer.id, of: 'timers' });
+    if (a === 'edit') page.edit(timer.id);
+    if (a === 'notes') page.open({ kind: 'notes', id: timer.id, of: 'timers' });
     if (a === 'pause') playPause(timer.id);
   };
   const buttons: RowButton[] = [
-    { label: 'Notes', icon: 'note', run: () => open({ kind: 'notes', id: timer.id, of: 'timers' }) },
+    { label: 'Notes', icon: 'note', run: () => page.open({ kind: 'notes', id: timer.id, of: 'timers' }) },
     { label: 'Share', icon: 'share', run: () => void shareItem(timer.id) },
     { label: 'Copy', icon: 'copy', run: () => copyTimer(timer.id) },
     { label: 'Delete', icon: 'trash', bad: true, run: () => drop('timers', [timer.id]) },
@@ -118,8 +118,8 @@ const TimerRow = memo(function TimerRow({ timer, expanded, onExpand }: { timer: 
               <Key label="Reset" onPress={() => rewind(timer.id)} disabled={v.state === 'ready'} />
             </Strip>
             <Strip>
-              <Key label="Edit" icon="pencil" stacked onPress={() => edit(timer.id)} />
-              <Key label="Notes" icon="note" stacked onPress={() => open({ kind: 'notes', id: timer.id, of: 'timers' })} />
+              <Key label="Edit" icon="pencil" stacked onPress={() => page.edit(timer.id)} />
+              <Key label="Notes" icon="note" stacked onPress={() => page.open({ kind: 'notes', id: timer.id, of: 'timers' })} />
               <Key label="Copy" icon="copy" stacked onPress={() => copyTimer(timer.id)} />
               <Key label="Share" icon="share" stacked onPress={() => void shareItem(timer.id)} />
               <Key label="Delete" icon="trash" stacked onPress={() => drop('timers', [timer.id])} />
@@ -189,7 +189,7 @@ export function Timers() {
             {t.face && !query && <Badger size={112} />}
             <T size="title" weight="label">{query ? `Nothing matches “${query}”.` : 'Nothing on the clock.'}</T>
             {!query && <T ink="quiet">Tap a number up there to start one, or build a queue for a workout or a recipe.</T>}
-            {!query && <Key label="Build a queue" icon="queue" onPress={() => addTimer({ kind: 'queue' })} style={{ alignSelf: 'flex-start', marginTop: 8 }} />}
+            {!query && <Key label="Build a queue" icon="queue" onPress={() => page.addTimer({ kind: 'queue' })} style={{ alignSelf: 'flex-start', marginTop: 8 }} />}
           </View>
         )}
       </ScrollView>

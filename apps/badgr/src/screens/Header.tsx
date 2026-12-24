@@ -4,7 +4,7 @@ import { clockParts, glance, isLive, isOpen, minuteOfDay, sayThen, viewTimer, ty
 import { useNow } from '../state/clock';
 import { useMay } from '../state/may';
 import { setting, use, useSettings } from '../state/store';
-import { open, setUi, useUi, type Tab } from '../state/ui';
+import { page, setUi, type Tab, useUi } from '../state/ui';
 import { Badger } from '../ui/Badger';
 import { Icon } from '../ui/Icon';
 import type { IconName } from '../ui/icons';
@@ -95,10 +95,10 @@ function Notice() {
   const has = use((x) => x.doc.reminders.some(isOpen) || x.doc.timers.some(isLive));
   const missed = useUi((u) => u.missed.length);
   const may = useMay();
-  if (unsaved) return <Strip icon="warning" bad text="There's no room to save. Your last change isn't stored." label="Fix it" onPress={() => open({ kind: 'backups' })} />;
+  if (unsaved) return <Strip icon="warning" bad text="There's no room to save. Your last change isn't stored." label="Fix it" onPress={() => page.open({ kind: 'backups' })} />;
   if (s['alerts.paused']) return <Strip icon="mute" bad text="Everything is paused. Nothing will ring." label="Turn it on" onPress={() => setting('alerts.paused', false)} />;
-  if (missed) return <Strip icon="bell" text={`${missed} went off while badgr.me was closed.`} label="See" onPress={() => open({ kind: 'missed' })} />;
-  if (has && may !== null && may !== 'yes') return <Strip icon="bell" bad={may === 'no'} text={may === 'ask' ? "badgr.me isn't allowed to notify you yet." : "Notifications are blocked, so it only rings while it's open."} label="Fix it" onPress={() => open({ kind: 'checkup' })} />;
+  if (missed) return <Strip icon="bell" text={`${missed} went off while badgr.me was closed.`} label="See" onPress={() => page.open({ kind: 'missed' })} />;
+  if (has && may !== null && may !== 'yes') return <Strip icon="bell" bad={may === 'no'} text={may === 'ask' ? "badgr.me isn't allowed to notify you yet." : "Notifications are blocked, so it only rings while it's open."} label="Fix it" onPress={() => page.open({ kind: 'checkup' })} />;
   return null;
 }
 function Strip({ icon, text, label, onPress, bad }: { icon: IconName; text: string; label: string; onPress: () => void; bad?: boolean }) {

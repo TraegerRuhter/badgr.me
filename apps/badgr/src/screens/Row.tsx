@@ -2,7 +2,7 @@ import { memo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { appRules, ownColor, row as describe, sayShort, words, type Category, type Reminder, type SwipeAction } from '@alarmed/core';
 import { copyReminder, drop, pauseReminder, shareItem, shift, snooze, snoozeTomorrow, undone } from '../state/do';
-import { edit, open, setUi } from '../state/ui';
+import { page, setUi } from '../state/ui';
 import { useSettings } from '../state/store';
 import { feel } from '../device/feel';
 import { Icon } from '../ui/Icon';
@@ -29,7 +29,7 @@ export interface RowProps {
   place?: { trigger: 'arrive' | 'leave'; fired: boolean };
 }
 
-export const openNotes = (id: string): void => open({ kind: 'notes', id, of: 'reminders' });
+export const openNotes = (id: string): void => page.open({ kind: 'notes', id, of: 'reminders' });
 
 function Nudge({ label, say, onPress }: { label: string; say: string; onPress: () => void }) {
   const hold = useHold(onPress);
@@ -44,7 +44,7 @@ function Drawer({ r }: { r: Reminder }) {
   if (snoozing) {
     return (
       <View style={styles.drawer}>
-        <SnoozeGrid r={r} onPick={(at, usual) => snooze([r.id], usual ? undefined : at)} />
+        <SnoozeGrid r={r} onPick={(at, usual) => { setSnoozing(false); snooze([r.id], usual ? undefined : at); }} />
         <Key label="Back" icon="back" tone="plain" onPress={() => setSnoozing(false)} style={{ alignSelf: 'flex-start', marginLeft: -10 }} />
       </View>
     );
@@ -57,12 +57,12 @@ function Drawer({ r }: { r: Reminder }) {
             ...nudges.map((m, i) => (
               <Nudge key={`${dir}${m}${i}`} label={`${dir < 0 ? '−' : '+'}${sayShort(m)}`} say={`${dir < 0 ? '−' : '+'}${sayShort(m)}, ${dir < 0 ? 'earlier' : 'later'}`} onPress={() => shift([r.id], dir * m)} />
             )),
-            dir < 0 ? <Key key="edit" label="Edit" onPress={() => edit(r.id)} /> : <Key key="notes" label="Notes" onPress={() => openNotes(r.id)} />,
+            dir < 0 ? <Key key="edit" label="Edit" onPress={() => page.edit(r.id)} /> : <Key key="notes" label="Notes" onPress={() => openNotes(r.id)} />,
           ])}
         </Strip>
       )}
       <Strip>
-        {r.place && <Key label="Edit" icon="pencil" stacked onPress={() => edit(r.id)} />}
+        {r.place && <Key label="Edit" icon="pencil" stacked onPress={() => page.edit(r.id)} />}
         {r.place && <Key label="Notes" icon="note" stacked onPress={() => openNotes(r.id)} />}
         <Key label={w.snooze === 'Snooze' ? 'Snooze' : 'Later'} icon="snooze" stacked onPress={() => setSnoozing(true)} />
         <Key label={r.pausedAt ? 'Resume' : 'Pause'} icon={r.pausedAt ? 'play' : 'pause'} stacked onPress={() => pauseReminder([r.id])} />
@@ -89,7 +89,7 @@ export const Row = memo(function Row({ r, now, categories, expanded, onExpand, p
       case 'done': return onDone(r);
       case 'snooze': return snooze([r.id]);
       case 'tomorrow': return snoozeTomorrow(r.id);
-      case 'edit': return edit(r.id);
+      case 'edit': return page.edit(r.id);
       case 'notes': return openNotes(r.id);
       case 'pause': return pauseReminder([r.id]);
       case 'delete': return drop('reminders', [r.id]);
@@ -107,7 +107,7 @@ export const Row = memo(function Row({ r, now, categories, expanded, onExpand, p
   const press = () => {
     if (leaving) return undefined;
     if (picked !== null) return togglePick(r.id);
-    if (finished) return edit(r.id);
+    if (finished) return page.edit(r.id);
     feel('tap');
     onExpand(expanded ? null : r.id);
   };

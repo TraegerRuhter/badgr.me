@@ -68,7 +68,7 @@ export function Move({ onClose, under }: { onClose: () => void; under: boolean }
     </View>
   );
   return (
-    <Sheet title="Move" onClose={onClose} under={under} short>
+    <Sheet title="Move" half onClose={onClose} under={under} short>
       {able ? (
         <View style={{ gap: 18 }}>
           {trouble ? <T ink="late" role="alert">{trouble}</T> : null}

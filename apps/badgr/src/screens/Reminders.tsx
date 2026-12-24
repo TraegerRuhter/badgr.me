@@ -4,7 +4,7 @@ import { SEC, finished, remove, sections, type Mark as OnTape, type Reminder } f
 import { done } from '../state/do';
 import { useNow } from '../state/clock';
 import { use, useSettings } from '../state/store';
-import { act, addReminder, goTab, open, toggleFold, useFolded, useUi } from '../state/ui';
+import { act, goTab, page, toggleFold, useFolded, useUi } from '../state/ui';
 import { Badger } from '../ui/Badger';
 import { Icon } from '../ui/Icon';
 import { Key, Mark, Strip } from '../ui/kit';
@@ -173,11 +173,11 @@ function Empty({ query, done: isDone }: { query: string; done: boolean }) {
           <View style={{ marginTop: 18, gap: 8 }}>
             <T weight="label" ink="quiet">Say it any way you like:</T>
             <Strip cols={1}>
-              {TRY.map((x) => <Key key={x} label={x} say={`Start with: ${x}`} onPress={() => addReminder({ title: x })} style={styles.example}><T weight="label" style={styles.fill}>{x}</T><Icon name="plus" size={18} color={t.color.accent} /></Key>)}
+              {TRY.map((x) => <Key key={x} label={x} say={`Start with: ${x}`} onPress={() => page.addReminder({ title: x })} style={styles.example}><T weight="label" style={styles.fill}>{x}</T><Icon name="plus" size={18} color={t.color.accent} /></Key>)}
             </Strip>
           </View>
         )}
-        {!query && !isDone && <Key label="Bring mine from another device" icon="arrive" tone="plain" size="small" onPress={() => open({ kind: 'move' })} style={{ alignSelf: 'flex-start', marginLeft: -12, marginTop: 8 }} />}
+        {!query && !isDone && <Key label="Bring mine from another device" icon="arrive" tone="plain" size="small" onPress={() => page.open({ kind: 'move' })} style={{ alignSelf: 'flex-start', marginLeft: -12, marginTop: 8 }} />}
       </View>
     </View>
   );

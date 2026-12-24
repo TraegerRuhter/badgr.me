@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { DAY, clockParts, minuteOfDay, nextAlert, sayAway, sayDay, sayDayShort, words, type Alert, type Settings } from '@alarmed/core';
 import { useNow } from '../state/clock';
 import { use, useSettings } from '../state/store';
-import { edit, goTab } from '../state/ui';
+import { goTab, page } from '../state/ui';
 import { T, useTheme } from '../ui/theme';
 
 const what = (a: Alert, s: Settings): string =>
@@ -29,7 +29,7 @@ export function Board() {
   const says = (at: number, title: string) => `Rings ${sayDay(at, now, s)} ${clockParts(minuteOfDay(at), s).digits} ${clockParts(minuteOfDay(at), s).suffix}, ${title}`;
   const go = (a: Alert) => () => {
     goTab(a.type === 'timer' ? 'timers' : 'reminders');
-    edit(a.itemId);
+    page.edit(a.itemId);
   };
   const [first, ...rest] = rows;
   const rowTime = Math.min(t.type.time * 1.15, 36);

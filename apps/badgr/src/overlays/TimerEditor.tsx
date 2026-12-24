@@ -6,7 +6,7 @@ import { useNow } from '../state/clock';
 import { askMay } from '../state/may';
 import { use, useSettings } from '../state/store';
 import { act, open, say } from '../state/ui';
-import { Chips, Field, IconKey, Key, Segments, Strip, Switch } from '../ui/kit';
+import { Chips, Field, Key, Segments, Strip, Switch } from '../ui/kit';
 import { Count, Line, MelodyPicker, NotesBox, Rule } from '../ui/parts';
 import { Sheet } from '../ui/Sheet';
 import { T, useTheme } from '../ui/theme';
@@ -93,16 +93,17 @@ export function TimerEditor({ draft: from, base = from, isNew, onClose, under }:
     onClose();
     void askMay();
   };
+  const half = !isNew || text.trim() || x.steps.length ? JSON.stringify(final) !== JSON.stringify(base) : false;
   const leave = () => {
-    const changed = !isNew || text.trim() || x.steps.length ? JSON.stringify(final) !== JSON.stringify(base) : false;
     onClose();
-    if (changed) say(isNew ? 'Thrown away.' : 'Changes thrown away.', { action: { label: 'Bring it back', run: () => open({ kind: 'timer', isNew, base, draft: final }) } });
+    if (half) say(isNew ? 'Thrown away.' : 'Changes thrown away.', { action: { label: 'Bring it back', run: () => open({ kind: 'timer', isNew, base, draft: final }) } });
   };
   return (
     <Sheet
       title={isNew ? 'New timer' : 'Edit timer'}
       onClose={leave}
       under={under}
+      half={half}
       footer={(small) => (
         <>
           <Key label="Save" size={small ? 'body' : 'head'} disabled={!ok} onPress={save} style={small ? undefined : styles.foot} testID="save" />
@@ -136,17 +137,17 @@ export function TimerEditor({ draft: from, base = from, isNew, onClose, under }:
                 {step === q.id && (
                   <View style={{ gap: 8, paddingVertical: 8 }}>
                     <DigitPad seconds={q.seconds} onChange={(n) => steps((l) => l.map((y) => (y.id === q.id ? { ...y, seconds: n } : y)))} />
-                    <View style={styles.step}>
-                      <Key label="Up" icon="up" size="small" disabled={i === 0} onPress={() => steps((l) => swap(l, i, i - 1))} style={{ flex: 1 }} />
-                      <Key label="Down" icon="chevron" size="small" disabled={i === x.steps.length - 1} onPress={() => steps((l) => swap(l, i, i + 1))} style={{ flex: 1 }} />
-                      <Key label="Copy" icon="copy" size="small" onPress={() => steps((l) => [...l.slice(0, i + 1), { ...q, id: uid() }, ...l.slice(i + 1)])} style={{ flex: 1 }} />
-                      <IconKey icon="trash" label={`Remove step ${i + 1}`} color={t.color.late} onPress={() => steps((l) => l.filter((y) => y.id !== q.id))} />
-                    </View>
+                    <Strip>
+                      <Key label="Up" icon="up" size="small" disabled={i === 0} onPress={() => steps((l) => swap(l, i, i - 1))} />
+                      <Key label="Down" icon="chevron" size="small" disabled={i === x.steps.length - 1} onPress={() => steps((l) => swap(l, i, i + 1))} />
+                      <Key label="Copy" icon="copy" size="small" onPress={() => steps((l) => [...l.slice(0, i + 1), { ...q, id: uid() }, ...l.slice(i + 1)])} />
+                      <Key label={`Remove step ${i + 1}`} icon="trash" hideLabel tone="late" onPress={() => steps((l) => l.filter((y) => y.id !== q.id))} />
+                    </Strip>
                   </View>
                 )}
               </View>
             ))}
-            <Key label="Add a step" icon="plus" onPress={() => { const id = uid(); steps((l) => [...l, { id, title: '', seconds: l[l.length - 1]?.seconds ?? 60 }]); setStep(id); }} style={{ marginTop: 10 }} />
+            <Key label="Add a step" icon="plus" onPress={() => { const id = uid(); steps((l) => [...l, { id, title: '', seconds: l[l.length - 1]?.seconds ?? 60 }]); setStep(id); }} style={{ marginTop: 10, marginBottom: 8 }} />
             <Line label="Roll into the next step" help="Off: it waits for you between steps."><Switch label="Roll into the next step" value={x.handsFree} onChange={(handsFree) => set({ handsFree })} /></Line>
           </View>
         )}
@@ -167,10 +168,10 @@ export function TimerEditor({ draft: from, base = from, isNew, onClose, under }:
         </Rule>
       </View>
       {!isNew && (
-        <View style={[styles.step, { marginTop: 18 }]}>
-          <Key label="Copy" icon="copy" onPress={() => { onClose(); copyTimer(final); }} style={{ flex: 1 }} />
-          <Key label="Delete" icon="trash" tone="late" onPress={() => { drop('timers', [x.id]); onClose(); }} style={{ flex: 1 }} />
-        </View>
+        <Strip style={{ marginTop: 18 }}>
+          <Key label="Copy" icon="copy" onPress={() => { onClose(); copyTimer(final); }} />
+          <Key label="Delete" icon="trash" tone="late" onPress={() => { drop('timers', [x.id]); onClose(); }} />
+        </Strip>
       )}
     </Sheet>
   );

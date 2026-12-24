@@ -6,7 +6,7 @@ import { useNow } from '../state/clock';
 import { backUp, backups, dropBackup, parseBackup, readCopy, restore } from '../state/backups';
 import { get, use, useSettings } from '../state/store';
 import { say, undoNow, useUi } from '../state/ui';
-import { IconKey, Key } from '../ui/kit';
+import { IconKey, Key, Strip } from '../ui/kit';
 import { Sheet } from '../ui/Sheet';
 import { T, useTheme } from '../ui/theme';
 
@@ -58,10 +58,10 @@ export function Backups({ onClose, under }: { onClose: () => void; under: boolea
   }
   return (
     <Sheet title="Backups" onClose={onClose} under={under} short footer={<Key label="Back up now" tone="accent" onPress={() => void backUp(false).then((ok) => say(ok ? 'Backed up.' : 'No room to keep another copy.', { bad: !ok }))} style={{ flex: 1 }} testID="backup-now" />}>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Key label="Save a file" icon="share" onPress={() => void out()} style={{ flex: 1 }} />
-        <Key label="Open a file" icon="arrive" onPress={() => void pick()} style={{ flex: 1 }} />
-      </View>
+      <Strip>
+        <Key label="Save a file" icon="share" onPress={() => void out()} />
+        <Key label="Open a file" icon="arrive" onPress={() => void pick()} />
+      </Strip>
       <T size="small" ink="quiet" style={{ marginTop: 6 }}>Alarmed backups open here too.</T>
       {trouble ? <T ink="late" role="alert" style={{ marginTop: 8 }}>{trouble}</T> : null}
       <View style={{ marginTop: 14 }}>

@@ -8,7 +8,7 @@ import { kv } from '../device/disk';
 import { kept } from '../device/kept';
 import { play } from '../device/sound';
 import { shareText } from '../device/files';
-import { act, open, say } from './ui';
+import { act, page, say } from './ui';
 import { commit, get } from './store';
 
 const name = (x: { title: string }): string => (x.title ? `“${x.title.length > 32 ? `${x.title.slice(0, 30).trimEnd()}…` : x.title}”` : 'It');
@@ -88,7 +88,7 @@ export function copyReminder(from: string | Reminder): void {
   const r = typeof from === 'string' ? find(from) : from;
   if (!r) return;
   const now = Date.now();
-  open({ kind: 'reminder', isNew: true, draft: { ...r, ...stamp(now), completedAt: null, snoozedUntil: null, snoozes: 0, doneCount: 0, source: null, place: r.place ? { ...r.place, firedAt: null } : null } });
+  page.open({ kind: 'reminder', isNew: true, draft: { ...r, ...stamp(now), completedAt: null, snoozedUntil: null, snoozes: 0, doneCount: 0, source: null, place: r.place ? { ...r.place, firedAt: null } : null } });
 }
 
 export async function shareItem(id: string): Promise<void> {
@@ -188,5 +188,5 @@ export function runNow(draft: Timer, from: Timer = draft): void {
 }
 export function copyTimer(from: string | Timer): void {
   const t = typeof from === 'string' ? findTimer(from) : from;
-  if (t) open({ kind: 'timer', isNew: true, draft: { ...t, ...stamp(Date.now()), steps: t.steps.map((x) => ({ ...x, id: uid() })), run: { startedAt: null, bankedMs: 0, addedMs: 0, gate: null, ackAt: null } } });
+  if (t) page.open({ kind: 'timer', isNew: true, draft: { ...t, ...stamp(Date.now()), steps: t.steps.map((x) => ({ ...x, id: uid() })), run: { startedAt: null, bankedMs: 0, addedMs: 0, gate: null, ackAt: null } } });
 }

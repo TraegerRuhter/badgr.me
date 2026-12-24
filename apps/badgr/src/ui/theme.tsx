@@ -3,6 +3,7 @@ import { Platform, StyleSheet, Text, useColorScheme, useWindowDimensions, type T
 import { theme, type Palette, type Theme } from '@alarmed/core';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSettings } from '../state/store';
+import { BESIDE } from '../state/ui';
 import { useTextScale } from '../device/textScale';
 
 const Ctx = createContext<Theme | null>(null);
@@ -86,5 +87,5 @@ export function useVast(): boolean {
 }
 /** Room for a panel beside the list. */
 export function useWide(): boolean {
-  return useWindowDimensions().width >= 1000;
+  return useWindowDimensions().width >= BESIDE;
 }

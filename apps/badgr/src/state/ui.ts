@@ -1,5 +1,6 @@
 /** What's on screen: the tab, what's open over it, messages, and anything ringing. None of it is saved. */
 import { useSyncExternalStore } from 'react';
+import { Dimensions } from 'react-native';
 import type { Alert, Place, Reminder, Timer } from '@alarmed/core';
 import { appRules, blankReminder, blankTimer, isLive, newPlaceRadius, stamp, uid } from '@alarmed/core';
 import { onBack, pushed, readTab, showTab } from '../device/history';
@@ -69,9 +70,17 @@ export function goTab(tab: Tab): void {
   setUi({ tab, picked: null, query: null });
 }
 
+/** From here up there's room for a panel beside the list, and the list stays in use while it's open. */
+export const BESIDE = 1000;
+/** Open with something in it that would be missed. */
+export const halfWritten = new Set<number>();
+let instead = false;
+
 let key = 0;
 export function open(o: Fresh): void {
-  setUi({ overlays: [...ui.overlays, { ...o, key: ++key } as Overlay] });
+  // Looked at one thing and then at another: the first gives way, unless you had started changing it.
+  const stay = instead ? ui.overlays.filter((x) => halfWritten.has(x.key)) : ui.overlays;
+  setUi({ overlays: [...stay, { ...o, key: ++key } as Overlay] });
   pushed(ui.overlays.length);
 }
 export function close(which?: number): void {
@@ -127,11 +136,18 @@ export function undoNow(id?: number): void {
 
 /* -------------------------------------------------------- opening things */
 
+/** Already writing a new one, and asked for a new one. */
+const already = (kind: Overlay['kind'], patch: object): boolean => {
+  const top = ui.overlays[ui.overlays.length - 1];
+  return instead && !Object.keys(patch).length && top?.kind === kind && 'isNew' in top && top.isNew && halfWritten.has(top.key);
+};
 export function addReminder(patch: Partial<Reminder> = {}, start?: 'notes' | 'place'): void {
+  if (already('reminder', patch)) return;
   const now = Date.now();
   open({ kind: 'reminder', isNew: true, draft: { ...blankReminder(now, store().s), ...patch }, start });
 }
 export function addTimer(patch: Partial<Timer> = {}): void {
+  if (already('timer', patch)) return;
   open({ kind: 'timer', isNew: true, draft: { ...blankTimer(Date.now(), store().s), ...patch } });
 }
 export function addPlace(then?: (id: string) => void): void {
@@ -146,6 +162,14 @@ export function edit(id: string): void {
   const t = doc.timers.find((x) => x.id === id && isLive(x));
   if (t) open({ kind: 'timer', isNew: false, draft: t });
 }
+
+/** The same, asked for from the page and not from inside something that's open. Beside a list, that's a change of subject. */
+const fromPage = <A extends unknown[]>(f: (...a: A) => void) => (...a: A): void => {
+  instead = Dimensions.get('window').width >= BESIDE;
+  f(...a);
+  instead = false;
+};
+export const page = { open: fromPage(open), edit: fromPage(edit), addReminder: fromPage(addReminder), addTimer: fromPage(addTimer), addPlace: fromPage(addPlace) };
 
 /** Which sections are folded shut, remembered. */
 const FOLDED = 'badgr.folded';

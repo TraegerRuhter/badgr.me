@@ -8,7 +8,7 @@ import { useNow } from '../state/clock';
 import { setting, useSettings } from '../state/store';
 import { say } from '../state/ui';
 import { boxFromServer, join, leaveVault, makeVault, newPassphrase, sealedFile, showCode, syncNow, takeSealed, useSync } from '../state/sync';
-import { Field, Key, Switch } from '../ui/kit';
+import { Field, Key, Switch, Strip } from '../ui/kit';
 import { Line, Rule } from '../ui/parts';
 import { SettingRow } from '../screens/SettingRow';
 import { Sheet } from '../ui/Sheet';
@@ -88,7 +88,7 @@ export function Sync({ onClose, under }: { onClose: () => void; under: boolean }
 
   if (step === 'code') {
     return (
-      <Sheet title="Write this down" onClose={() => { setSheet(''); setStep('start'); }} under={under} short footer={<Key label="I’ve written it down" tone="accent" onPress={() => { setSheet(''); setStep('start'); }} style={{ flex: 1, minHeight: 50 }} />}>
+      <Sheet title="Write this down" half onClose={() => { setSheet(''); setStep('start'); }} under={under} short footer={<Key label="I’ve written it down" tone="accent" onPress={() => { setSheet(''); setStep('start'); }} style={{ flex: 1, minHeight: 50 }} />}>
         <T>If you forget the passphrase, this opens the vault. Nothing else can, and nobody can send you a new one.</T>
         <View style={{ backgroundColor: t.color.key, borderRadius: t.radius.medium, padding: 16, marginVertical: 16 }}><T selectable size="head" weight="strong" testID="recovery" style={{ lineHeight: 28 }}>{sheet}</T></View>
         <Key label="Copy it" icon="copy" onPress={() => void copy(sheet).then((ok) => say(ok ? 'Copied. Paste it somewhere safe.' : 'Couldn’t copy. Write it by hand.'))} />
@@ -98,7 +98,7 @@ export function Sync({ onClose, under }: { onClose: () => void; under: boolean }
   if (step === 'new') {
     const weak = pass.length > 0 && pass.length < 10;
     return (
-      <Sheet title="Pick a passphrase" onClose={() => setStep('start')} under={under} short footer={<Key label={busy ? 'Making the lock…' : 'Make the vault'} tone="accent" disabled={busy || pass.length < 10 || pass !== again} onPress={() => void start()} style={{ flex: 1, minHeight: 50 }} testID="make-vault" />}>
+      <Sheet title="Pick a passphrase" half onClose={() => setStep('start')} under={under} short footer={<Key label={busy ? 'Making the lock…' : 'Make the vault'} tone="accent" disabled={busy || pass.length < 10 || pass !== again} onPress={() => void start()} style={{ flex: 1, minHeight: 50 }} testID="make-vault" />}>
         <View style={{ gap: 12 }}>
           <T>Four or five words that don’t belong together work well. You’ll type it once on each device.</T>
           <Field label="Passphrase" value={pass} onChangeText={setPass} secureTextEntry autoComplete="new-password" autoCapitalize="none" autoCorrect={false} placeholder="Passphrase" autoFocus />
@@ -111,7 +111,7 @@ export function Sync({ onClose, under }: { onClose: () => void; under: boolean }
   }
   if (step === 'join') {
     return (
-      <Sheet title="Join a vault" onClose={() => { setStep('start'); setBox(null); }} under={under} short footer={<Key label={busy ? 'Trying the lock…' : 'Join'} tone="accent" disabled={busy || !box || !pass} onPress={() => void enter()} style={{ flex: 1, minHeight: 50 }} testID="join-vault" />}>
+      <Sheet title="Join a vault" half onClose={() => { setStep('start'); setBox(null); }} under={under} short footer={<Key label={busy ? 'Trying the lock…' : 'Join'} tone="accent" disabled={busy || !box || !pass} onPress={() => void enter()} style={{ flex: 1, minHeight: 50 }} testID="join-vault" />}>
         <View style={{ gap: 12 }}>
           {home?.vaults.map((v) => (
             <Key key={v.id} label={`On your server, saved ${sayWhen(v.at, now, s)}`} icon="lock" on={box?.from === v.id ? true : undefined} onPress={() => void run(async () => setBox({ sealed: await boxFromServer(v.id), from: v.id }))} style={{ justifyContent: 'flex-start' }} />
@@ -150,10 +150,10 @@ export function Sync({ onClose, under }: { onClose: () => void; under: boolean }
         {sync.vault && (
           <>
             <Rule label="By file" value="No server needed" open={part === 'file'} onToggle={() => setPart(part === 'file' ? null : 'file')}>
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                <Key label="Save a file" icon="share" disabled={busy} onPress={() => void saveFile()} style={{ flex: 1 }} />
-                <Key label="Open a file" icon="arrive" disabled={busy} onPress={() => void openFile()} style={{ flex: 1 }} />
-              </View>
+              <Strip>
+                <Key label="Save a file" icon="share" disabled={busy} onPress={() => void saveFile()} />
+                <Key label="Open a file" icon="arrive" disabled={busy} onPress={() => void openFile()} />
+              </Strip>
             </Rule>
             <Rule label="Recovery code" value="Hidden" open={part === 'code'} onToggle={() => { setPart(part === 'code' ? null : 'code'); setPass(''); setTrouble(''); }}>
               <Field label="Passphrase" value={pass} onChangeText={setPass} secureTextEntry autoCapitalize="none" autoCorrect={false} placeholder="Passphrase" />

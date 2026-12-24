@@ -472,3 +472,36 @@ test('a sealed push rings with every page shut, and tapping it opens the right t
   if (seen) assert.deepEqual(seen, ['Call the vet back']);
   else console.log('    (this browser counts the page as visible, so the worker rightly stayed quiet)');
 }, 'chromium');
+
+test('beside the list, the next thing you open takes the place of the last, unless you had started on it', async ({ engine, assert, onEnd }) => {
+  const { page } = await start({ engine, now, onEnd, device: WIDE });
+  const open = page.getByRole('dialog', { includeHidden: true });
+  const edit = async (name) => {
+    await button(page, name).first().click();
+    // The last one's drawer has to shut first.
+    await until('one drawer', async () => (await button(page, 'Edit', { exact: true }).count()) === 1 && (await button(page, name).first().getAttribute('aria-expanded')) === 'true');
+    await page.waitForTimeout(250);
+    await button(page, 'Edit', { exact: true }).click();
+  };
+  await edit(/^Switch the laundry/);
+  await until('one open', async () => (await open.count()) === 1);
+  await edit(/^Pack lunches/);
+  await until('it is about lunches', async () => (await page.getByRole('dialog').getByLabel('Title').inputValue()) === 'Pack lunches');
+  assert.equal(await open.count(), 1, 'the laundry is still under it');
+  assert.equal(await page.evaluate(() => history.state?.depth), 1);
+  // Started on: it waits underneath.
+  await page.getByRole('dialog').getByLabel('Title').fill('Pack big lunches');
+  await edit(/^Drink some water/);
+  await until('both', async () => (await open.count()) === 2);
+  await page.keyboard.press('Escape');
+  await until('back to lunches', async () => (await page.getByRole('dialog').getByLabel('Title').inputValue()) === 'Pack big lunches');
+  await page.getByTestId('save').click();
+  await until('nothing open', async () => (await open.count()) === 0);
+  // A new one half written, and "new" pressed again: it's the one you're on.
+  await page.getByTestId('add').click();
+  await page.getByLabel('Title').fill('Half a thou');
+  await page.getByTestId('add').click();
+  await page.waitForTimeout(300);
+  assert.equal(await open.count(), 1);
+  assert.equal(await page.getByLabel('Title').inputValue(), 'Half a thou');
+});

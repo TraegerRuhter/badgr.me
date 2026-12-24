@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { paint, useKeys } from './device/modal';
 import { get, use, useSettings } from './state/store';
-import { act, addReminder, addTimer, getUi, goTab, open, setUi, undoNow, useFolded, useUi, type Tab } from './state/ui';
+import { act, getUi, goTab, page, setUi, undoNow, useFolded, useUi, type Tab } from './state/ui';
 import { edit as editRow, isLive, lateCount, sections, viewTimer } from '@alarmed/core';
 import { useNow } from './state/clock';
 import { done, drop, pauseReminder, shift, snooze } from './state/do';
@@ -33,9 +33,9 @@ const TABS: { id: Tab; label: string; icon: IconName; add: string }[] = [
 const PAGES: Record<Tab, () => React.JSX.Element> = { reminders: Reminders, places: Places, timers: Timers, settings: Settings };
 
 function add(tab: Tab): void {
-  if (tab === 'reminders') addReminder();
-  if (tab === 'places') addReminder({ dueAt: null, anchorAt: null, slotAt: null }, 'place');
-  if (tab === 'timers') addTimer();
+  if (tab === 'reminders') page.addReminder();
+  if (tab === 'places') page.addReminder({ dueAt: null, anchorAt: null, slotAt: null }, 'place');
+  if (tab === 'timers') page.addTimer();
 }
 
 export function Shell() {
@@ -73,7 +73,7 @@ export function Shell() {
       prevent();
       return setUi({ query: getUi().query ?? '' });
     }
-    if (key === '?') return open({ kind: 'help' });
+    if (key === '?') return page.open({ kind: 'help' });
     const i = Number(key) - 1;
     return TABS[i] ? goTab(TABS[i].id) : undefined;
   });

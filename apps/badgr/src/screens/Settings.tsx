@@ -7,7 +7,7 @@ import {
 } from '@alarmed/core';
 import { useNow } from '../state/clock';
 import { use, useSettings } from '../state/store';
-import { act, open, setUi, useUi, type Simple } from '../state/ui';
+import { act, page, setUi, type Simple, useUi } from '../state/ui';
 import { eraseAll } from '../state/erase';
 import { Badger } from '../ui/Badger';
 import { Icon } from '../ui/Icon';
@@ -75,7 +75,7 @@ export function Settings() {
           <>
             <Strip flush cols={4} label="Tools">
               {SHORTCUTS.filter((x) => !x.on || x.on === HERE).map((x) => (
-                <Key key={x.kind} label={x.kind === 'trash' && inTrash ? `Trash (${inTrash})` : x.label} icon={x.icon} stacked onPress={() => open({ kind: x.kind })} style={styles.tool} />
+                <Key key={x.kind} label={x.kind === 'trash' && inTrash ? `Trash (${inTrash})` : x.label} icon={x.icon} stacked onPress={() => page.open({ kind: x.kind })} style={styles.tool} />
               ))}
             </Strip>
             {LAYERS.filter((d) => d <= dug).map((d) => <Layer key={d} depth={d} last={d === dug} />)}
@@ -192,7 +192,7 @@ function Bottom({ onUp }: { onUp: () => void }) {
   return (
     <View style={{ backgroundColor: t.color.ground, flexGrow: 1 }}>
       <View style={[styles.layer, { gap: 10, paddingTop: 22 }]}>
-        {appRules(s).showQueue && <Key label="The alarm queue" icon="queue" onPress={() => open({ kind: 'queue' })} />}
+        {appRules(s).showQueue && <Key label="The alarm queue" icon="queue" onPress={() => page.open({ kind: 'queue' })} />}
         <Key label={all.length ? `Put all ${all.length} settings back` : 'Every setting is as it came'} icon="reopen" disabled={!all.length} onPress={() => resetAll(all)} />
         <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: t.color.line, marginTop: 14, paddingTop: 16 }}>
           <T size="head" weight="label">Erase everything</T>

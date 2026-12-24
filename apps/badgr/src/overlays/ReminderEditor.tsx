@@ -146,6 +146,7 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
   const all = loose.trim() ? addItems(r.notes, loose) : r.notes;
   const final: Reminder = { ...r, title, notes: mode === 'checklist' && all.trim() ? startNotes(all, { ...s, 'add.checklist': 'checklist' }) : all };
   const changed = JSON.stringify(r) !== JSON.stringify(base) || text !== base.title || loose.trim() !== '';
+  const half = changed && (!isNew || text.trim() !== '');
   const lost = shownKind === 'place' && !r.place;
   /** Only what was changed here, on top of whatever happened to it meanwhile. */
   const keep = (d: Doc, n: number) => put(d, 'reminders', rebase(base, final, d.reminders.find((x) => x.id === final.id)), n);
@@ -160,7 +161,7 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
   };
   const leave = () => {
     onClose();
-    if (!changed || (isNew && !text.trim())) return;
+    if (!half) return;
     say(isNew ? 'Thrown away.' : 'Changes thrown away.', { action: { label: 'Bring it back', run: () => open({ kind: 'reminder', isNew, base, draft: { ...final, title: text } }) } });
   };
   /** Pressed with something changed: it's plain you meant that too. */
@@ -174,6 +175,7 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
       title={isNew ? 'New reminder' : 'Edit reminder'}
       onClose={leave}
       under={under}
+      half={half}
       footer={(small) => (
         <Key label={isNew ? 'Add it' : 'Save'} tone="accent" disabled={!canSave || lost} onPress={save} style={small ? undefined : styles.save} testID="save">
           <T weight="label" size={small ? 'body' : 'title'} color={t.color.onFill}>{isNew ? 'Add it' : 'Save'}</T>

@@ -6,7 +6,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { refocus, useModal, useRoom } from '../device/modal';
-import { onLeave } from '../state/ui';
+import { halfWritten, onLeave } from '../state/ui';
 import { Foot, IconKey } from './kit';
 import { T, useTheme, useWide } from './theme';
 
@@ -29,6 +29,8 @@ export interface SheetProps {
   /** Not on top: something else is open over it. */
   under?: boolean;
   background?: string;
+  /** There's something in it that would be missed. */
+  half?: boolean;
 }
 
 /** Up with the keyboard, but down a moment after it: a button must not move out from under the tap that closed it. */
@@ -43,7 +45,7 @@ function useTyping(up: boolean): boolean {
   return typing;
 }
 
-export function Sheet({ title, onClose, children, footer, extra, short, under, background }: SheetProps) {
+export function Sheet({ title, onClose, children, footer, extra, short, under, background, half }: SheetProps) {
   const t = useTheme();
   const wide = useWide();
   const inset = useSafeAreaInsets();
@@ -59,6 +61,11 @@ export function Sheet({ title, onClose, children, footer, extra, short, under, b
     leave.current = onClose;
   });
   useEffect(() => (me === null ? undefined : onLeave(me, () => leave.current())), [me]);
+  useEffect(() => {
+    if (me === null || !half) return undefined;
+    halfWritten.add(me);
+    return () => void halfWritten.delete(me);
+  }, [me, half]);
   const y = useSharedValue(1);
   const ms = t.motion.ms(240);
   useEffect(() => {
