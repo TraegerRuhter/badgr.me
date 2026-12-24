@@ -12,6 +12,8 @@ export const shortDay = (dow: number): string => DAY_NAMES[dow].slice(0, 3);
 export const shortMonth = (mo: number): string => MONTH_NAMES[mo].slice(0, 3);
 
 let device24: boolean | null = null;
+/** Asked once. It takes as long as everything else about a row together. */
+let locale24: boolean | null = null;
 /** For the app to say what the phone is set to; otherwise it is read from the locale. */
 export function setDevice24h(value: boolean | null): void {
   device24 = value;
@@ -19,8 +21,8 @@ export function setDevice24h(value: boolean | null): void {
 export function uses24h(s: Pick<Settings, "time.clock">): boolean {
   if (s["time.clock"] !== "auto") return s["time.clock"] === "24";
   if (device24 !== null) return device24;
-  const cycle = new Intl.DateTimeFormat(undefined, { hour: "numeric" }).resolvedOptions().hourCycle;
-  return cycle === "h23" || cycle === "h24";
+  locale24 ??= /^h2/.test(new Intl.DateTimeFormat(undefined, { hour: "numeric" }).resolvedOptions().hourCycle ?? "");
+  return locale24;
 }
 
 type ClockSettings = Pick<Settings, "time.clock" | "time.zero">;

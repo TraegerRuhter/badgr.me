@@ -18,10 +18,11 @@ export interface Parts {
   dow: number;
 }
 
-const DOW: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
-
 let zone: string | null = null;
 let zoned: Intl.DateTimeFormat | null = null;
+/** How far that zone is from Greenwich, every six hours that were asked about. Asking the calendar takes a hundred times longer than remembering. */
+const offsets = new Map<number, number>();
+const SPAN = 6 * HOUR;
 
 export function isTimeZone(value: unknown): value is string {
   if (typeof value !== "string" || !value) return false;
@@ -35,6 +36,7 @@ export function isTimeZone(value: unknown): value is string {
 
 /** `null` follows the device. An unknown zone is ignored rather than breaking every date in the app. */
 export function setTimeZone(next: string | null): void {
+  offsets.clear();
   zone = next && isTimeZone(next) ? next : null;
   zoned = zone
     ? new Intl.DateTimeFormat("en-US", {
@@ -46,9 +48,29 @@ export function setTimeZone(next: string | null): void {
         hour: "numeric",
         minute: "numeric",
         second: "numeric",
-        weekday: "short",
       })
     : null;
+}
+
+function askOffset(calendar: Intl.DateTimeFormat, ms: number): number {
+  const o: Record<string, string> = {};
+  for (const p of calendar.formatToParts(ms)) o[p.type] = p.value;
+  return Date.UTC(Number(o.year), Number(o.month) - 1, Number(o.day), Number(o.hour) % 24, Number(o.minute), Number(o.second)) - Math.floor(ms / 1000) * 1000;
+}
+function offsetMark(calendar: Intl.DateTimeFormat, n: number): number {
+  let off = offsets.get(n);
+  if (off === undefined) {
+    if (offsets.size > 5_000) offsets.clear();
+    off = askOffset(calendar, n * SPAN);
+    offsets.set(n, off);
+  }
+  return off;
+}
+/** The same at both ends, so the same all the way between. Otherwise the clocks change in there, and that moment is asked for by itself. */
+function offsetIn(calendar: Intl.DateTimeFormat, ms: number): number {
+  const n = Math.floor(ms / SPAN);
+  const off = offsetMark(calendar, n);
+  return off === offsetMark(calendar, n + 1) ? off : askOffset(calendar, ms);
 }
 
 export function parts(ms: number): Parts {
@@ -64,16 +86,15 @@ export function parts(ms: number): Parts {
       dow: t.getDay(),
     };
   }
-  const o: Record<string, string> = {};
-  for (const p of zoned.formatToParts(ms)) o[p.type] = p.value;
+  const t = new Date(ms + offsetIn(zoned, ms));
   return {
-    y: Number(o.year),
-    mo: Number(o.month) - 1,
-    d: Number(o.day),
-    h: Number(o.hour) % 24,
-    mi: Number(o.minute),
-    s: Number(o.second),
-    dow: DOW[o.weekday] ?? 0,
+    y: t.getUTCFullYear(),
+    mo: t.getUTCMonth(),
+    d: t.getUTCDate(),
+    h: t.getUTCHours(),
+    mi: t.getUTCMinutes(),
+    s: t.getUTCSeconds(),
+    dow: t.getUTCDay(),
   };
 }
 
