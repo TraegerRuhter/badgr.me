@@ -72,7 +72,7 @@ jobs:
     name: Open it and use it
     needs: build
     runs-on: macos-26
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -107,6 +107,7 @@ jobs:
           # The tour goes round either way. Its pictures are worth having most when something is wrong.
           maestro --udid "$ID" test ../apps/badgr/e2e/iphone-tour.yaml || bad=1
           maestro --udid "$ID" test ../apps/badgr/e2e/iphone-sync.yaml || bad=1
+          maestro --udid "$ID" test ../apps/badgr/e2e/iphone-import.yaml || bad=1
           maestro --udid "$ID" test ../apps/badgr/e2e/iphone-real.yaml || bad=1
           xcrun simctl ui "$ID" content_size accessibility-medium
           maestro --udid "$ID" test ../apps/badgr/e2e/iphone-big.yaml || bad=1
