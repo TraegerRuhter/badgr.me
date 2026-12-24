@@ -105,6 +105,7 @@ const PROBES: Record<Key, (s: Settings) => unknown> = {
   "add.times": (s) => B.appRules(s).quickTimes,
   "add.start": (s) => B.blankReminder(NOW + 7 * MIN, s).dueAt,
   "add.ruler": (s) => B.appRules(s).ruler,
+  "snooze.pick": (s) => B.appRules(s).pickSnooze,
   "add.parse": (s) => parseEntry("trash tomorrow 7pm", NOW, s, doc([])).at,
   "list.nudges": (s) => B.appRules(s).nudges,
   "list.nudgeFrom": (s) => nudge(late, 60, NOW, s).dueAt,

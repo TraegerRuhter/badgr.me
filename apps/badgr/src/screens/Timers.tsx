@@ -88,25 +88,28 @@ const TimerRow = memo(function TimerRow({ timer, expanded, onExpand }: { timer: 
   const main = hot ? 'Stop' : v.state === 'running' ? 'Pause' : v.state === 'waiting' ? 'Next' : over ? 'Again' : v.state === 'paused' ? 'Carry on' : 'Start';
   const plus = `+${sayDuration(rules.plusMs / 60_000)}`;
   return (
-    <SwipeRow act={act} buttons={buttons} only={['delete', 'edit', 'notes', 'pause', 'buttons', 'none']}>
-      <View style={[styles.row, { minHeight: t.row.min + 6, paddingLeft: EDGE }]}>
-        <View style={[styles.time, { width: cols.time }]}>
-          {days > 0 && <T size="time" weight="digits" numberOfLines={1}>{days}d</T>}
-          <T size={days ? 'small' : clock.length > 6 ? 'head' : 'time'} weight="digits" numberOfLines={1} role="timer" aria-label={`${title}: ${clock}`} color={hot ? t.color.late : v.state === 'ready' || v.state === 'paused' ? t.color.quiet : t.color.text}>{clock}</T>
-        </View>
-        <Progress timer={timer} v={v} hot={hot} />
-        <Pressable role="button" aria-expanded={expanded} aria-label={`${shownAs}, ${clock}, ${facts.join(', ')}`} onPress={() => { feel('tap'); onExpand(expanded ? null : timer.id); }} style={styles.main}>
-          <View style={styles.title}>
-            {color && <Mark color={ownColor(color, t)} />}
-            <T size="head" weight={t.boldTitles ? 'strong' : 'text'} numberOfLines={expanded ? 5 : 1} style={{ flexShrink: 1 }}>{shownAs}</T>
+    <>
+      <SwipeRow act={act} buttons={buttons} only={['delete', 'edit', 'notes', 'pause', 'buttons', 'none']}>
+        <View style={[styles.row, { minHeight: t.row.min + 6, paddingLeft: EDGE }]}>
+          <View style={[styles.time, { width: cols.time }]}>
+            {days > 0 && <T size="time" weight="digits" numberOfLines={1}>{days}d</T>}
+            <T size={days ? 'small' : clock.length > 6 ? 'head' : 'time'} weight="digits" numberOfLines={1} role="timer" aria-label={`${title}: ${clock}`} color={hot ? t.color.late : v.state === 'ready' || v.state === 'paused' ? t.color.quiet : t.color.text}>{clock}</T>
           </View>
-          <T size="small" ink={hot ? 'late' : 'quiet'} numberOfLines={expanded ? 3 : 1}>{facts.join(' · ')}</T>
-        </Pressable>
-        {!expanded && <View pointerEvents="none" style={[styles.rule, { left: EDGE + cols.time + RAIL + 4, height: 1, backgroundColor: t.color.line }]} />}
-        <Key label={`${main} ${title}`} hideLabel onPress={() => (hot ? quiet(timer.id) : playPause(timer.id))} style={[styles.go, { borderRadius: Math.min(23, t.radius.large), borderColor: hot ? t.color.late : t.color.edge }, hot && { backgroundColor: t.color.late }]}>
-          <Icon name={hot ? 'check' : v.state === 'running' ? 'pause' : v.state === 'waiting' ? 'skip' : over ? 'reopen' : 'play'} size={20} color={hot ? t.color.onLate : t.color.text} />
-        </Key>
-      </View>
+          <Progress timer={timer} v={v} hot={hot} />
+          <Pressable role="button" aria-expanded={expanded} aria-label={`${shownAs}, ${clock}, ${facts.join(', ')}`} onPress={() => { feel('tap'); onExpand(expanded ? null : timer.id); }} style={styles.main}>
+            <View style={styles.title}>
+              {color && <Mark color={ownColor(color, t)} />}
+              <T size="head" weight={t.boldTitles ? 'strong' : 'text'} numberOfLines={expanded ? 5 : 1} style={{ flexShrink: 1 }}>{shownAs}</T>
+            </View>
+            <T size="small" ink={hot ? 'late' : 'quiet'} numberOfLines={expanded ? 3 : 1}>{facts.join(' · ')}</T>
+          </Pressable>
+          {!expanded && <View pointerEvents="none" style={[styles.rule, { left: EDGE + cols.time + RAIL + 4, height: 1, backgroundColor: t.color.line }]} />}
+          <Key label={`${main} ${title}`} hideLabel onPress={() => (hot ? quiet(timer.id) : playPause(timer.id))} style={[styles.go, { borderRadius: Math.min(23, t.radius.large), borderColor: hot ? t.color.late : t.color.edge }, hot && { backgroundColor: t.color.late }]}>
+            <Icon name={hot ? 'check' : v.state === 'running' ? 'pause' : v.state === 'waiting' ? 'skip' : over ? 'reopen' : 'play'} size={20} color={hot ? t.color.onLate : t.color.text} />
+          </Key>
+        </View>
+      </SwipeRow>
+      {/* Outside, or a drag that just missed the hours in here would swipe it. */}
       <Fold open={expanded}>
         <View style={[styles.under, { paddingLeft: EDGE + cols.time }]}>
           <Stripe />
@@ -127,7 +130,7 @@ const TimerRow = memo(function TimerRow({ timer, expanded, onExpand }: { timer: 
           </View>
         </View>
       </Fold>
-    </SwipeRow>
+    </>
   );
 });
 

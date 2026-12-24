@@ -19,7 +19,7 @@ Everything either old app could do, and where it is now. "Tested" means a unit o
 | Nag-Me: interval, count, until done | both | Badgrs; also escalation, shrinking gaps, and a day to give up |
 | DayMinder / Rounds: every N, by count, by length, until the end of the day, live preview | both | Rounds; also "after I finish", which badgr.me specified and never built |
 | Pre-Alarm / Lead Time, with its own melody, sound and message | both | Heads-up |
-| Actionable Snooze, per reminder | both | Same, plus next hour, tonight, tomorrow, custom |
+| Actionable Snooze, per reminder | both | Same, plus next hour, tonight, tomorrow, your own lengths, and any time you slide to |
 | Alert Message and Sound per reminder, 19 melodies | Alarmed | Same, 21 sounds |
 | Checklists and notes, auto-reset, auto-view from an alert | Alarmed | Same |
 | Categories with colours | Alarmed | Same |
@@ -54,7 +54,7 @@ Everything either old app could do, and where it is now. "Tested" means a unit o
 
 ## Settings
 
-Every old setting is still there, and most have company: 144 in all, 137 on the web and the rest iPhone only.
+Every old setting is still there, and most have company: 145 in all, 138 on the web and the rest iPhone only.
 
 | Depth | Settings |
 | --- | --- |

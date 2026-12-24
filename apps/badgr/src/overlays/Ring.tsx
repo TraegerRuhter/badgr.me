@@ -84,7 +84,7 @@ export function Ring() {
         </View>
         <View style={flat && styles.half}>
         <View style={[styles.keys, flat && styles.tight]}>
-          {r && <SnoozeGrid r={r} onPick={(at, usual) => answer(() => snooze([r.id], usual ? undefined : at))()} />}
+          {r && <SnoozeGrid key={r.id} r={r} onPick={(at, usual) => answer(() => snooze([r.id], usual ? undefined : at))()} />}
           {timer && (
             <Strip>
               <Key label={`+${sayDuration(appRules(s).plusMs / 60_000)}`} onPress={answer(() => moreTime(timer.id))} style={styles.big} size="head" />

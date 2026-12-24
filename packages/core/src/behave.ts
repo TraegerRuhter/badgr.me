@@ -201,6 +201,7 @@ export const backupsToDrop = <T>(newestFirst: readonly T[], s: Settings): T[] =>
 
 export const appRules = (s: Settings) => ({
   ruler: s["add.ruler"],
+  pickSnooze: s["snooze.pick"],
   tickMs: s["hood.tick"],
   undoMs: s["keep.undo"] * SEC,
   undoDepth: s["hood.undoDepth"],

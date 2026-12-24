@@ -10,12 +10,12 @@ can't read.
 ## What it does
 
 - **Reminders** with badgrs (the rings after the first) that get ruder, repeats that remember they meant the 31st, rounds
-  through the day, heads-ups, snooze to a length or a time, checklists, categories, places.
+  through the day, heads-ups, snooze for a while or slide to any time, checklists, categories, places.
 - **Time you can see**: a tape of the hours along the top, a ruler to drag when you set one, and on a big screen what rings next.
 - **Quick add** that understands `trash every tue 7pm badgr 5m` and shows you what it understood.
 - **Timers**: count down, count up, and queues that stay on time while the app is closed.
 - **Places** that ring when you arrive or leave.
-- **144 settings**, dug through five depths: Basic, A bit more, Woah still more, Are you sure?, and
+- **145 settings**, dug through five depths: Basic, A bit more, Woah still more, Are you sure?, and
   Come on dude, this is too much.
 - **Backups, undo, encrypted sync and Move.** Finishing, deleting and nudging can all be undone. Move sends
   everything to another device once, with a ten-letter code.

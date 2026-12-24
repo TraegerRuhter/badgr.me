@@ -179,3 +179,40 @@ test('no tape when there is nothing on it, or you do not want it, and no ruler e
   await add(page);
   await page.getByTestId('ruler').waitFor();
 });
+
+test('put it off until any time you slide to, from the list and from the ringing page', async ({ engine, assert, onEnd }) => {
+  const nag = { mode: 'on', everyMin: 10, times: 3, escalate: 'none', until: null };
+  const { page } = await start({ engine, now, onEnd, doc: doc([row('a', 'Dinner', now + 26 * H, { repeat: { unit: 'day', every: 1, days: [], monthBy: 'date', from: 'schedule', end: 'never', endCount: 1, left: null, endDate: null, auto: false } }), row('b', 'Oven', now + 5 * M, { nag })]) });
+  const get = async (id) => (await saved(page)).reminders.find((r) => r.id === id);
+  await button(page, /^Dinner/).click();
+  await button(page, 'Snooze', { exact: true }).click();
+  await button(page, 'Pick a time to snooze until').click();
+  await button(page, 'Snooze until 7:20 PM').waitFor();
+  await page.waitForTimeout(500);
+  // Just above the hours, by a thumb in a hurry: that must not swipe the row, which would finish it.
+  const near = await page.getByTestId('ruler').boundingBox();
+  await page.mouse.move(near.x + 40, near.y - 12);
+  await page.mouse.down();
+  await page.mouse.move(near.x + 260, near.y - 12, { steps: 8 });
+  await page.mouse.up();
+  assert.equal((await get('a')).doneCount ?? 0, 0, 'it finished it');
+  await pull(page, -HOUR_PX);
+  await button(page, 'Snooze until 8:20 PM').click();
+  await until('put off', async () => (await get('a')).snoozedUntil === iso(now + 75 * M));
+  assert.equal((await get('a')).dueAt, iso(now + 26 * H), 'it moved the ones it repeats on');
+  assert.equal(await button(page, 'Snooze', { exact: true }).count(), 1, 'dragging the hours dragged the row too');
+  // The same on the page that rings.
+  await page.clock.fastForward(5 * M + 2_000);
+  const ring = page.getByRole('alertdialog');
+  await ring.waitFor();
+  await ring.getByRole('button', { name: 'Pick a time to snooze until' }).click();
+  await ring.getByRole('button', { name: 'Back' }).click();
+  await ring.getByRole('button', { name: 'Pick a time to snooze until' }).click();
+  await page.waitForTimeout(300);
+  await pull(page, -HOUR_PX / 2);
+  await ring.getByTestId('snooze-until').click();
+  await until('put off', async () => (await get('b')).snoozedUntil);
+  const at = new Date((await get('b')).snoozedUntil).getTime();
+  assert.ok(Math.abs(at - (now + 50 * M)) <= 5 * M, `it's ${(at - now) / M} minutes on`);
+  assert.equal(await ring.count(), 0);
+});

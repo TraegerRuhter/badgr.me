@@ -44,8 +44,7 @@ function Drawer({ r }: { r: Reminder }) {
   if (snoozing) {
     return (
       <View style={styles.drawer}>
-        <SnoozeGrid r={r} onPick={(at, usual) => { setSnoozing(false); snooze([r.id], usual ? undefined : at); }} />
-        <Key label="Back" icon="back" tone="plain" onPress={() => setSnoozing(false)} style={{ alignSelf: 'flex-start', marginLeft: -10 }} />
+        <SnoozeGrid r={r} onBack={() => setSnoozing(false)} onPick={(at, usual) => { setSnoozing(false); snooze([r.id], usual ? undefined : at); }} />
       </View>
     );
   }
@@ -115,77 +114,80 @@ export const Row = memo(function Row({ r, now, categories, expanded, onExpand, p
   const day = plainDay && !finished ? '' : x.day;
 
   return (
-    <SwipeRow act={act} buttons={buttons} disabled={picked !== null || leaving || finished}>
-      <View style={[styles.row, { minHeight: t.row.min, paddingLeft: EDGE }]}>
-        <View style={[styles.time, { width: cols.time, paddingTop: t.row.pad }]}>
-          {place ? (
-            <T size="time" weight="digits" color={place.fired ? t.color.late : ink}>{place.trigger === 'arrive' ? 'IN' : 'OUT'}</T>
-          ) : x.digits ? (
-            <View style={styles.clock}>
-              <T size="time" weight="digits" color={hot ? t.color.late : ink}>{x.digits}</T>
-              {x.suffix ? <T size="small" weight="digits" color={hot ? t.color.late : t.color.quiet} style={styles.suffix}>{x.suffix}</T> : null}
-            </View>
-          ) : (
-            <T size="time" weight="digits" ink="quiet">–</T>
-          )}
-          {day ? <T size="small" ink="quiet" numberOfLines={2} style={styles.right}>{day}</T> : null}
-        </View>
-        <Stripe color={hot ? t.color.late : undefined} />
-        <Pressable
-          role="button"
-          aria-label={x.spoken}
-          aria-expanded={picked === null && !finished ? expanded : undefined}
-          onPress={press}
-          onLongPress={() => {
-            // Only what the picker can work with: open ones with a time, not places and not what's finished.
-            if (picked !== null || finished || leaving || place) return;
-            feel('tick');
-            setUi({ picked: [r.id] });
-          }}
-          delayLongPress={380}
-          style={[styles.main, { paddingVertical: t.row.pad }]}
-        >
-          <View style={styles.titleLine}>
-            {color && <Mark color={color} style={styles.dot} />}
-            {r.priority > 0 && !finished && <T size="head" weight="label" ink={r.priority === 3 ? 'late' : 'accent'} aria-label={['', 'Low priority', 'Medium priority', 'Urgent'][r.priority]}>{'!'.repeat(r.priority)}</T>}
-            <T size="head" weight={t.boldTitles ? 'strong' : 'text'} color={ink} numberOfLines={expanded ? 6 : 2} style={[styles.title, (leaving || finished) && styles.struck]}>{r.title || 'Untitled'}</T>
-          </View>
-          {(facts.length > 0 || x.checklist) && (
-            <T size="small" color={hot ? t.color.late : t.color.quiet} numberOfLines={expanded ? 4 : 1}>
-              {[...facts, ...(x.checklist ? [`${x.checklist.done} of ${x.checklist.total} checked`] : [])].join(' · ')}
-            </T>
-          )}
-          {x.notes ? <T size="small" ink="quiet" numberOfLines={1}>{x.notes}</T> : null}
-        </Pressable>
-        {!expanded && <View pointerEvents="none" style={[styles.rule, { left: EDGE + cols.time + RAIL + 4, backgroundColor: t.color.line }]} />}
-        {x.claws > 0 && picked === null && !leaving && <View style={styles.claws}><Claws n={x.claws} /></View>}
-        <Pressable
-          role="checkbox"
-          aria-label={picked !== null ? `Pick ${r.title}` : finished ? `Put ${r.title} back` : `Finish ${r.title}`}
-          aria-checked={picked ?? (finished || !!leaving)}
-          // On its way out: a second tap here would finish the next one as well.
-          disabled={leaving}
-          onPress={() => (picked !== null ? togglePick(r.id) : finished ? undone(r.id) : onDone(r))}
-          style={styles.tick}
-        >
-          {({ pressed }) => {
-            const on = picked ?? (finished || !!leaving);
-            const c = picked !== null ? t.color.accent : t.color.good;
-            return (
-              <View style={[styles.circle, { borderColor: on ? c : hot ? t.color.late : t.color.quiet, backgroundColor: on ? c : pressed ? t.color.key : 'transparent', borderRadius: Math.min(14, t.radius.large) }]}>
-                {(on || pressed) && <Icon name="check" size={18} color={on ? t.color.ground : t.color.quiet} />}
+    <>
+      <SwipeRow act={act} buttons={buttons} disabled={picked !== null || leaving || finished}>
+        <View style={[styles.row, { minHeight: t.row.min, paddingLeft: EDGE }]}>
+          <View style={[styles.time, { width: cols.time, paddingTop: t.row.pad }]}>
+            {place ? (
+              <T size="time" weight="digits" color={place.fired ? t.color.late : ink}>{place.trigger === 'arrive' ? 'IN' : 'OUT'}</T>
+            ) : x.digits ? (
+              <View style={styles.clock}>
+                <T size="time" weight="digits" color={hot ? t.color.late : ink}>{x.digits}</T>
+                {x.suffix ? <T size="small" weight="digits" color={hot ? t.color.late : t.color.quiet} style={styles.suffix}>{x.suffix}</T> : null}
               </View>
-            );
-          }}
-        </Pressable>
-      </View>
+            ) : (
+              <T size="time" weight="digits" ink="quiet">–</T>
+            )}
+            {day ? <T size="small" ink="quiet" numberOfLines={2} style={styles.right}>{day}</T> : null}
+          </View>
+          <Stripe color={hot ? t.color.late : undefined} />
+          <Pressable
+            role="button"
+            aria-label={x.spoken}
+            aria-expanded={picked === null && !finished ? expanded : undefined}
+            onPress={press}
+            onLongPress={() => {
+              // Only what the picker can work with: open ones with a time, not places and not what's finished.
+              if (picked !== null || finished || leaving || place) return;
+              feel('tick');
+              setUi({ picked: [r.id] });
+            }}
+            delayLongPress={380}
+            style={[styles.main, { paddingVertical: t.row.pad }]}
+          >
+            <View style={styles.titleLine}>
+              {color && <Mark color={color} style={styles.dot} />}
+              {r.priority > 0 && !finished && <T size="head" weight="label" ink={r.priority === 3 ? 'late' : 'accent'} aria-label={['', 'Low priority', 'Medium priority', 'Urgent'][r.priority]}>{'!'.repeat(r.priority)}</T>}
+              <T size="head" weight={t.boldTitles ? 'strong' : 'text'} color={ink} numberOfLines={expanded ? 6 : 2} style={[styles.title, (leaving || finished) && styles.struck]}>{r.title || 'Untitled'}</T>
+            </View>
+            {(facts.length > 0 || x.checklist) && (
+              <T size="small" color={hot ? t.color.late : t.color.quiet} numberOfLines={expanded ? 4 : 1}>
+                {[...facts, ...(x.checklist ? [`${x.checklist.done} of ${x.checklist.total} checked`] : [])].join(' · ')}
+              </T>
+            )}
+            {x.notes ? <T size="small" ink="quiet" numberOfLines={1}>{x.notes}</T> : null}
+          </Pressable>
+          {!expanded && <View pointerEvents="none" style={[styles.rule, { left: EDGE + cols.time + RAIL + 4, backgroundColor: t.color.line }]} />}
+          {x.claws > 0 && picked === null && !leaving && <View style={styles.claws}><Claws n={x.claws} /></View>}
+          <Pressable
+            role="checkbox"
+            aria-label={picked !== null ? `Pick ${r.title}` : finished ? `Put ${r.title} back` : `Finish ${r.title}`}
+            aria-checked={picked ?? (finished || !!leaving)}
+            // On its way out: a second tap here would finish the next one as well.
+            disabled={leaving}
+            onPress={() => (picked !== null ? togglePick(r.id) : finished ? undone(r.id) : onDone(r))}
+            style={styles.tick}
+          >
+            {({ pressed }) => {
+              const on = picked ?? (finished || !!leaving);
+              const c = picked !== null ? t.color.accent : t.color.good;
+              return (
+                <View style={[styles.circle, { borderColor: on ? c : hot ? t.color.late : t.color.quiet, backgroundColor: on ? c : pressed ? t.color.key : 'transparent', borderRadius: Math.min(14, t.radius.large) }]}>
+                  {(on || pressed) && <Icon name="check" size={18} color={on ? t.color.ground : t.color.quiet} />}
+                </View>
+              );
+            }}
+          </Pressable>
+        </View>
+      </SwipeRow>
+      {/* Outside, or a drag that just missed the hours in here would finish it. */}
       <Fold open={expanded && picked === null && !leaving && !finished}>
         <View style={[styles.under, { paddingLeft: EDGE + cols.time }]}>
           <Stripe color={hot ? t.color.late : undefined} />
           <Drawer r={r} />
         </View>
       </Fold>
-    </SwipeRow>
+    </>
   );
 });
 

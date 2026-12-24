@@ -118,6 +118,7 @@ export const REGISTRY = {
   /* ------------------------------------------------------ 3. Woah, still more */
   "snooze.choices": numbers(3, "snooze", "Snooze buttons", [5, 30, 60, 180], "duration", { from: 1, to: 6 }, [1, 20160], { words: "durations options" }),
   "snooze.hour": toggle(3, "snooze", "Offer “next hour”", true),
+  "snooze.pick": toggle(3, "snooze", "Offer “pick a time”", true, { words: "until custom slide ruler" }),
   "snooze.evening": clock(3, "snooze", "“Tonight” means", 18 * 60 + 30, { words: "evening" }),
   "snooze.morning": clock(3, "snooze", "“Tomorrow” means", 8 * 60, { words: "morning" }),
   "add.times": numbers(3, "add", "Quick times", [420, 720, 1020, 1260], "clock", { exactly: 4 }, [0, 1439], { words: "time of day chips presets 07:00" }),
