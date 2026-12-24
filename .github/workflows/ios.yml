@@ -110,6 +110,7 @@ jobs:
           maestro --udid "$ID" test ../apps/badgr/e2e/iphone-tour.yaml || bad=1
           maestro --udid "$ID" test ../apps/badgr/e2e/iphone-sync.yaml || bad=1
           maestro --udid "$ID" test ../apps/badgr/e2e/iphone-import.yaml || bad=1
+          maestro --udid "$ID" test ../apps/badgr/e2e/iphone-place.yaml || bad=1
           maestro --udid "$ID" test ../apps/badgr/e2e/iphone-real.yaml || bad=1
           xcrun simctl ui "$ID" content_size accessibility-medium
           maestro --udid "$ID" test ../apps/badgr/e2e/iphone-big.yaml || bad=1

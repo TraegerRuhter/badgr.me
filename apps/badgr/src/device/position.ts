@@ -31,7 +31,18 @@ export function onRegion(f: (placeId: string, inside: boolean) => void): void {
   tell = f;
   early.splice(0).forEach(([id, inside]) => f(id, inside));
 }
-export const onPosition = (_f: (here: Here) => void): void => {};
+let hear: ((here: Here) => void) | null = null;
+let watch: Location.LocationSubscription | null = null;
+export function onPosition(f: (here: Here) => void): void {
+  hear = f;
+}
+/** Allowed only while badgr.me is open: iOS won't watch the circles then, so we look for ourselves for as long as it is. */
+async function watchWhileOpen(on: boolean): Promise<void> {
+  if (!on) {
+    watch?.remove();
+    watch = null;
+  } else watch ??= await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, distanceInterval: 15 }, (p) => hear?.({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy ?? 100 }));
+}
 
 export async function wherePermission(): Promise<WherePermission> {
   const back = await Location.getBackgroundPermissionsAsync();
@@ -50,7 +61,9 @@ let queue: Promise<void> = Promise.resolve();
 export function watchRegions(places: Place[], _s: Settings): Promise<void> {
   queue = queue.then(async () => {
     const running = await Location.hasStartedGeofencingAsync(TASK).catch(() => false);
-    if (!places.length || !(await Location.getBackgroundPermissionsAsync()).granted) {
+    const always = places.length > 0 && (await Location.getBackgroundPermissionsAsync()).granted;
+    await watchWhileOpen(places.length > 0 && !always && (await Location.getForegroundPermissionsAsync()).granted).catch(() => {});
+    if (!always) {
       if (running) await Location.stopGeofencingAsync(TASK);
       kv.del(WATCHED);
       return;

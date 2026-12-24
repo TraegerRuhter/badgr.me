@@ -1,5 +1,5 @@
 import { AppleMaps } from 'expo-maps';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { isLive, mapIsDark, type Place } from '@alarmed/core';
 import { useSettings } from '../state/store';
@@ -34,6 +34,8 @@ export function Map({ places, onPlace, onPick, style, fit }: MapProps) {
   const dark = mapIsDark(s, t.color.dark);
   const pins = places.filter((p) => isLive(p) && !p.unplaced);
   const at = frame(pins);
+  /** iOS follows this wherever it goes, so it stays put: a pin you move mustn't take the map along. */
+  const [from] = useState(at);
   useEffect(() => {
     if (at) void ref.current?.setCameraPosition({ coordinates: { latitude: at.lat, longitude: at.lng }, zoom: at.zoom });
     // Only when asked to: following every small change would fight the person moving the map.
@@ -45,7 +47,7 @@ export function Map({ places, onPlace, onPick, style, fit }: MapProps) {
         ref={ref}
         style={{ flex: 1 }}
         colorScheme={dark ? AppleMaps.MapColorScheme.DARK : AppleMaps.MapColorScheme.LIGHT}
-        cameraPosition={at ? { coordinates: { latitude: at.lat, longitude: at.lng }, zoom: at.zoom } : undefined}
+        cameraPosition={from ? { coordinates: { latitude: from.lat, longitude: from.lng }, zoom: from.zoom } : undefined}
         markers={pins.map((p) => ({ id: p.id, title: p.name, coordinates: { latitude: p.lat, longitude: p.lng }, tintColor: t.color.accent }))}
         circles={pins.map((p) => ({ id: p.id, center: { latitude: p.lat, longitude: p.lng }, radius: p.radius, color: `${t.color.accent}33`, lineColor: t.color.accent, lineWidth: 2 }))}
         properties={{ isMyLocationEnabled: true }}

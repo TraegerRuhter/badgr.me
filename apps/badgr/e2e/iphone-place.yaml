@@ -1,0 +1,41 @@
+# There and back: once with badgr.me open and allowed to look only then, once with it put away.
+appId: me.badgr.app
+---
+- setLocation: { latitude: 45.5202, longitude: -122.6742 }
+- launchApp: { permissions: { notifications: allow, location: inuse } }
+- extendedWaitUntil: { visible: { id: "add" }, timeout: 90000 }
+- tapOn: { id: "ring-done", optional: true }
+- tapOn: "Places"
+- tapOn: "Add a place"
+- tapOn: "Use where I am"
+- waitForAnimationToEnd: { timeout: 6000 }
+- tapOn: "Name"
+- eraseText: 60
+- inputText: "Corner"
+- takeScreenshot: p01-place
+- tapOn: { id: "save" }
+- waitForAnimationToEnd: { timeout: 3000 }
+- tapOn: "New reminder at Corner"
+- inputText: "Eggs"
+- tapOn: { id: "save" }
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: p02-waiting
+- setLocation: { latitude: 45.6, longitude: -122.9 }
+- extendedWaitUntil: { visible: "only here to wait a bit", timeout: 10000, optional: true }
+- setLocation: { latitude: 45.5202, longitude: -122.6742 }
+- extendedWaitUntil: { visible: { id: "ring-done" }, timeout: 60000, optional: true }
+- takeScreenshot: p03-there-open
+- tapOn: { id: "ring-done", optional: true }
+- launchApp: { permissions: { notifications: allow, location: always } }
+- extendedWaitUntil: { visible: { id: "add" }, timeout: 90000 }
+- tapOn: "Places"
+- tapOn: "New reminder at Corner"
+- inputText: "Keys"
+- tapOn: { id: "save" }
+- waitForAnimationToEnd: { timeout: 3000 }
+- pressKey: Home
+- setLocation: { latitude: 45.6, longitude: -122.9 }
+- extendedWaitUntil: { visible: "only here to wait a bit", timeout: 20000, optional: true }
+- setLocation: { latitude: 45.5202, longitude: -122.6742 }
+- extendedWaitUntil: { visible: ".*Keys.*", timeout: 120000, optional: true }
+- takeScreenshot: p04-there-away

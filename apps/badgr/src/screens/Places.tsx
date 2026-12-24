@@ -19,6 +19,8 @@ import { T, useTheme } from '../ui/theme';
 import { Header } from './Header';
 import { Row } from './Row';
 
+const WEB = process.env.EXPO_OS === 'web';
+
 export function Places() {
   const room = useToastRoom();
   const t = useTheme();
@@ -49,10 +51,10 @@ export function Places() {
           <View style={[styles.ask, { borderBottomColor: t.color.line }]}>
             <Icon name="here" size={22} color={t.color.accent} />
             <T size="small" style={styles.fill}>
-              {may === 'open' ? 'Works while badgr.me is open. For the rest, it needs the phone app with location set to Always.' : may === 'no' ? 'Location is switched off for badgr.me, so places can’t ring.' : may === 'never' ? 'This browser can’t tell badgr.me where you are.' : 'badgr.me doesn’t know where you are yet.'}
+              {may === 'open' ? (WEB ? 'Works while badgr.me is open. For the rest, it needs the phone app with location set to Always.' : 'Works while badgr.me is open. For the rest of the day, set location to Always in the phone’s Settings.') : may === 'no' ? 'Location is switched off for badgr.me, so places can’t ring.' : may === 'never' ? 'This browser can’t tell badgr.me where you are.' : 'badgr.me doesn’t know where you are yet.'}
             </T>
             {may === 'ask' && <Key label="Let it" size="small" onPress={() => void askWhere().then((x) => { setMay(x); arm(0); })} />}
-            {may === 'no' && process.env.EXPO_OS !== 'web' && <Key label="Settings" size="small" onPress={openPhoneSettings} />}
+            {(may === 'no' || may === 'open') && !WEB && <Key label="Settings" size="small" onPress={openPhoneSettings} />}
           </View>
         )}
         {groups.map((g) => {
