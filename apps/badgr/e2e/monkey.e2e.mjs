@@ -116,4 +116,7 @@ async function play({ engine, assert, onEnd, seed, device }) {
     }
   }
 }
-for (const seed of seeds) test(`monkey ${seed}: ${steps} random presses and nothing breaks`, async (x) => play({ ...x, seed, device: seed % 2 ? PHONE : WIDE }));
+const size = (width, height) => ({ ...PHONE, viewport: { width, height } });
+/** A phone, a desktop, a phone on its side, a tablet, and the smallest phone there is. */
+const SCREENS = [WIDE, PHONE, size(874, 402), size(820, 1180), size(320, 568)];
+for (const seed of seeds) test(`monkey ${seed}: ${steps} random presses and nothing breaks`, async (x) => play({ ...x, seed, device: SCREENS[seed % SCREENS.length] }));

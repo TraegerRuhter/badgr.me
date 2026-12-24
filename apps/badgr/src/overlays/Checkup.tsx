@@ -5,7 +5,7 @@ import { heldByPhone, openPhoneSettings, pushState } from '../device/notify';
 import { askWhere, wherePermission, type WherePermission } from '../device/position';
 import { isKept, keepForever } from '../device/disk';
 import { canHear, wakeSound } from '../device/sound';
-import { askRealAlarms, hasRealAlarms } from '../device/realAlarm';
+import { hasRealAlarms, realAlarmsBlocked } from '../device/realAlarm';
 import { useNow } from '../state/clock';
 import { commit, setting, use, useSettings } from '../state/store';
 import { goTab, open, say, setUi } from '../state/ui';
@@ -106,7 +106,8 @@ export function Checkup({ onClose, under }: { onClose: () => void; under: boolea
   }
   if (WEB && !canHear()) list.push({ id: 'sound', ok: null, title: 'No sound until you touch the page', text: 'Browsers keep pages quiet until then.', fix: { label: 'Wake it', run: () => void wakeSound().then(look) } });
   if (soon !== null) list.push({ id: 'room', ok: null, title: `Open badgr.me by ${sayThen(soon, now, s)}`, text: 'iPhones hold 64 alarms at a time, and you have plenty. Opening badgr.me sets the next ones. It asks you to if you forget.' });
-  if (!WEB && hasRealAlarms() && !s['alerts.real']) list.push({ id: 'real', ok: null, title: 'Silent mode silences alarms', text: 'badgr.me can use the phone’s real alarms instead.', fix: { label: 'Use them', run: () => void askRealAlarms().then((ok) => ok && setting('alerts.real', true)) } });
+  if (!WEB && hasRealAlarms() && !s['alerts.real']) list.push({ id: 'real', ok: null, title: 'Silent mode silences alarms', text: 'badgr.me can use the phone’s real alarms instead.', fix: { label: 'Use them', run: () => setting('alerts.real', true) } });
+  if (s['alerts.real'] && realAlarmsBlocked()) list.push({ id: 'real', ok: null, title: 'Real alarms are blocked', text: 'They ring as ordinary notifications instead, and silent mode silences those.', fix: { label: 'Settings', run: openPhoneSettings } });
   if (places && where && where !== 'always') {
     list.push({
       id: 'where', ok: where === 'open' && WEB ? null : false, title: where === 'open' ? 'Places only work while it’s open' : 'badgr.me can’t see where you are',

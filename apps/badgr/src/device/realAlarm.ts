@@ -11,6 +11,8 @@ interface Native {
 const native = requireOptionalNativeModule<Native>('RealAlarm');
 
 export const hasRealAlarms = (): boolean => native !== null && native.state() !== 'never';
+/** Asked, and the answer is no. */
+export const realAlarmsBlocked = (): boolean => native !== null && native.state() === 'no';
 export const askRealAlarms = async (): Promise<boolean> => (native ? (await native.ask()) === 'yes' : false);
 
 let held: ReadonlySet<string> = new Set();
