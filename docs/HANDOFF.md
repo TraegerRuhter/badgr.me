@@ -15,8 +15,13 @@ makes every decision for both. `docs/parity.md` says where each old feature went
 2. **Settings live in `settings/registry.ts` and nowhere else.** A new one won't compile until
    `wired.test.ts` has a probe that shows it changes something.
 3. **Platform code is a pair**: `thing.ts` for the phone, `thing.web.ts` for the browser, same exports.
-4. **Old data is read, never written.** `alarmed.v1`, `alarmed.tasks` and `alarmed.settings` stay put.
+4. **Old data is read, never written.** `alarmed.v1`, `alarmed.tasks` and `alarmed.settings` stay put until someone
+   types ERASE.
 5. **Undo, don't ask**, unless it can't be undone.
+6. **Save what changed, not what you were holding.** Editors and undo go through `rebase` and `carry` in `doc.ts`, because
+   the row may have rung, been finished or been edited on another device since.
+7. **Newest stamp wins, so stamps only go forward**: use `stampAfter`, never `iso(now)`, on anything that syncs. What was
+   thrown away for good is remembered in `doc.gone`, or an old device brings it back.
 
 ## The sealed format
 
@@ -44,6 +49,11 @@ pnpm --filter @alarmed/badgr build:web && pnpm --filter @alarmed/badgr e2e
 `e2e` takes `chromium` or `webkit`, then part of a test's name. The iPhone workflow builds the app,
 drives it in a simulator with `e2e/iphone.yaml`, and keeps the screenshots.
 
+- `packages/core/src/year.test.ts` works out two years of repeats in nine time zones a second, slower way and compares.
+- `e2e/rough.e2e.mjs` is every bug that once got through: double taps, two tabs, Back, stale editors, junk in storage.
+- `e2e/monkey.e2e.mjs` presses things at random. Run it for longer after a big change:
+  `MONKEY=1200 SEED=1,2,3 pnpm --filter @alarmed/badgr e2e chromium monkey`.
+
 ## Traps
 
 - If CI and your machine disagree about types, try a clean clone first. A half-finished install both
@@ -55,6 +65,11 @@ drives it in a simulator with `e2e/iphone.yaml`, and keeps the screenshots.
 - Notification buttons open the app on purpose. Expo loses the tap if the app was closed.
 - `.gitignore` anchors `ios/` to the app folder. Unanchored, it hides the Swift in `modules/real-alarm`.
 - Don't rebuild `dist` while the browser tests are running.
+- A push message holds 4 KB and the server used to refuse a whole list for one that didn't fit. Anything that ends up in
+  a notification goes through `brief`.
+- `history.go` takes a moment. Only `device/history.web.ts` may touch the browser's history; a sheet that closes as another
+  opens is why.
+- On a phone, pressing Save doesn't leave the box you're typing in, so `onBlur` hasn't happened yet.
 
 ## Not proven yet
 
