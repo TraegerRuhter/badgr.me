@@ -201,7 +201,7 @@ export function Sheet({ title, onClose, children, footer, extra, short, under, b
         aria-label={title}
         style={[
           styles.sheet,
-          { backgroundColor: background ?? t.color.raised, borderTopLeftRadius: t.radius.large, borderTopRightRadius: t.radius.large, borderTopWidth: t.radius.large ? 0 : 3, borderTopColor: t.color.stripe, bottom: keyboard, maxHeight: height - inset.top - 10 - keyboard },
+          { backgroundColor: background ?? t.color.raised, borderTopLeftRadius: t.radius.large, borderTopRightRadius: t.radius.large, borderTopWidth: t.radius.large ? 0 : 3, borderTopColor: t.color.stripe, bottom: keyboard, maxHeight: height - inset.top - 10 - keyboard, paddingLeft: inset.left, paddingRight: inset.right },
           !short && { top: inset.top + 10 },
           slide,
         ]}

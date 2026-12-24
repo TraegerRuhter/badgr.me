@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { hush, undoNow, useUi } from '../state/ui';
 import { Icon } from './Icon';
 import { Key } from './kit';
-import { T, useTheme } from './theme';
+import { T, useTheme, useWide } from './theme';
 
 /** Room to leave at the end of a page, so the last thing on it can be scrolled out from under a message. */
 export const useToastRoom = (): number => (useUi((u) => u.toast !== null) ? 56 : 0);
@@ -12,6 +13,8 @@ export const useToastRoom = (): number => (useUi((u) => u.toast !== null) ? 56 :
 /** One message at a time, by the thumb. Waits while you're pointing at it. */
 export function Toast({ bottom }: { bottom: number }) {
   const t = useTheme();
+  const wide = useWide();
+  const inset = useSafeAreaInsets();
   const toast = useUi((u) => u.toast);
   const [shown, setShown] = useState(toast);
   const [hold, setHold] = useState(false);
@@ -37,7 +40,7 @@ export function Toast({ bottom }: { bottom: number }) {
   }, [toast, hold]);
   const style = useAnimatedStyle(() => ({ opacity: 1 - y.get(), transform: [{ translateY: y.get() * 24 }] }));
   return (
-    <View pointerEvents="box-none" style={[styles.wrap, { bottom }]} role="status" aria-live="polite">
+    <View pointerEvents="box-none" style={[styles.wrap, { bottom }, !wide && { paddingLeft: inset.left, paddingRight: inset.right }]} role="status" aria-live="polite">
       {shown && (
         <Animated.View style={[styles.max, style]} pointerEvents={toast ? 'auto' : 'none'}>
           <Pressable

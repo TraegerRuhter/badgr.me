@@ -27,6 +27,7 @@ export function Ring() {
   const flat = useFlat();
   const { width } = useWindowDimensions();
   const inset = useSafeAreaInsets();
+  const [left, right] = wide ? [0, 0] : [inset.left, inset.right];
   const box = useRef<HostInstance>(null);
   const order = ringOrder(ringing, doc, s);
   const a = order[0];
@@ -64,7 +65,7 @@ export function Ring() {
   return (
     <View ref={box} role="alertdialog" aria-modal aria-label={`${text.title}. ${text.body}`} style={[StyleSheet.absoluteFill, styles.all, { backgroundColor: t.color.ground }]} onPointerDown={heldSound() ? letItSound : undefined}>
       <View style={[styles.max, wide && styles.card, flat && styles.flat]}>
-        <View style={[styles.poster, { backgroundColor: face, paddingTop: inset.top + 16 }]}>
+        <View style={[styles.poster, { backgroundColor: face, paddingTop: inset.top + 16, paddingLeft: 22 + left, paddingRight: flat ? 22 : 22 + right }]}>
           <View style={styles.top}>
             <T weight="digits" size="huge" color={ink} numberOfLines={1} style={{ fontSize: big, lineHeight: big, flexShrink: 0 }}>{c.digits}<T weight="digits" size="title" color={ink}>{c.suffix ? ` ${c.suffix}` : ''}</T></T>
             <View style={styles.right}>
@@ -82,7 +83,7 @@ export function Ring() {
             {heldSound() && <T size="small" weight="strong" color={ink}>Your browser is holding the sound back. Tap anywhere to hear it.</T>}
           </ScrollView>
         </View>
-        <View style={flat && styles.half}>
+        <View style={[flat ? styles.half : { paddingLeft: left }, { paddingRight: right }]}>
         <View style={[styles.keys, flat && styles.tight]}>
           {r && <SnoozeGrid key={r.id} r={r} onPick={(at, usual) => answer(() => snooze([r.id], usual ? undefined : at))()} />}
           {timer && (
@@ -149,7 +150,7 @@ const styles = StyleSheet.create({
   all: { zIndex: 100, alignItems: 'center', justifyContent: 'center' },
   max: { flex: 1, width: '100%' },
   card: { maxWidth: 560, maxHeight: 860, overflow: 'hidden', marginVertical: 24 },
-  poster: { flex: 1, paddingHorizontal: 22, paddingBottom: 18 },
+  poster: { flex: 1, paddingBottom: 18 },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   right: { alignItems: 'flex-end', paddingTop: 8, flexShrink: 1 },
   middle: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 0 },

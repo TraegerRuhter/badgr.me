@@ -1,6 +1,6 @@
 /** One page that keeps going down. Everything in the table is here, and nothing else is. */
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, type HostInstance, type ScrollViewInstance } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import {
   DEPTHS, GROUPS, KEYS, REGISTRY, addDays, appRules, atMinute, isChanged, line as voiceLine, iso, newReminder, preview, searchSettings, stampAfter, trash, underground,
   type Def, type Depth, type Group, type Key as SettingKey,
@@ -80,7 +80,7 @@ export function Settings() {
                 <Key key={x.kind} label={x.kind === 'trash' && inTrash ? `Trash (${inTrash})` : x.label} icon={x.icon} stacked onPress={() => page.open({ kind: x.kind })} style={styles.tool} />
               ))}
             </Strip>
-            {LAYERS.filter((d) => d <= dug).map((d) => <Layer key={d} depth={d} last={d === dug} />)}
+            {LAYERS.filter((d) => d <= dug).map((d) => <Layer key={d} depth={d} last={d === dug} onDug={(y) => scroll.current?.scrollTo({ y, animated: !t.motion.still })} />)}
             {undug ? (
               <Themed value={underground(t, undug)}>
                 <Dig depth={undug} onPress={() => setDug(undug)} />
@@ -120,22 +120,21 @@ function Dig({ depth, onPress }: { depth: Depth; onPress: () => void }) {
     </View>
   );
 }
-function Layer({ depth, last }: { depth: Depth; last: boolean }) {
+function Layer({ depth, last, onDug }: { depth: Depth; last: boolean; onDug: (y: number) => void }) {
   const top = useTheme();
   const t = underground(top, depth);
-  const me = useRef<HostInstance>(null);
-  const [first] = useState(depth);
-  useEffect(() => {
-    if (first === 1 || !last) return;
-    // Bring what was just dug up into view.
-    const el = me.current as unknown as { scrollIntoView?: (o: object) => void } | null;
-    el?.scrollIntoView?.({ behavior: top.motion.still ? 'auto' : 'smooth', block: 'start' });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  /** Just dug up: bring it into view, once. */
+  const fresh = useRef(last && depth > 1);
   const groups = useMemo(() => inLayer(depth), [depth]);
   return (
     <Themed value={t}>
-      <View ref={me} style={{ backgroundColor: t.color.ground }}>
+      <View
+        style={{ backgroundColor: t.color.ground }}
+        onLayout={(e) => {
+          if (fresh.current) onDug(e.nativeEvent.layout.y);
+          fresh.current = false;
+        }}
+      >
         {depth > 1 && <View style={{ height: 3, backgroundColor: t.color.stripe }} />}
         <View style={styles.layer}>
           <View style={styles.layerHead}>

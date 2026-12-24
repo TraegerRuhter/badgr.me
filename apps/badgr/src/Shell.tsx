@@ -90,15 +90,17 @@ export function Shell() {
 
   if (!ready) return <View style={{ flex: 1, backgroundColor: t.color.ground }} />;
   const now = TABS.find((x) => x.id === tab) as (typeof TABS)[number];
+  // On its side, an iPhone has its camera where a line begins. The bars still run from edge to edge.
+  const sides = { paddingLeft: inset.left, paddingRight: inset.right };
   const addKey = now.add ? (
     // The plus stands on the stripe, and the words line up with the titles.
-    <Key label={now.add} tone="accent" onPress={() => add(tab)} style={[styles.add, { borderRadius: 0, paddingLeft: EDGE + cols.time - 2 }]} testID="add">
+    <Key label={now.add} tone="accent" onPress={() => add(tab)} style={[styles.add, { borderRadius: 0, paddingLeft: EDGE + cols.time - 2 + (wide ? 0 : inset.left) }]} testID="add">
       <Icon name="plus" size={RAIL + 4} color={t.color.onFill} />
       <T size="title" weight="label" color={t.color.onFill} numberOfLines={1} style={[styles.addText, { fontSize: Math.min(t.type.title * t.labelScale, 33, width * 0.073) }]}>{now.add}</T>
     </Key>
   ) : null;
   const pages = (
-    <View style={styles.fill}>
+    <View style={[styles.fill, !wide && sides]}>
       {TABS.filter((x) => seen.includes(x.id)).map((x) => {
         const Page = PAGES[x.id];
         return <View key={x.id} style={[styles.fill, x.id !== tab && styles.off]} aria-hidden={x.id !== tab || undefined}><Page /></View>;
@@ -110,7 +112,7 @@ export function Shell() {
   return (
     <View style={[styles.fill, { backgroundColor: t.color.ground }]}>
       <StatusBar style={t.color.dark ? 'light' : 'dark'} />
-      <View style={[styles.fill, wide && styles.across]} aria-hidden={hideBehind || undefined}>
+      <View style={[styles.fill, wide && [styles.across, sides]]} aria-hidden={hideBehind || undefined}>
         {wide && (
           <View role="navigation" style={[styles.side, { borderRightColor: t.color.line, paddingTop: inset.top + 20 }]}>
             <View style={styles.name}>{t.face && <Badger size={34} />}<T size="title" weight="label" style={{ fontSize: Math.min(t.type.title * t.labelScale, 32) }}>badgr.me</T></View>
@@ -121,9 +123,9 @@ export function Shell() {
           <View style={[styles.fill, wide && styles.column, vast && styles.mid]}>
             {pages}
             <View ref={bar} onLayout={(e) => setBarTall(e.nativeEvent.layout.height)} style={{ backgroundColor: t.color.ground }}>
-              {picked ? <Bulk ids={picked} /> : addKey}
+              {picked ? <View style={!wide && sides}><Bulk ids={picked} /></View> : addKey}
               {!wide && (
-                <View role="tablist" aria-label="Pages" style={[styles.tabs, { borderTopColor: t.color.edge }]}>
+                <View role="tablist" aria-label="Pages" style={[styles.tabs, sides, { borderTopColor: t.color.edge }]}>
                   {TABS.map((x, i) => <TabKey key={x.id} tab={x} on={x.id === tab} first={i === 0} foot={Math.max(0, inset.bottom - 12)} />)}
                 </View>
               )}

@@ -500,3 +500,69 @@ test('the second visit starts with the badger where he will be, before any code 
   await page.getByTestId('add').waitFor();
   assert.equal(await page.locator('#first').count(), 0, 'it stayed');
 });
+
+test('on its side, nothing is behind the camera of an iPhone', async ({ assert, onEnd }) => {
+  const { page, ctx } = await start({
+    engine: 'chromium', now, onEnd, device: { viewport: { width: 874, height: 402 }, hasTouch: true, isMobile: true },
+    doc: doc([row('a', 'Dinner', now + H), row('b', 'Something long enough to go all the way over to the other side of the screen', now + 5 * H), row('c', 'Gas off', now + 10 * M)]),
+  });
+  const cdp = await ctx.newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, left: 59, bottom: 21, right: 59 } });
+  await page.reload();
+  await page.getByTestId('add').waitFor();
+  /** Words and little pictures you can see any of outside the clear part. Cut off by a box that scrolls doesn't count. */
+  const hidden = () => page.evaluate(() => {
+    const out = [];
+    const check = (el, b, name) => {
+      let [l, r, t, m] = [b.left, b.right, b.top, b.bottom];
+      for (let p = el; p && p !== document.body; p = p.parentElement) {
+        const c = getComputedStyle(p);
+        if (c.overflowX === 'visible' && c.overflowY === 'visible') continue;
+        const q = p.getBoundingClientRect();
+        [l, r, t, m] = [Math.max(l, q.left), Math.min(r, q.right), Math.max(t, q.top), Math.min(m, q.bottom)];
+      }
+      if (r - l > 1 && m - t > 1 && m > 0 && t < innerHeight && (l < 58.5 || r > innerWidth - 58.5)) out.push(`${name} ${Math.round(l)}-${Math.round(r)}`);
+    };
+    const w = document.createTreeWalker(document.getElementById('root'), NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) {
+      const el = w.currentNode.parentElement;
+      if (!w.currentNode.data.trim() || !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+      const range = document.createRange();
+      range.selectNodeContents(w.currentNode);
+      for (const b of range.getClientRects()) check(el, b, w.currentNode.data);
+    }
+    for (const el of document.querySelectorAll('#root svg, #root input, #root textarea')) if (el.checkVisibility({ checkOpacity: true })) check(el, el.getBoundingClientRect(), el.tagName);
+    return out;
+  });
+  assert.equal(await page.evaluate(() => { const d = document.createElement('i'); d.style.cssText = 'position:fixed;width:env(safe-area-inset-left)'; document.body.append(d); const n = d.offsetWidth; d.remove(); return n; }), 59, 'the browser is not pretending');
+  for (const name of ['Places', 'Timers', 'Settings', 'Reminders']) {
+    await tab(page, name);
+    await page.waitForTimeout(200);
+    assert.deepEqual(await hidden(), [], name);
+  }
+  await button(page, /^Dinner/).click();
+  await page.waitForTimeout(300);
+  assert.deepEqual(await hidden(), [], 'the drawer');
+  // The colour goes all the way, only the words don't.
+  const bar = await page.getByTestId('add').boundingBox();
+  assert.deepEqual([bar.x, bar.width], [0, 874]);
+  await button(page, 'Edit', { exact: true }).click();
+  await arrived(page);
+  assert.deepEqual(await hidden(), [], 'the editor');
+  await page.getByTestId('close').click();
+  await page.clock.runFor(11 * M);
+  await page.getByRole('alertdialog').waitFor();
+  await page.waitForTimeout(200);
+  assert.deepEqual(await hidden(), [], 'ringing');
+}, 'chromium');
+
+test('dug up in Settings: it comes to the top by itself', async ({ engine, assert, onEnd }) => {
+  const { page } = await start({ engine, now, onEnd });
+  await tab(page, 'Settings');
+  for (const [dig, name] of [['dig-2', 'A bit more'], ['dig-3', 'Woah, still more']]) {
+    await page.getByTestId(dig).click();
+    const head = page.getByRole('heading', { name, exact: true });
+    await until(`${name} near the top`, async () => { const b = await head.boundingBox(); return b && b.y < 260; }, 4_000);
+  }
+  assert.equal(await page.evaluate(() => document.scrollingElement.scrollTop), 0);
+});
