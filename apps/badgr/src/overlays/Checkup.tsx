@@ -113,7 +113,7 @@ export function Checkup({ onClose, under }: { onClose: () => void; under: boolea
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingBottom: 8 }}>
         {t.face && <Badger size={64} level={bad ? 5 : 0} />}
         <View style={{ flex: 1 }}>
-          <T size="head" weight="heavy">{bad ? `${bad} ${bad === 1 ? 'thing' : 'things'} could stop it ringing` : 'It will ring.'}</T>
+          <T size="head" weight="label">{bad ? `${bad} ${bad === 1 ? 'thing' : 'things'} could stop it ringing` : 'It will ring.'}</T>
           <T ink="quiet">{g.next ? `Next: ${sayThen(g.next.at, now, s)}, ${g.next.title || 'untitled'}` : 'Nothing lined up right now.'}</T>
         </View>
       </View>

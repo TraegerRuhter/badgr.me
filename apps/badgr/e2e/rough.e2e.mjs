@@ -337,7 +337,7 @@ test('how often it nags is one tap, right under the time', async ({ engine, asse
   assert.equal(await nag('5m, Badgr every 5 min').getAttribute('aria-checked'), 'true');
   await nag('1m, Badgr every 1 min').click();
   await page.getByLabel('Title').fill('feed the cat');
-  assert.match(await page.getByTestId('preview').innerText(), /then every min|:01 PM/);
+  assert.match(await page.getByTestId('preview').innerText(), /:01 [AP]M/);
   await page.getByTestId('save').click();
   const r = await until('added', async () => (await saved(page)).reminders.find((x) => x.title === 'Feed the cat'));
   assert.deepEqual([r.nag.mode, r.nag.everyMin, r.nag.times], ['on', 1, null], 'until it is done, as in Settings');

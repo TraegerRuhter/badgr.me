@@ -61,6 +61,7 @@ export const big = {
   get: (key: string) => run<string | undefined>('readonly', (s) => s.get(key)).then((v) => v ?? null),
   set: (key: string, value: string) => run('readwrite', (s) => s.put(value, key)).then(() => undefined),
   del: (key: string) => run('readwrite', (s) => s.delete(key)).then(() => undefined),
+  keys: () => run<IDBValidKey[]>('readonly', (s) => s.getAllKeys()).then((l) => l.map(String)),
 };
 
 /** Other tabs write to the same place. */

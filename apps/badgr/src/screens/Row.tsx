@@ -6,9 +6,9 @@ import { edit, open, setUi } from '../state/ui';
 import { useSettings } from '../state/store';
 import { feel } from '../device/feel';
 import { Icon } from '../ui/Icon';
-import { Fold, Key, useHold } from '../ui/kit';
+import { Fold, Key, Mark, Strip, useHold } from '../ui/kit';
 import { SnoozeGrid } from '../ui/Snooze';
-import { Claws, EDGE, Stripe, useColumns } from '../ui/Stripe';
+import { Claws, EDGE, RAIL, Stripe, useColumns } from '../ui/Stripe';
 import { SwipeRow, type RowButton } from '../ui/SwipeRow';
 import { T, useTheme } from '../ui/theme';
 
@@ -33,7 +33,7 @@ export const openNotes = (id: string): void => open({ kind: 'notes', id, of: 're
 
 function Nudge({ label, say, onPress }: { label: string; say: string; onPress: () => void }) {
   const hold = useHold(onPress);
-  return <Key label={label} say={say} {...hold} quietTap style={styles.gridKey} />;
+  return <Key label={label} say={say} {...hold} quietTap><T weight="digits" size="time">{label}</T></Key>;
 }
 
 function Drawer({ r }: { r: Reminder }) {
@@ -52,26 +52,24 @@ function Drawer({ r }: { r: Reminder }) {
   return (
     <View style={styles.drawer}>
       {!r.place && (
-        <View style={styles.pad}>
-          {([-1, 1] as const).map((dir) => (
-            <View key={dir} style={styles.line}>
-              {nudges.map((m, i) => (
-                <Nudge key={`${dir}${m}${i}`} label={`${dir < 0 ? '−' : '+'}${sayShort(m)}`} say={`${dir < 0 ? '−' : '+'}${sayShort(m)}, ${dir < 0 ? 'earlier' : 'later'}`} onPress={() => shift([r.id], dir * m)} />
-              ))}
-              {dir < 0 ? <Key label="Edit" onPress={() => edit(r.id)} style={styles.gridKey} /> : <Key label="Notes" onPress={() => openNotes(r.id)} style={styles.gridKey} />}
-            </View>
-          ))}
-        </View>
+        <Strip cols={nudges.length + 1}>
+          {([-1, 1] as const).flatMap((dir) => [
+            ...nudges.map((m, i) => (
+              <Nudge key={`${dir}${m}${i}`} label={`${dir < 0 ? '−' : '+'}${sayShort(m)}`} say={`${dir < 0 ? '−' : '+'}${sayShort(m)}, ${dir < 0 ? 'earlier' : 'later'}`} onPress={() => shift([r.id], dir * m)} />
+            )),
+            dir < 0 ? <Key key="edit" label="Edit" onPress={() => edit(r.id)} /> : <Key key="notes" label="Notes" onPress={() => openNotes(r.id)} />,
+          ])}
+        </Strip>
       )}
-      <View style={styles.line}>
-        {r.place && <Key label="Edit" icon="pencil" stacked tone="plain" onPress={() => edit(r.id)} style={styles.gridKey} />}
-        {r.place && <Key label="Notes" icon="note" stacked tone="plain" onPress={() => openNotes(r.id)} style={styles.gridKey} />}
-        <Key label={w.snooze === 'Snooze' ? 'Snooze' : 'Later'} icon="snooze" stacked tone="plain" onPress={() => setSnoozing(true)} style={styles.gridKey} />
-        <Key label={r.pausedAt ? 'Resume' : 'Pause'} icon={r.pausedAt ? 'play' : 'pause'} stacked tone="plain" onPress={() => pauseReminder([r.id])} style={styles.gridKey} />
-        <Key label="Copy" icon="copy" stacked tone="plain" onPress={() => copyReminder(r.id)} style={styles.gridKey} />
-        <Key label="Share" icon="share" stacked tone="plain" onPress={() => void shareItem(r.id)} style={styles.gridKey} />
-        <Key label="Delete" icon="trash" stacked tone="plain" onPress={() => drop('reminders', [r.id])} style={styles.gridKey} />
-      </View>
+      <Strip>
+        {r.place && <Key label="Edit" icon="pencil" stacked onPress={() => edit(r.id)} />}
+        {r.place && <Key label="Notes" icon="note" stacked onPress={() => openNotes(r.id)} />}
+        <Key label={w.snooze === 'Snooze' ? 'Snooze' : 'Later'} icon="snooze" stacked onPress={() => setSnoozing(true)} />
+        <Key label={r.pausedAt ? 'Resume' : 'Pause'} icon={r.pausedAt ? 'play' : 'pause'} stacked onPress={() => pauseReminder([r.id])} />
+        <Key label="Copy" icon="copy" stacked onPress={() => copyReminder(r.id)} />
+        <Key label="Share" icon="share" stacked onPress={() => void shareItem(r.id)} />
+        <Key label="Delete" icon="trash" stacked onPress={() => drop('reminders', [r.id])} />
+      </Strip>
     </View>
   );
 }
@@ -148,8 +146,8 @@ export const Row = memo(function Row({ r, now, categories, expanded, onExpand, p
           style={[styles.main, { paddingVertical: t.row.pad }]}
         >
           <View style={styles.titleLine}>
-            {color && <View style={[styles.dot, { backgroundColor: color }]} />}
-            {r.priority > 0 && !finished && <T size="head" weight="heavy" ink={r.priority === 3 ? 'late' : 'accent'} aria-label={['', 'Low priority', 'Medium priority', 'Urgent'][r.priority]}>{'!'.repeat(r.priority)}</T>}
+            {color && <Mark color={color} style={styles.dot} />}
+            {r.priority > 0 && !finished && <T size="head" weight="label" ink={r.priority === 3 ? 'late' : 'accent'} aria-label={['', 'Low priority', 'Medium priority', 'Urgent'][r.priority]}>{'!'.repeat(r.priority)}</T>}
             <T size="head" weight={t.boldTitles ? 'strong' : 'text'} color={ink} numberOfLines={expanded ? 6 : 2} style={[styles.title, (leaving || finished) && styles.struck]}>{r.title || 'Untitled'}</T>
           </View>
           {(facts.length > 0 || x.checklist) && (
@@ -159,6 +157,7 @@ export const Row = memo(function Row({ r, now, categories, expanded, onExpand, p
           )}
           {x.notes ? <T size="small" ink="quiet" numberOfLines={1}>{x.notes}</T> : null}
         </Pressable>
+        {!expanded && <View pointerEvents="none" style={[styles.rule, { left: EDGE + cols.time + RAIL + 4, backgroundColor: t.color.line }]} />}
         {x.claws > 0 && picked === null && !leaving && <View style={styles.claws}><Claws n={x.claws} /></View>}
         <Pressable
           role="checkbox"
@@ -173,7 +172,7 @@ export const Row = memo(function Row({ r, now, categories, expanded, onExpand, p
             const on = picked ?? (finished || !!leaving);
             const c = picked !== null ? t.color.accent : t.color.good;
             return (
-              <View style={[styles.circle, { borderColor: on ? c : hot ? t.color.late : t.color.quiet, backgroundColor: on ? c : pressed ? t.color.key : 'transparent' }, picked !== null && { borderRadius: 8 }]}>
+              <View style={[styles.circle, { borderColor: on ? c : hot ? t.color.late : t.color.quiet, backgroundColor: on ? c : pressed ? t.color.key : 'transparent', borderRadius: Math.min(14, t.radius.large) }]}>
                 {(on || pressed) && <Icon name="check" size={18} color={on ? t.color.ground : t.color.quiet} />}
               </View>
             );
@@ -212,13 +211,11 @@ const styles = StyleSheet.create({
   titleLine: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
   title: { flexShrink: 1 },
   struck: { textDecorationLine: 'line-through' },
-  dot: { width: 9, height: 9, borderRadius: 5, marginTop: 7 },
+  dot: { marginTop: 6 },
+  rule: { position: 'absolute', right: 0, bottom: 0, height: 1 },
   claws: { justifyContent: 'center', paddingLeft: 6 },
   tick: { width: 52, alignItems: 'center', justifyContent: 'center' },
-  circle: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  circle: { width: 26, height: 26, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   under: { flexDirection: 'row' },
-  drawer: { flex: 1, paddingRight: 12, paddingBottom: 12, paddingTop: 2, paddingLeft: 4, gap: 6 },
-  pad: { gap: 6 },
-  line: { flexDirection: 'row', gap: 6 },
-  gridKey: { flex: 1, paddingHorizontal: 2, gap: 4 },
+  drawer: { flex: 1, paddingRight: 12, paddingBottom: 14, paddingTop: 2, paddingLeft: 4, gap: 8 },
 });

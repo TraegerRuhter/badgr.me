@@ -8,7 +8,7 @@ import { feel } from '../device/feel';
 import { usesMiles } from '../device/locale';
 import { get, setting, use, useSettings } from '../state/store';
 import { Icon } from '../ui/Icon';
-import { Field, IconKey, Key, Segments, Stepper, Switch } from '../ui/kit';
+import { Choice, Field, IconKey, Key, Segments, Stepper, Switch } from '../ui/kit';
 import { MelodyPicker, Minutes, Rule, readMinutes } from '../ui/parts';
 import { sayNumber, sayValue } from '../ui/sayValue';
 import { T, useTheme } from '../ui/theme';
@@ -48,7 +48,7 @@ export const SettingRow = memo(function SettingRow({ id, from }: { id: SettingKe
       {where}
       <View style={[styles.line, stack && styles.stack]}>
         <View style={stack ? undefined : styles.fill}>
-          <T weight="strong" size="head">{d.label}</T>
+          <T weight="label" size="head">{d.label}</T>
           {d.help ? <T size="small" ink="quiet">{d.help}</T> : null}
         </View>
         {control}
@@ -96,19 +96,7 @@ export const SettingRow = memo(function SettingRow({ id, from }: { id: SettingKe
       if (plain && d.options.length <= 3 && d.options.every((o) => o.label.length <= 16)) return frame(<Segments label={d.label} options={d.options} value={v as string} onChange={set} />, true);
       return fold(
         <View role="radiogroup" aria-label={d.label}>
-          {d.options.map((o) => {
-            const on = o.value === v;
-            return (
-              <Pressable key={o.value} role="radio" aria-checked={on} aria-label={o.label} onPress={() => { feel('tick'); set(o.value); }} style={({ pressed }) => [styles.option, pressed && { opacity: 0.6 }]}>
-                <View style={[styles.radio, { borderColor: on ? t.color.accent : t.color.quiet }]}>{on && <View style={[styles.dot, { backgroundColor: t.color.accent }]} />}</View>
-                <View style={styles.fill}>
-                  <T weight={on ? 'strong' : 'text'}>{o.label}</T>
-                  {o.note ? <T size="small" ink="quiet">{o.note}</T> : null}
-                </View>
-                {id === 'look.coat' && <Swatch coat={o.value as Settings['look.coat']} />}
-              </Pressable>
-            );
-          })}
+          {d.options.map((o) => <Choice key={o.value} label={o.label} note={o.note} on={o.value === v} onPress={() => set(o.value)}>{id === 'look.coat' && <Swatch coat={o.value as Settings['look.coat']} />}</Choice>)}
         </View>,
       );
     }
@@ -140,8 +128,8 @@ function Swatch({ coat }: { coat: Settings['look.coat'] }) {
   return (
     <View aria-hidden style={[styles.swatch, { backgroundColor: c.ground, borderColor: t.color.line }]}>
       <View style={{ width: 5, backgroundColor: c.stripe }} />
-      <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: c.accent, alignSelf: 'center' }} />
-      <View style={{ width: 12, height: 5, borderRadius: 2, backgroundColor: c.text, alignSelf: 'center' }} />
+      <View style={{ width: 12, height: 12, backgroundColor: c.accent, alignSelf: 'center' }} />
+      <View style={{ width: 12, height: 5, backgroundColor: c.text, alignSelf: 'center' }} />
     </View>
   );
 }
@@ -185,7 +173,7 @@ function Many({ id, value, onChange }: { id: SettingKey; value: readonly number[
           {free && value.length > lo && <IconKey icon="close" label={`Remove ${i + 1}`} color={t.color.quiet} onPress={() => onChange(value.filter((_, j) => j !== i))} />}
         </View>
       ))}
-      {free && value.length < hi && <Key label="Add one" icon="plus" tone="ghost" onPress={() => onChange([...value, value[value.length - 1] ?? d.min])} />}
+      {free && value.length < hi && <Key label="Add one" icon="plus" onPress={() => onChange([...value, value[value.length - 1] ?? d.min])} />}
     </View>
   );
 }
@@ -239,16 +227,10 @@ function LinesSetting({ id, label, value, placeholder, onChange }: { id: Setting
 }
 
 function ZoneSetting({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const t = useTheme();
   const [q, setQ] = useState('');
   const want = q.trim().toLowerCase().replace(/\s+/g, '_');
   const hits = want ? ZONES.filter((z) => z.toLowerCase().includes(want)).slice(0, 8) : value ? [value] : [];
-  const row = (z: string, name: string) => (
-    <Pressable key={z || 'here'} role="radio" aria-checked={value === z} aria-label={name} onPress={() => { onChange(z); setQ(''); }} style={styles.option}>
-      <View style={[styles.radio, { borderColor: value === z ? t.color.accent : t.color.quiet }]}>{value === z && <View style={[styles.dot, { backgroundColor: t.color.accent }]} />}</View>
-      <T weight={value === z ? 'strong' : 'text'}>{name}</T>
-    </Pressable>
-  );
+  const row = (z: string, name: string) => <Choice key={z || 'here'} label={name} on={value === z} onPress={() => { onChange(z); setQ(''); }} />;
   return (
     <View role="radiogroup" aria-label="Time zone">
       <Field label="Find a time zone" value={q} onChangeText={setQ} placeholder="Tokyo, Denver, London…" autoCorrect={false} autoCapitalize="none" />
@@ -265,9 +247,6 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
   stack: { flexDirection: 'column', alignItems: 'stretch', gap: 8 },
   reset: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 32, alignSelf: 'flex-start' },
-  option: { flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 46, paddingVertical: 4 },
-  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  dot: { width: 11, height: 11, borderRadius: 6 },
-  swatch: { flexDirection: 'row', gap: 6, width: 62, height: 34, borderRadius: 8, borderWidth: 1, paddingLeft: 9, overflow: 'hidden' },
+  swatch: { flexDirection: 'row', gap: 6, width: 62, height: 30, borderWidth: 1, paddingLeft: 9, overflow: 'hidden' },
   many: { flexDirection: 'row', alignItems: 'center', gap: 6 },
 });

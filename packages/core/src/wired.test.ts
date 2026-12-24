@@ -16,6 +16,7 @@ import { NO_REPEAT, NO_ROUNDS, type Nag, type Reminder, newTimer, stamp } from "
 import { sayDate, sayDistance, sayRepeat, sayTime, sayWhen, setDevice24h, words } from "./say";
 import { DEFAULTS, KEYS, REGISTRY, type Def, type Key, type Settings } from "./settings";
 import { tidy } from "./doc";
+import { tapeAhead } from "./tape";
 import { theme } from "./theme";
 import { alertMelody, alertText } from "./voice";
 import { parseEntry } from "./parse";
@@ -103,11 +104,13 @@ const PROBES: Record<Key, (s: Settings) => unknown> = {
   "snooze.morning": (s) => snoozeChoices(late, NOW, s).find((c) => c.name === "tomorrow")?.at,
   "add.times": (s) => B.appRules(s).quickTimes,
   "add.start": (s) => B.blankReminder(NOW + 7 * MIN, s).dueAt,
+  "add.ruler": (s) => B.appRules(s).ruler,
   "add.parse": (s) => parseEntry("trash tomorrow 7pm", NOW, s, doc([])).at,
   "list.nudges": (s) => B.appRules(s).nudges,
   "list.nudgeFrom": (s) => nudge(late, 60, NOW, s).dueAt,
   "list.nudgeSeries": (s) => nudge(rem(at(14, 9), { repeat: daily }), 60, NOW, s).anchorAt,
   "list.group": (s) => sections(mixed, s, NOW).map((x) => x.id),
+  "list.tape": (s) => tapeAhead(s),
   "list.week": (s) => sections(mixed, s, NOW).map((x) => x.id),
   "list.away": (s) => row(late, mixed, s, NOW).away,
   "list.facts": (s) => row(rem(at(14, 9), { repeat: daily }), mixed, s, NOW).facts,
@@ -286,7 +289,7 @@ describe("the app uses what is tested here", () => {
     "alertText(", "alertMelody(", "alertsBetween(", "planAlerts(", "preview(", "tidy(", "words(", "sayDistance(", "setTimeZone(",
     "blankReminder(", "blankTimer(", "tidyTitle(", "notesMode(", "swipeAction(", "swipeReach(", "buzz(", "soundPlan(", "doneMelody(", "ringRules(", "ringOrder(",
     "splitMissed(", "phoneAlert(", "crossings(", "watchedPlaces(", "newPlaceRadius(", "mapIsDark(", "orientation(", "stayAwake(", "ticking(", "syncRules(", "backupDue(",
-    "backupsToDrop(", "appRules(", "planImport(", "importRules(", "aiRequest(", "readAi(", "homeServer(", "wantsPush(", "underground(", "phoneSound(",
+    "backupsToDrop(", "appRules(", "planImport(", "importRules(", "aiRequest(", "readAi(", "homeServer(", "wantsPush(", "underground(", "phoneSound(", "tapeAhead(", "marksIn(", "marksOf(", "quietIn(", "dayLoad(", "lateCount(",
   ];
   it.each(USED)("calls %s", (fn) => expect(code.includes(fn)).toBe(true));
   it("reads each app rule it is given", () => {

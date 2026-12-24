@@ -199,6 +199,7 @@ export function backupDue(lastAt: number | null, now: number, s: Settings): bool
 export const backupsToDrop = <T>(newestFirst: readonly T[], s: Settings): T[] => newestFirst.slice(s["keep.backups"]);
 
 export const appRules = (s: Settings) => ({
+  ruler: s["add.ruler"],
   tickMs: s["hood.tick"],
   undoMs: s["keep.undo"] * SEC,
   undoDepth: s["hood.undoDepth"],

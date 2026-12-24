@@ -1,5 +1,5 @@
 /** The controls. Every one is at least 44 points to touch, says its name, and shows its value. */
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Children, createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View, type GestureResponderEvent, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { feel } from '../device/feel';
@@ -11,7 +11,7 @@ const WEB = Platform.OS === 'web';
 
 export const HIT = 44;
 
-type KeyTone = 'key' | 'plain' | 'accent' | 'late' | 'ghost';
+type KeyTone = 'key' | 'plain' | 'accent' | 'late';
 
 export interface KeyProps {
   label: string;
@@ -38,16 +38,25 @@ export interface KeyProps {
   testID?: string;
 }
 
-/** A key: something you press. */
+/** Inside a strip a key has no edge of its own: the strip draws one frame round all of them. */
+const InStrip = createContext(false);
+
+/** Along the bottom of a sheet a key is the whole bottom of the sheet, down past the phone's own bar. How tall that is, or null anywhere else. */
+export const Foot = createContext<number | null>(null);
+
+/** A key: something you press. Pressed or chosen, it flips; it never puffs up or shrinks. */
 export function Key({
-  label, say, icon, onPress, onLongPress, onPressIn, onPressOut, tone = 'key', on, disabled, stacked, hideLabel, size = 'body', weight = 'strong', style, children, role = 'button', expanded, quietTap, testID,
+  label, say, icon, onPress, onLongPress, onPressIn, onPressOut, tone = 'key', on, disabled, stacked, hideLabel, size = 'body', weight = 'label', style, children, role = 'button', expanded, quietTap, testID,
 }: KeyProps) {
   const t = useTheme();
   const c = t.color;
+  const foot = useContext(Foot);
+  const joined = useContext(InStrip) || foot !== null;
   const [over, setOver] = useState(false);
   const lit = on === true;
   const ink = tone === 'accent' ? c.onFill : tone === 'late' ? c.late : lit ? c.ground : c.text;
-  const face = tone === 'accent' ? c.fill : lit ? c.text : tone === 'plain' || tone === 'ghost' ? 'transparent' : c.key;
+  const face = tone === 'accent' ? c.fill : lit ? c.text : 'transparent';
+  const framed = !joined && !lit && (tone === 'key' || tone === 'late');
   return (
     <Pressable
       testID={testID}
@@ -70,25 +79,49 @@ export function Key({
       }}
       style={({ pressed }) => [
         styles.key,
-        { backgroundColor: face, borderRadius: t.radius.medium, opacity: disabled ? 0.4 : 1 },
-        tone === 'ghost' && { borderWidth: 1.5, borderColor: c.line },
+        { backgroundColor: face === 'transparent' && (pressed || over) && !disabled ? c.key : face, borderRadius: joined ? 0 : t.radius.medium, opacity: disabled ? 0.4 : pressed && face !== 'transparent' ? 0.8 : 1 },
+        framed && { borderWidth: 1, borderColor: c.edge },
         stacked && styles.stacked,
-        over && !pressed && !disabled && { opacity: 0.86 },
-        pressed && { opacity: 0.7, transform: t.motion.still ? [] : [{ scale: 0.97 }] },
+        joined && styles.joined,
         style,
+        foot !== null && { flexGrow: 1, minHeight: 62 + foot, paddingTop: 8, paddingBottom: 8 + foot },
       ]}
     >
       {children ?? (
         <>
-          {icon && <Icon name={icon} size={stacked ? 21 : Math.round(t.type.body * 1.3)} color={ink} />}
+          {icon && <Icon name={icon} size={stacked ? 21 : Math.round(t.type.body * 1.25)} color={ink} />}
           {!hideLabel && (
-            <T size={stacked ? 'small' : size} weight={weight} color={ink} numberOfLines={1} center>
+            <T size={size} weight={weight} color={ink} numberOfLines={1} center style={stacked && styles.stackedText}>
               {label}
             </T>
           )}
         </>
       )}
     </Pressable>
+  );
+}
+
+/**
+ * Keys that belong together, in one frame with a line between them: a row, or a table with `cols`.
+ * `flush` runs from edge to edge of whatever it is in, with no sides.
+ */
+export function Strip({ children, cols, flush, label, role, style, testID }: { children: ReactNode; cols?: number; flush?: boolean; label?: string; role?: 'group' | 'radiogroup'; style?: StyleProp<ViewStyle>; testID?: string }) {
+  const t = useTheme();
+  const cells = Children.toArray(children);
+  const across = cols ?? cells.length;
+  const rows = Array.from({ length: Math.ceil(cells.length / Math.max(1, across)) }, (_, i) => cells.slice(i * across, (i + 1) * across));
+  const edge = { borderColor: t.color.edge };
+  return (
+    <InStrip value>
+      <View role={role ?? (label ? 'group' : undefined)} aria-label={label} testID={testID} style={[edge, flush ? styles.flush : [styles.frame, { borderRadius: t.radius.medium }], style]}>
+        {rows.map((row, y) => (
+          <View key={y} style={[styles.stripRow, edge, y > 0 && { borderTopWidth: 1 }]}>
+            {/* The last one takes whatever is left of its line: a table has no holes in it. */}
+            {row.map((cell, x) => <View key={x} style={[styles.stripCell, { flexGrow: x === row.length - 1 ? across - x : 1, borderLeftWidth: x > 0 ? 1 : 0 }, edge]}>{cell}</View>)}
+          </View>
+        ))}
+      </View>
+    </InStrip>
   );
 }
 
@@ -162,9 +195,10 @@ export function Stepper({ label, value, onStep, atMin, atMax, typed, onType, liv
     setText(null);
   };
   return (
-    <View role="group" aria-label={label} style={[styles.stepper, { backgroundColor: t.color.key, borderRadius: t.radius.medium }, wide && { alignSelf: 'stretch' }]}>
-      <Key label={`${label}: less`} hideLabel tone="plain" disabled={atMin} {...less} style={styles.stepKey}>
-        <T size="title" weight="strong" ink={atMin ? 'quiet' : 'text'}>−</T>
+    <InStrip value>
+    <View role="group" aria-label={label} style={[styles.stepper, { borderColor: t.color.edge, borderRadius: t.radius.medium }, wide && { alignSelf: 'stretch' }]}>
+      <Key label={`${label}: less`} hideLabel tone="plain" disabled={atMin} {...less} style={[styles.stepKey, { borderRightWidth: 1, borderColor: t.color.edge }]}>
+        <T size="title" weight="label" ink={atMin ? 'quiet' : 'text'}>−</T>
       </Key>
       {text !== null ? (
         <TextInput
@@ -191,13 +225,14 @@ export function Stepper({ label, value, onStep, atMin, atMax, typed, onType, liv
           onPress={() => setText(typed ?? '')}
           style={[styles.stepValue, wide && { flex: 1 }]}
         >
-          <T weight="strong" center aria-live="polite" numberOfLines={1}>{value}</T>
+          <T weight="label" center aria-live="polite" numberOfLines={1}>{value}</T>
         </Pressable>
       )}
-      <Key label={`${label}: more`} hideLabel tone="plain" disabled={atMax} {...more} style={styles.stepKey}>
-        <T size="title" weight="strong" ink={atMax ? 'quiet' : 'text'}>+</T>
+      <Key label={`${label}: more`} hideLabel tone="plain" disabled={atMax} {...more} style={[styles.stepKey, { borderLeftWidth: 1, borderColor: t.color.edge }]}>
+        <T size="title" weight="label" ink={atMax ? 'quiet' : 'text'}>+</T>
       </Key>
     </View>
+    </InStrip>
   );
 }
 
@@ -220,9 +255,9 @@ export function Switch({ label, value, onChange, disabled }: { label: string; va
         onChange(!value);
       }}
       hitSlop={8}
-      style={[styles.switch, { backgroundColor: value ? t.color.accent : t.color.key, borderColor: value ? t.color.accent : t.color.quiet, opacity: disabled ? 0.4 : 1 }]}
+      style={[styles.switch, { backgroundColor: value ? t.color.text : 'transparent', borderColor: value ? t.color.text : t.color.quiet, borderRadius: t.radius.large, opacity: disabled ? 0.4 : 1 }]}
     >
-      <Animated.View style={[styles.thumb, { backgroundColor: value ? t.color.onAccent : t.color.quiet }, thumb]} />
+      <Animated.View style={[styles.thumb, { backgroundColor: value ? t.color.ground : t.color.quiet, borderRadius: t.radius.large }, thumb]} />
     </Pressable>
   );
 }
@@ -235,19 +270,36 @@ export interface Option<V extends string | number> {
   color?: string;
 }
 
-/** Two to four short choices, side by side, all the same width. */
-export function Segments<V extends string | number>({ label, options, value, onChange, columns }: { label: string; options: readonly Option<V>[]; value: V; onChange: (v: V) => void; columns?: number }) {
-  const t = useTheme();
-  const cols = columns ?? options.length;
+/** A few short choices, side by side, all the same width. */
+export function Segments<V extends string | number>({ label, options, value, onChange, columns, flush }: { label: string; options: readonly Option<V>[]; value: V; onChange: (v: V) => void; columns?: number; flush?: boolean }) {
+  // The words matter more than the pictures when there isn't room for both.
+  const big = useTheme().type.body > 19;
   return (
-    <View role="radiogroup" aria-label={label} style={styles.grid}>
-      {options.map((o) => (
-        <View key={String(o.value)} style={{ width: `${100 / cols}%`, padding: 3 }}>
-          <Key label={o.label} say={o.say} icon={o.icon} role="radio" on={o.value === value} onPress={() => onChange(o.value)} size="small" style={{ borderRadius: t.radius.medium, paddingHorizontal: 6 }} />
-        </View>
-      ))}
-    </View>
+    <Strip role="radiogroup" label={label} cols={columns} flush={flush}>
+      {options.map((o) => <Key key={String(o.value)} label={o.label} say={o.say} icon={big ? undefined : o.icon} role="radio" on={o.value === value} onPress={() => onChange(o.value)} style={styles.segment} />)}
+    </Strip>
   );
+}
+
+/** One of a list, one to a line. The chosen one flips, like everything else you choose. */
+export function Choice({ label, note, on, onPress, children }: { label: string; note?: string; on: boolean; onPress: () => void; children?: ReactNode }) {
+  const t = useTheme();
+  const ink = on ? t.color.ground : t.color.text;
+  return (
+    <Pressable role="radio" aria-checked={on} aria-label={label} onPress={() => { feel('tick'); onPress(); }} style={({ pressed }) => [styles.choice, { backgroundColor: on ? t.color.text : pressed ? t.color.key : 'transparent', borderRadius: t.radius.medium }]}>
+      <View style={styles.choiceText}>
+        <T weight="label" color={ink} numberOfLines={1}>{label}</T>
+        {note ? <T size="small" color={on ? t.color.ground : t.color.quiet}>{note}</T> : null}
+      </View>
+      {children}
+    </Pressable>
+  );
+}
+
+/** A category's colour, wherever one is named. */
+export function Mark({ color, style }: { color: string; style?: StyleProp<ViewStyle> }) {
+  const t = useTheme();
+  return <View style={[{ width: 9, height: 9, borderRadius: Math.min(5, t.radius.small), backgroundColor: color }, style]} />;
 }
 
 /** Choices that wrap. One, or as many as you like. */
@@ -257,10 +309,10 @@ export function Chips<V extends string | number>({ label, options, value, onChan
   return (
     <View role={many ? 'group' : 'radiogroup'} aria-label={label} style={styles.chips}>
       {options.map((o) => (
-        <Key key={String(o.value)} label={o.label} say={o.say} role={many ? 'checkbox' : 'radio'} on={has(o.value)} onPress={() => onChange(o.value)} size="small" style={styles.chip}>
-          {o.color && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: o.color }} />}
+        <Key key={String(o.value)} label={o.label} say={o.say} role={many ? 'checkbox' : 'radio'} on={has(o.value)} onPress={() => onChange(o.value)} style={styles.chip}>
+          {o.color && <Mark color={o.color} />}
           {o.icon && <Icon name={o.icon} size={17} color={has(o.value) ? t.color.ground : t.color.text} />}
-          <T size="small" weight="strong" color={has(o.value) ? t.color.ground : t.color.text}>{o.label}</T>
+          <T weight="label" color={has(o.value) ? t.color.ground : t.color.text}>{o.label}</T>
         </Key>
       ))}
     </View>
@@ -300,7 +352,7 @@ export function Field({ label, style, big, onFocus, ...rest }: TextInputProps & 
         textStyle(t, big ? 'title' : 'body', big ? 'heavy' : 'text'),
         // Under 16, iPhones zoom the whole page in when you tap a field.
         { color: t.color.text, fontSize: Math.max(16, big ? t.type.title : t.type.body), lineHeight: undefined, minHeight: HIT, paddingVertical: 10, outlineWidth: 0 },
-        big ? { paddingHorizontal: 0, lineHeight: Math.round(t.type.title * 1.18), ...(WEB ? { height: Math.max(HIT, tall), resize: 'none' } : {}) } as object : { paddingHorizontal: 14, backgroundColor: t.color.key, borderRadius: t.radius.medium, borderWidth: 1.5, borderColor: focus ? t.color.accent : 'transparent' },
+        big ? { paddingHorizontal: 0, lineHeight: Math.round(t.type.title * 1.18), ...(WEB ? { height: Math.max(HIT, tall), resize: 'none' } : {}) } as object : { paddingHorizontal: 12, borderRadius: t.radius.medium, borderWidth: 1, borderColor: focus ? t.color.text : t.color.edge },
         rest.multiline && !big && { minHeight: 96, textAlignVertical: 'top' },
         style,
       ]}
@@ -370,15 +422,23 @@ export function useSpring(): (to: number) => number {
 
 const styles = StyleSheet.create({
   key: { minHeight: HIT, paddingHorizontal: 14, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
-  stacked: { flexDirection: 'column', gap: 3, paddingHorizontal: 2, minHeight: 54 },
-  iconKey: { width: HIT, height: HIT, paddingHorizontal: 0, paddingVertical: 0 },
-  stepper: { flexDirection: 'row', alignItems: 'center', minHeight: HIT },
-  stepKey: { width: 46, paddingHorizontal: 0 },
+  joined: { flexGrow: 1, alignSelf: 'stretch', paddingHorizontal: 4 },
+  stacked: { flexDirection: 'column', gap: 3, paddingHorizontal: 2, minHeight: 56 },
+  stackedText: { fontSize: 15, lineHeight: 17 },
+  iconKey: { width: HIT, height: HIT, paddingHorizontal: 0, paddingVertical: 0, flexGrow: 0 },
+  frame: { borderWidth: 1, overflow: 'hidden' },
+  flush: { borderTopWidth: 1, borderBottomWidth: 1 },
+  stripRow: { flexDirection: 'row' },
+  stripCell: { flexBasis: 0, flexShrink: 1, minWidth: 0 },
+  segment: { minHeight: 46 },
+  stepper: { flexDirection: 'row', alignItems: 'stretch', minHeight: HIT, borderWidth: 1, overflow: 'hidden' },
+  stepKey: { width: 46, paddingHorizontal: 0, flexGrow: 0 },
   stepValue: { minWidth: 76, minHeight: HIT, paddingHorizontal: 4, justifyContent: 'center' },
-  switch: { width: 52, height: 32, borderRadius: 16, borderWidth: 1.5, paddingHorizontal: 3, justifyContent: 'center' },
-  thumb: { width: 23, height: 23, borderRadius: 12 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', margin: -3 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingHorizontal: 14, borderRadius: 22 },
+  switch: { width: 52, height: 30, borderWidth: 2, paddingHorizontal: 3, justifyContent: 'center' },
+  thumb: { width: 22, height: 20 },
+  choice: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 10, paddingVertical: 5, marginHorizontal: -10 },
+  choiceText: { flex: 1 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chip: { paddingHorizontal: 13 },
   foldBody: { position: 'relative' },
 });

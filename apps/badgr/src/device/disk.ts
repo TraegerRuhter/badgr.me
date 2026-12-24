@@ -36,6 +36,7 @@ export const big = {
   get: (key: string): Promise<string | null> => Storage.getItem(key),
   set: (key: string, value: string): Promise<void> => Storage.setItem(key, value),
   del: async (key: string): Promise<void> => void (await Storage.removeItem(key)),
+  keys: (): Promise<string[]> => Storage.getAllKeys(),
 };
 
 /** Nobody else writes here. */

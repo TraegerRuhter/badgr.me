@@ -7,6 +7,7 @@ export * from "./repeat";
 export * from "./actions";
 export * from "./timers";
 export * from "./engine";
+export * from "./tape";
 export * from "./say";
 export * from "./voice";
 export * from "./list";

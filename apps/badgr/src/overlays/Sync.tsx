@@ -137,7 +137,7 @@ export function Sync({ onClose, under }: { onClose: () => void; under: boolean }
       )}
       {sync.vault && (
         <View style={{ gap: 4 }}>
-          <T size="head" weight="heavy" ink={sync.trouble ? 'late' : 'text'}>{sync.trouble ? 'Stuck' : !rules.on ? 'Paused' : !home ? 'By file only' : sync.lastAt ? 'In step' : 'About to go'}</T>
+          <T size="head" weight="label" ink={sync.trouble ? 'late' : 'text'}>{sync.trouble ? 'Stuck' : !rules.on ? 'Paused' : !home ? 'By file only' : sync.lastAt ? 'In step' : 'About to go'}</T>
           <T ink={sync.trouble ? 'late' : 'quiet'} role={sync.trouble ? 'alert' : undefined}>{sync.trouble ?? (sync.lastAt ? `Last ${sayAway(sync.lastAt, Math.max(now, sync.lastAt)).replace(' late', ' ago')}` : home ? 'Not yet.' : 'No server answered. Pass files between devices instead.')}</T>
         </View>
       )}

@@ -8,7 +8,7 @@ import { feel } from '../device/feel';
 import { play } from '../device/sound';
 import { useSettings } from '../state/store';
 import { Icon } from './Icon';
-import { Field, Fold, IconKey, Key, Segments, Stepper } from './kit';
+import { Choice, Field, Fold, IconKey, Key, Segments, Stepper } from './kit';
 import { T, useTheme } from './theme';
 
 /** A line that says what's set, and opens to change it. */
@@ -17,7 +17,7 @@ export function Rule({ label, value, open, onToggle, children, off }: { label: s
   return (
     <View style={{ borderBottomWidth: 1, borderBottomColor: t.color.line }}>
       <Pressable role="button" aria-expanded={open} onPress={() => { feel('tap'); onToggle(); }} style={styles.rule}>
-        <T weight="strong" size="head">{label}</T>
+        <T weight="label" size="head">{label}</T>
         <T ink={open ? 'text' : 'quiet'} style={[styles.value, off && { opacity: 0.75 }]} numberOfLines={open ? 4 : 2}>{value}</T>
         <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}><Icon name="chevron" size={18} color={t.color.quiet} /></View>
       </Pressable>
@@ -85,29 +85,20 @@ export function Count({ label, value, min = 1, max = 999, onChange, say }: { lab
 
 /** Hear it as you choose it. */
 export function MelodyPicker({ label, value, onChange, fallback, silent }: { label: string; value: string | null; onChange: (id: string | null) => void; fallback?: string; silent?: boolean }) {
-  const t = useTheme();
   const s = useSettings();
   const pickIt = (id: string | null) => {
     onChange(id);
     const hear = id ?? fallback;
     if (hear && hear !== NO_MELODY) void play(hear, { ...soundPlan(s), loops: 1, fadeMs: 0 });
   };
-  const row = (id: string | null, name: string, note?: string) => {
-    const on = value === id;
-    return (
-      <Pressable key={id ?? 'default'} role="radio" aria-checked={on} aria-label={name} onPress={() => pickIt(id)} style={({ pressed }) => [styles.tune, pressed && { opacity: 0.6 }]}>
-        <View style={[styles.radio, { borderColor: on ? t.color.accent : t.color.quiet }]}>{on && <View style={[styles.radioDot, { backgroundColor: t.color.accent }]} />}</View>
-        <T weight={on ? 'strong' : 'text'} numberOfLines={1} style={styles.fill}>{name}{note ? <T ink="quiet">{`  ${note}`}</T> : null}</T>
-      </Pressable>
-    );
-  };
+  const row = (id: string | null, name: string, note?: string) => <Choice key={id ?? 'default'} label={name} note={note} on={value === id} onPress={() => pickIt(id)} />;
   return (
     <View role="radiogroup" aria-label={label} style={{ gap: 4 }}>
       {fallback !== undefined && row(null, 'Same as Settings', melodyName(fallback))}
       {silent && row(NO_MELODY, 'Silent')}
       {MELODY_GROUPS.map((g) => (
         <View key={g}>
-          <T size="small" weight="strong" ink="quiet" style={{ marginTop: 8 }}>{g}</T>
+          <T weight="label" ink="quiet" style={{ marginTop: 10 }}>{g}</T>
           <View style={styles.tunes}>{MELODIES.filter((m) => m.group === g).map((m) => <View key={m.id} style={styles.half}>{row(m.id, m.name)}</View>)}</View>
         </View>
       ))}
@@ -157,7 +148,7 @@ export function NotesBox({ value, onChange, mode, onMode, onLoose, autoFocus }: 
           {items.map((it, i) => (
             <View key={i} style={styles.item}>
               <Pressable role="checkbox" aria-checked={it.done} aria-label={it.text || `Item ${i + 1}`} onPress={() => { feel('tick'); onChange(toggleItem(writeChecklist(items), i)); }} style={styles.box}>
-                <View style={[styles.square, { borderColor: it.done ? t.color.good : t.color.quiet, backgroundColor: it.done ? t.color.good : 'transparent' }]}>{it.done && <Icon name="check" size={16} color={t.color.ground} />}</View>
+                <View style={[styles.square, { borderRadius: t.radius.small, borderColor: it.done ? t.color.good : t.color.quiet, backgroundColor: it.done ? t.color.good : 'transparent' }]}>{it.done && <Icon name="check" size={16} color={t.color.ground} />}</View>
               </Pressable>
               <Field label={`Item ${i + 1}`} value={it.text} onChangeText={(text) => write(items.map((x, j) => (j === i ? { ...x, text } : x)))} style={[styles.itemText, it.done && { textDecorationLine: 'line-through', color: t.color.quiet }]} />
               {i > 0 && <IconKey icon="up" label={`Move item ${i + 1} up`} size={18} color={t.color.quiet} onPress={() => write(items.map((x, j) => (j === i - 1 ? items[i] : j === i ? items[i - 1] : x)))} />}
@@ -182,13 +173,10 @@ const styles = StyleSheet.create({
   inside: { paddingBottom: 16, paddingTop: 2, gap: 12 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
   stack: { flexDirection: 'column', alignItems: 'stretch', gap: 6 },
-  tunes: { flexDirection: 'row', flexWrap: 'wrap' },
-  half: { width: '50%' },
-  tune: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 44, paddingRight: 6 },
-  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  radioDot: { width: 11, height: 11, borderRadius: 6 },
+  tunes: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -10 },
+  half: { width: '50%', paddingHorizontal: 10 },
   item: { flexDirection: 'row', alignItems: 'center' },
   box: { width: 40, height: 44, justifyContent: 'center' },
-  square: { width: 24, height: 24, borderRadius: 7, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  itemText: { flex: 1, backgroundColor: 'transparent', paddingHorizontal: 4 },
+  square: { width: 24, height: 24, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  itemText: { flex: 1, borderColor: 'transparent', paddingHorizontal: 4 },
 });

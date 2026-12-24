@@ -1,6 +1,6 @@
 import { emptyDoc, stampAfter } from '@alarmed/core';
 import { kv } from '../device/disk';
-import { backups, dropBackup } from './backups';
+import { wipeBackups } from './backups';
 import { forgetLines } from './do';
 import { commit, forgetPast } from './store';
 import { say, setUi } from './ui';
@@ -24,7 +24,7 @@ export async function eraseAll(): Promise<void> {
   });
   forgetPast();
   forgetLines();
-  for (const b of backups()) await dropBackup(b.id);
+  await wipeBackups();
   // Where you've been, and what the apps before this one left here.
   kv.del('badgr.where');
   for (const k of kv.keys()) if (k.startsWith('alarmed.')) kv.del(k);

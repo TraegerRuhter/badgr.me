@@ -36,14 +36,15 @@ export type Size = keyof Theme['type'];
 export type Weight = keyof Theme['font'];
 type Ink = Exclude<keyof Palette, 'dark'>;
 
-const WEIGHT: Record<Weight, TextStyle['fontWeight']> = { text: '400', strong: '600', heavy: '800', digits: '700' };
+const WEIGHT: Record<Weight, TextStyle['fontWeight']> = { text: '400', strong: '600', heavy: '800', label: '700', digits: '700' };
 const TIGHT: Record<Size, number> = { huge: 1, title: 1.12, head: 1.25, body: 1.38, small: 1.35, time: 1 };
 
 export function textStyle(t: Theme, size: Size, weight: Weight): TextStyle {
   const family = t.font[weight];
+  const px = weight === 'label' ? Math.round(t.type[size] * t.labelScale * 2) / 2 : t.type[size];
   return {
-    fontSize: t.type[size],
-    lineHeight: Math.round(t.type[size] * TIGHT[size]),
+    fontSize: px,
+    lineHeight: Math.round(px * TIGHT[size]),
     ...(family ? { fontFamily: family } : { fontWeight: WEIGHT[weight] }),
     ...(weight === 'digits' ? { fontVariant: ['tabular-nums'] } : {}),
     ...(weight === 'heavy' && size !== 'small' && size !== 'body' ? { letterSpacing: -0.012 * t.type[size] } : {}),

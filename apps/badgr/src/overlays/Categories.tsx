@@ -64,8 +64,8 @@ export function Categories({ onClose, under }: { onClose: () => void; under: boo
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   color: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  dot: { width: 20, height: 20, borderRadius: 10 },
-  big: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  dot: { width: 20, height: 20 },
+  big: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
   colors: { flexDirection: 'row', flexWrap: 'wrap', paddingBottom: 6 },
-  name: { flex: 1, backgroundColor: 'transparent', paddingHorizontal: 4 },
+  name: { flex: 1, borderColor: 'transparent', paddingHorizontal: 4 },
 });

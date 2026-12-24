@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { hush, undoNow, useUi } from '../state/ui';
 import { Icon } from './Icon';
 import { Key } from './kit';
 import { T, useTheme } from './theme';
+
+/** Room to leave at the end of a page, so the last thing on it can be scrolled out from under a message. */
+export const useToastRoom = (): number => (useUi((u) => u.toast !== null) ? 56 : 0);
 
 /** One message at a time, by the thumb. Waits while you're pointing at it. */
 export function Toast({ bottom }: { bottom: number }) {
@@ -47,8 +50,8 @@ export function Toast({ bottom }: { bottom: number }) {
           >
             {shown.bad && <Icon name="warning" size={20} color={t.color.ground} />}
             <T weight="strong" color={t.color.ground} style={styles.text} numberOfLines={3}>{shown.text}</T>
-            {shown.undoId !== null && <Key label="Undo" tone="plain" onPress={() => undoNow(shown.undoId ?? undefined)} style={styles.key}><T weight="heavy" color={t.color.ground} style={styles.under}>Undo</T></Key>}
-            {shown.action && <Key label={shown.action.label} tone="plain" onPress={() => { hush(shown.id); shown.action?.run(); }} style={styles.key}><T weight="heavy" color={t.color.ground} style={styles.under}>{shown.action.label}</T></Key>}
+            {shown.undoId !== null && <Key label="Undo" tone="plain" onPress={() => undoNow(shown.undoId ?? undefined)} style={styles.key}><T weight="label" color={t.color.ground} style={styles.under}>Undo</T></Key>}
+            {shown.action && <Key label={shown.action.label} tone="plain" onPress={() => { hush(shown.id); shown.action?.run(); }} style={styles.key}><T weight="label" color={t.color.ground} style={styles.under}>{shown.action.label}</T></Key>}
           </Pressable>
         </Animated.View>
       )}
@@ -56,9 +59,9 @@ export function Toast({ bottom }: { bottom: number }) {
   );
 }
 const styles = StyleSheet.create({
-  wrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center', paddingHorizontal: 12, zIndex: 50 },
-  max: { width: '100%', maxWidth: 560 },
-  toast: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 16, paddingRight: 6, minHeight: 52, ...(Platform.OS === 'web' ? { boxShadow: '0 6px 24px rgba(0,0,0,.35)' } : { shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 12, shadowOffset: { width: 0, height: 6 } }) },
+  wrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center', zIndex: 50 },
+  max: { width: '100%', maxWidth: 720 },
+  toast: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 18, paddingRight: 6, minHeight: 54 },
   text: { flex: 1, paddingVertical: 12 },
   key: { paddingHorizontal: 12 },
   under: { textDecorationLine: 'underline' },

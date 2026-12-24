@@ -1,7 +1,6 @@
 /** One page that keeps going down. Everything in the table is here, and nothing else is. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type HostInstance, type ScrollViewInstance } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 import {
   DEPTHS, GROUPS, KEYS, REGISTRY, addDays, appRules, atMinute, isChanged, line as voiceLine, iso, newReminder, preview, searchSettings, stampAfter, trash, underground,
   type Def, type Depth, type Group, type Key as SettingKey,
@@ -13,7 +12,8 @@ import { eraseAll } from '../state/erase';
 import { Badger } from '../ui/Badger';
 import { Icon } from '../ui/Icon';
 import type { IconName } from '../ui/icons';
-import { Field, Fold, Key } from '../ui/kit';
+import { Field, Fold, Key, Strip } from '../ui/kit';
+import { useToastRoom } from '../ui/Toast';
 import { T, Themed, useTheme } from '../ui/theme';
 import { Header } from './Header';
 import { SettingRow, isShown } from './SettingRow';
@@ -40,6 +40,7 @@ const SHORTCUTS: { kind: Simple; label: string; icon: IconName; on?: 'ios' }[] =
 ];
 
 export function Settings() {
+  const room = useToastRoom();
   const t = useTheme();
   const bag = use((x) => x.doc.settings);
   const q = useUi((u) => u.settingQuery);
@@ -60,27 +61,27 @@ export function Settings() {
         <Field label="Find a setting" value={q} onChangeText={setQ} placeholder={`Find one of ${KEYS.filter(isShown).length} settings`} autoCorrect={false} autoCapitalize="none" returnKeyType="search" style={styles.fill} />
         {q ? <Key label="Clear" size="small" tone="plain" onPress={() => setQ('')} /> : changed.length > 0 && <Key label={`${changed.length} changed`} size="small" on={mine} onPress={() => setMine(!mine)} />}
       </View>
-      <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
+      <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingBottom: room }}>
         {flat ? (
           <View style={styles.layer}>
             {flat.map((k) => {
               const d = REGISTRY[k] as Def;
               return <SettingRow key={k} id={k} from={`${DEPTHS[d.depth].name} › ${GROUPS[d.group]}`} />;
             })}
-            {!flat.length && <View style={styles.none}><T size="title" weight="heavy">No setting for that.</T><T ink="quiet">Yet, anyway. There are {KEYS.length} others.</T></View>}
-            {!q && changed.length > 0 && <Key label="Put them all back" icon="reopen" tone="ghost" style={{ marginTop: 18 }} onPress={() => { resetAll(changed); setMine(false); }} />}
+            {!flat.length && <View style={styles.none}><T size="title" weight="label">No setting for that.</T><T ink="quiet">Yet, anyway. There are {KEYS.length} others.</T></View>}
+            {!q && changed.length > 0 && <Key label="Put them all back" icon="reopen" style={{ marginTop: 18 }} onPress={() => { resetAll(changed); setMine(false); }} />}
           </View>
         ) : (
           <>
-            <View style={styles.short}>
+            <Strip flush cols={4} label="Tools">
               {SHORTCUTS.filter((x) => !x.on || x.on === HERE).map((x) => (
-                <View key={x.kind} style={styles.shortCell}><Key label={x.kind === 'trash' && inTrash ? `Trash (${inTrash})` : x.label} icon={x.icon} stacked onPress={() => open({ kind: x.kind })} /></View>
+                <Key key={x.kind} label={x.kind === 'trash' && inTrash ? `Trash (${inTrash})` : x.label} icon={x.icon} stacked onPress={() => open({ kind: x.kind })} style={styles.tool} />
               ))}
-            </View>
+            </Strip>
             {LAYERS.filter((d) => d <= dug).map((d) => <Layer key={d} depth={d} last={d === dug} />)}
             {undug ? (
               <Themed value={underground(t, undug)}>
-                <Dig depth={undug} above={underground(t, dug).color.ground} onPress={() => setDug(undug)} />
+                <Dig depth={undug} onPress={() => setDug(undug)} />
               </Themed>
             ) : <Themed value={underground(t, 5)}><Bottom onUp={() => { scroll.current?.scrollTo({ y: 0, animated: !t.motion.still }); setDug(1); }} /></Themed>}
           </>
@@ -101,25 +102,15 @@ export function resetAll(keys: readonly SettingKey[]): void {
   });
 }
 
-/** Where one layer of earth meets the next. */
-function Edge({ above }: { above: string }) {
-  return (
-    <Svg width="100%" height={16} viewBox="0 0 400 16" preserveAspectRatio="none" aria-hidden style={{ marginBottom: -1 }}>
-      <Path d="M0 0H400V7C372 14 350 3 322 8C296 13 282 5 250 9C214 14 200 4 164 8C132 12 112 4 84 9C52 14 30 5 0 10Z" fill={above} />
-    </Svg>
-  );
-}
-
-function Dig({ depth, above, onPress }: { depth: Depth; above: string; onPress: () => void }) {
+function Dig({ depth, onPress }: { depth: Depth; onPress: () => void }) {
   const t = useTheme();
   const n = KEYS.filter((k) => (REGISTRY[k] as Def).depth === depth && isShown(k)).length;
   return (
-    <View style={{ backgroundColor: t.color.ground, flexGrow: 1 }}>
-      <Edge above={above} />
+    <View style={{ backgroundColor: t.color.ground, flexGrow: 1, borderTopWidth: 3, borderTopColor: t.color.stripe }}>
       <Pressable role="button" aria-label={`${DEPTHS[depth].dig}, ${n} more settings`} onPress={onPress} testID={`dig-${depth}`} style={({ pressed }) => [styles.dig, pressed && { opacity: 0.7 }]}>
         {t.face && <Badger size={46} level={[0, 0, 1, 3, 5, 8][depth]} />}
         <View style={styles.fill}>
-          <T size="title" weight="heavy">{DEPTHS[depth].dig}</T>
+          <T size="title" weight="label">{DEPTHS[depth].dig}</T>
           <T size="small" ink="quiet">{n} more down here</T>
         </View>
         <Icon name="chevron" size={24} color={t.color.text} />
@@ -143,10 +134,10 @@ function Layer({ depth, last }: { depth: Depth; last: boolean }) {
   return (
     <Themed value={t}>
       <View ref={me} style={{ backgroundColor: t.color.ground }}>
-        {depth > 1 && <Edge above={underground(top, (depth - 1) as Depth).color.ground} />}
+        {depth > 1 && <View style={{ height: 3, backgroundColor: t.color.stripe }} />}
         <View style={styles.layer}>
           <View style={styles.layerHead}>
-            <T size="title" weight="heavy" role="heading" aria-level={2}>{DEPTHS[depth].name}</T>
+            <T size="title" weight="label" role="heading" aria-level={2}>{DEPTHS[depth].name}</T>
             <T ink="quiet">{DEPTHS[depth].line}</T>
           </View>
           {groups.map(([g, keys]) => (depth === 1 ? <View key={g}>{keys.map((k) => <SettingRow key={k} id={k} />)}<Hint group={g} depth={depth} /></View> : <GroupFold key={g} group={g} keys={keys} depth={depth} alone={groups.length === 1} />))}
@@ -165,7 +156,7 @@ function GroupFold({ group, keys, depth, alone }: { group: Group; keys: SettingK
     <View style={{ borderBottomWidth: 1, borderBottomColor: t.color.line }}>
       <Pressable role="button" aria-expanded={isOpen} aria-label={`${GROUPS[group]}, ${keys.length} settings`} onPress={() => setOpen(!isOpen)} testID={`group-${depth}-${group}`} style={styles.groupHead}>
         <View style={styles.fill}>
-          <T size="head" weight="heavy">{GROUPS[group]}{changed ? <T size="small" weight="strong" ink="accent">{`  ${changed} changed`}</T> : null}</T>
+          <T size="head" weight="label">{GROUPS[group]}{changed ? <T size="small" weight="strong" ink="accent">{`  ${changed} changed`}</T> : null}</T>
           {!isOpen && <T size="small" ink="quiet" numberOfLines={1}>{keys.map((k) => REGISTRY[k].label).join(', ')}</T>}
         </View>
         <View style={{ transform: [{ rotate: isOpen ? '180deg' : '0deg' }] }}><Icon name="chevron" size={20} color={t.color.quiet} /></View>
@@ -204,18 +195,18 @@ function Bottom({ onUp }: { onUp: () => void }) {
         {appRules(s).showQueue && <Key label="The alarm queue" icon="queue" onPress={() => open({ kind: 'queue' })} />}
         <Key label={all.length ? `Put all ${all.length} settings back` : 'Every setting is as it came'} icon="reopen" disabled={!all.length} onPress={() => resetAll(all)} />
         <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: t.color.line, marginTop: 14, paddingTop: 16 }}>
-          <T size="head" weight="heavy">Erase everything</T>
+          <T size="head" weight="label">Erase everything</T>
           <T size="small" ink="quiet">Every reminder, timer, place, backup and setting on this device. There is no undo for this one. Type ERASE to mean it.</T>
           <View style={styles.erase}>
             <Field label="Type ERASE" value={sure} onChangeText={setSure} autoCapitalize="characters" autoCorrect={false} placeholder="ERASE" style={styles.fill} />
-            <Key label="Erase it all" tone="late" style={{ backgroundColor: t.color.key }} disabled={sure.trim() !== 'ERASE'} onPress={() => { setSure(''); void eraseAll(); }} />
+            <Key label="Erase it all" tone="late" disabled={sure.trim() !== 'ERASE'} onPress={() => { setSure(''); void eraseAll(); }} />
           </View>
         </View>
         <View style={styles.floor}>
           {t.face && <Badger size={120} level={8} />}
-          <T size="head" weight="heavy">You’ve reached the badger.</T>
+          <T size="head" weight="label">You’ve reached the badger.</T>
           <T ink="quiet">There’s nothing below this. Go outside.</T>
-          <Key label="Back to the surface" icon="up" tone="ghost" onPress={onUp} style={{ marginTop: 8 }} />
+          <Key label="Back to the surface" icon="up" onPress={onUp} style={{ marginTop: 8 }} />
         </View>
       </View>
     </View>
@@ -225,13 +216,12 @@ function Bottom({ onUp }: { onUp: () => void }) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   find: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingBottom: 10, borderBottomWidth: 1 },
-  short: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 13, paddingTop: 12, paddingBottom: 6 },
-  shortCell: { width: '33.333%', padding: 3 },
+  tool: { minHeight: 64 },
   layer: { paddingHorizontal: 18, paddingBottom: 22 },
   layerHead: { paddingTop: 14, paddingBottom: 6 },
   groupHead: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingVertical: 8 },
   groupBody: { paddingLeft: 2, paddingBottom: 6 },
-  dig: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 18, paddingTop: 8, paddingBottom: 24, minHeight: 84 },
+  dig: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 18, paddingTop: 16, paddingBottom: 20, minHeight: 84 },
   none: { paddingTop: 40, gap: 6 },
   erase: { flexDirection: 'row', gap: 8 },
   floor: { alignItems: 'center', paddingTop: 34, paddingBottom: 20, gap: 4 },

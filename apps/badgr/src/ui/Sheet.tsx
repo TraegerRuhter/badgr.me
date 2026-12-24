@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { refocus, useModal, useRoom } from '../device/modal';
 import { onLeave } from '../state/ui';
-import { IconKey } from './kit';
+import { Foot, IconKey } from './kit';
 import { T, useTheme, useWide } from './theme';
 
 /** Which open thing this is, so the browser's Back leaves it the way its own × does. */
@@ -94,7 +94,7 @@ export function Sheet({ title, onClose, children, footer, extra, short, under, b
   const head = (
     <View style={[styles.head, { borderBottomColor: t.color.line }, typing && styles.headSmall]}>
       {!wide && !typing && <View style={[styles.grab, { backgroundColor: t.color.line }]} />}
-      <T size={typing ? 'head' : 'title'} weight="heavy" role="heading" aria-level={2} numberOfLines={1} style={styles.title}>{title}</T>
+      <T size={typing ? 'head' : 'title'} weight="label" role="heading" aria-level={2} numberOfLines={1} style={styles.title}>{title}</T>
       {extra}
       {lifted && foot}
       <IconKey icon="close" label="Close" onPress={onClose} testID="close" />
@@ -113,7 +113,7 @@ export function Sheet({ title, onClose, children, footer, extra, short, under, b
       >
         <Tight value={typing}>{children}</Tight>
       </ScrollView>
-      {foot && !lifted && <View style={[styles.foot, { borderTopColor: t.color.line, paddingBottom: keyboard ? 8 : Math.max(12, inset.bottom) }, typing && { paddingTop: 8 }]}>{foot}</View>}
+      {foot && !lifted && <Foot value={keyboard || wide ? 0 : Math.max(0, inset.bottom - 10)}><View style={[styles.foot, { borderTopColor: t.color.edge }]}>{foot}</View></Foot>}
     </>
   );
 
@@ -136,7 +136,7 @@ export function Sheet({ title, onClose, children, footer, extra, short, under, b
         aria-label={title}
         style={[
           styles.sheet,
-          { backgroundColor: background ?? t.color.raised, borderTopLeftRadius: t.radius.large, borderTopRightRadius: t.radius.large, bottom: keyboard, maxHeight: height - inset.top - 10 - keyboard },
+          { backgroundColor: background ?? t.color.raised, borderTopLeftRadius: t.radius.large, borderTopRightRadius: t.radius.large, borderTopWidth: t.radius.large ? 0 : 3, borderTopColor: t.color.stripe, bottom: keyboard, maxHeight: height - inset.top - 10 - keyboard },
           !short && { top: inset.top + 10 },
           slide,
         ]}
@@ -154,11 +154,11 @@ const styles = StyleSheet.create({
   sheet: { position: 'absolute', left: 0, right: 0, overflow: 'hidden' },
   panel: { flex: 1, borderLeftWidth: 1 },
   away: { display: 'none' },
-  head: { flexDirection: 'row', alignItems: 'center', paddingLeft: 18, paddingRight: 8, paddingTop: 12, paddingBottom: 6, borderBottomWidth: StyleSheet.hairlineWidth, minHeight: 60 },
+  head: { flexDirection: 'row', alignItems: 'center', paddingLeft: 18, paddingRight: 8, paddingTop: 12, paddingBottom: 6, borderBottomWidth: 1, minHeight: 58 },
   headSmall: { paddingTop: 6, paddingBottom: 4, minHeight: 54, gap: 4 },
-  grab: { position: 'absolute', top: 6, left: '50%', marginLeft: -18, width: 36, height: 4, borderRadius: 2 },
+  grab: { position: 'absolute', top: 6, left: '50%', marginLeft: -18, width: 36, height: 3 },
   title: { flex: 1 },
   body: { paddingHorizontal: 18, paddingTop: 14 },
   bodySmall: { paddingTop: 4 },
-  foot: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 18, paddingTop: 10, flexDirection: 'row', gap: 10 },
+  foot: { borderTopWidth: 1, flexDirection: 'row' },
 });

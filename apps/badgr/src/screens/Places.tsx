@@ -13,12 +13,14 @@ import { Badger } from '../ui/Badger';
 import { Icon } from '../ui/Icon';
 import { IconKey, Key } from '../ui/kit';
 import { Map } from '../ui/Map';
-import { EDGE, Stripe, useColumns } from '../ui/Stripe';
+import { EDGE, RAIL, Stripe, useColumns } from '../ui/Stripe';
+import { useToastRoom } from '../ui/Toast';
 import { T, useTheme } from '../ui/theme';
 import { Header } from './Header';
 import { Row } from './Row';
 
 export function Places() {
+  const room = useToastRoom();
   const t = useTheme();
   const s = useSettings();
   const doc = use((x) => x.doc);
@@ -39,7 +41,7 @@ export function Places() {
   return (
     <View style={styles.fill}>
       <Header tab="places" />
-      <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ paddingBottom: 28 + room }} keyboardShouldPersistTaps="handled">
         {places.some((p) => !p.unplaced) && !query && (
           <Map places={places} fit={places.map((p) => `${p.id}${p.lat}${p.lng}${p.radius}`).join()} style={styles.map} onPick={(id) => { const p = places.find((x) => x.id === id); if (p) open({ kind: 'place', draft: p, isNew: false }); }} />
         )}
@@ -62,9 +64,10 @@ export function Places() {
                 <View style={{ width: cols.time }} />
                 <Stripe />
                 <Pressable role="button" aria-label={p ? `Edit ${p.name}` : 'Place deleted'} disabled={!p} onPress={() => p && open({ kind: 'place', draft: p, isNew: false })} style={styles.name}>
-                  <T size="head" weight="heavy" role="heading" aria-level={2} numberOfLines={1} ink={p?.unplaced || !p ? 'late' : 'text'}>{p ? p.name || 'Unnamed' : 'Their place was deleted'}</T>
+                  <T size="head" weight="label" role="heading" aria-level={2} numberOfLines={1} style={{ fontSize: t.type.head * t.labelScale * 1.12 }} ink={p?.unplaced || !p ? 'late' : 'text'}>{p ? p.name || 'Unnamed' : 'Their place was deleted'}</T>
                   {p && <T size="small" ink={p.unplaced ? 'late' : 'quiet'} numberOfLines={1}>{p.unplaced ? 'Needs a pin before it can ring' : [`Within ${sayDistance(p.radius, s, usesMiles)}`, p.address].filter(Boolean).join(' · ')}</T>}
                 </Pressable>
+                <View pointerEvents="none" style={[styles.rule, { left: EDGE + cols.time + RAIL + 4, backgroundColor: p?.unplaced || !p ? t.color.late : t.color.stripe }]} />
                 {p && <IconKey icon="plus" label={`New reminder at ${p.name}`} color={t.color.quiet} onPress={() => addReminder({ dueAt: null, anchorAt: null, slotAt: null, place: { placeId: p.id, trigger: 'arrive', again: false, firedAt: null } })} />}
               </View>
               {g.items.map((r) => (
@@ -77,20 +80,20 @@ export function Places() {
         {!places.length && (
           <View style={{ marginLeft: cols.title + 8, paddingTop: 40, paddingRight: 20, gap: 6 }}>
             {t.face && <Badger size={112} />}
-            <T size="title" weight="heavy">Some things only matter somewhere.</T>
+            <T size="title" weight="label">Some things only matter somewhere.</T>
             <T ink="quiet">Eggs at the store. Keys when you leave home.</T>
           </View>
         )}
-        {!query && <Key label="Add a place" icon="pin" tone="ghost" onPress={() => addPlace()} style={{ marginHorizontal: 16, marginTop: 14 }} />}
+        {!query && <Key label="Add a place" icon="pin" onPress={() => addPlace()} style={{ marginHorizontal: 16, marginTop: 14 }} />}
       </ScrollView>
     </View>
   );
 }
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  list: { paddingBottom: 28 },
   map: { height: 230 },
   ask: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, paddingVertical: 8, minHeight: 52, borderBottomWidth: 1 },
   head: { flexDirection: 'row', alignItems: 'stretch', minHeight: 56, paddingRight: 6 },
-  name: { flex: 1, justifyContent: 'flex-end', paddingBottom: 5, paddingTop: 12, paddingLeft: 4 },
+  rule: { position: 'absolute', right: 0, bottom: 0, height: 3 },
+  name: { flex: 1, justifyContent: 'flex-end', paddingBottom: 8, paddingTop: 12, paddingLeft: 4 },
 });

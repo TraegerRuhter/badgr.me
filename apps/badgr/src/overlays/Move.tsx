@@ -42,7 +42,7 @@ export function Move({ onClose, under }: { onClose: () => void; under: boolean }
 
   const into = (
     <View style={{ gap: 8 }}>
-      <T size="head" weight="heavy" role="heading" aria-level={3}>Bring it here</T>
+      <T size="head" weight="label" role="heading" aria-level={3}>Bring it here</T>
       <T ink="quiet">On the device that has your reminders: Settings, Move, Get a code.</T>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Field label="Code from the other device" value={typed} onChangeText={setTyped} onSubmitEditing={bring} placeholder="K7-4F9P-2MXT" autoCapitalize="characters" autoCorrect={false} autoComplete="off" spellCheck={false} returnKeyType="go" style={{ flex: 1 }} />
@@ -52,7 +52,7 @@ export function Move({ onClose, under }: { onClose: () => void; under: boolean }
   );
   const out = (
     <View style={{ gap: 8 }}>
-      <T size="head" weight="heavy" role="heading" aria-level={3}>Send it from here</T>
+      <T size="head" weight="label" role="heading" aria-level={3}>Send it from here</T>
       {code ? (
         <>
           <T size="huge" weight="digits" selectable aria-label={`The code is ${code.split('').join(' ')}`} testID="move-code">{code}</T>

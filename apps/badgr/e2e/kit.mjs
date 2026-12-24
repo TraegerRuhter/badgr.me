@@ -75,7 +75,8 @@ export async function start({ engine = 'chromium', device = PHONE, now, doc, sto
 /** What the app has saved, straight from its storage. */
 export const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem(`badgr.doc.${localStorage.getItem('badgr.head') ?? 'a'}`)));
 export const button = (page, name, o = {}) => page.getByRole('button', { name, ...o });
-export const tab = (page, name) => page.getByRole('tab', { name, exact: true }).first().click();
+/** The tabs say how many are late or going, after their name. */
+export const tab = (page, name) => page.getByRole('tab', { name: new RegExp(`^${name}(,|$)`) }).first().click();
 /** Opens the "new" sheet and waits for it to finish sliding up. A robot that taps sooner presses one spot and lets go of another. */
 export async function add(page) {
   await page.getByTestId('add').click();

@@ -127,6 +127,7 @@ export const REGISTRY = {
     { value: "morning", label: "Tomorrow morning" },
     { value: "none", label: "No time" },
   ], { words: "default alarm undated" }),
+  "add.ruler": toggle(3, "add", "Drag a ruler to set the time", true, { help: "It shows every badgr that would follow.", words: "tape timeline slider scrub" }),
   "add.parse": toggle(3, "add", "Understand what I type", true, { help: "“Trash Tuesday 7pm every week” fills in the rest.", words: "natural language quick add" }),
   "list.nudges": numbers(3, "list", "Nudge buttons", [5, 60, 1440], "duration", { exactly: 3 }, [1, 43200], { words: "shift -5m +1h +1d quick adjust" }),
   "list.nudgeFrom": pick(3, "list", "+1h on something late counts from", "now", [
@@ -141,6 +142,12 @@ export const REGISTRY = {
     { value: "none", label: "One long list" },
   ], { words: "sections sort" }),
   "list.week": toggle(3, "list", "Split out the next 7 days", true, { words: "week later future section" }),
+  "list.tape": pick(3, "list", "The tape along the top", "12", [
+    { value: "off", label: "Off" },
+    { value: "6", label: "6 hours" },
+    { value: "12", label: "12 hours" },
+    { value: "24", label: "24 hours" },
+  ], { help: "What’s coming, to scale. The stripe is now.", words: "timeline ruler strip day hours ahead" }),
   "list.away": toggle(3, "list", "Show how long until", true, { words: "relative (2h) countdown" }),
   "list.facts": toggle(3, "list", "Show repeats and badgrs under titles", true, { words: "nags subtitle details badges" }),
   "list.notes": toggle(3, "list", "Show the first line of notes", false),
@@ -219,6 +226,7 @@ export const REGISTRY = {
   ], { words: "density compact spacing" }),
   "look.font": pick(4, "look", "Letters", "badgr", [
     { value: "badgr", label: "badgr.me" },
+    { value: "soft", label: "Softer" },
     { value: "phone", label: "The phone's own" },
     { value: "legible", label: "Extra legible" },
     { value: "mono", label: "Typewriter" },
@@ -268,7 +276,7 @@ export const REGISTRY = {
   "look.chroma": num(5, "look", "Accent punch", 1, "percent", [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5], { words: "saturation vivid" }),
   "look.contrast": num(5, "look", "Contrast", 1, "percent", [0.85, 1, 1.15, 1.3, 1.5], { words: "accessibility grey text" }),
   "look.stripe": num(5, "look", "Stripe width", 4, "px", [0, 1, 2, 3, 4, 6, 8, 12], { zero: "No stripe", words: "badger line" }),
-  "look.corners": num(5, "look", "Corner roundness", 1, "x", [0, 0.5, 1, 1.5, 2], { zero: "Square", words: "radius" }),
+  "look.corners": num(5, "look", "Corner roundness", 0, "x", [0, 0.5, 1, 1.5, 2], { zero: "Square", words: "radius bubbly round soft" }),
   "look.spring": num(5, "look", "Bounciness", 0.2, "percent", [0, 0.1, 0.2, 0.35, 0.5, 0.7], { zero: "None", words: "spring animation" }),
   "look.speed": num(5, "look", "Animation speed", 1, "x", [0.25, 0.5, 0.75, 1, 1.5, 2, 3], { words: "duration slow fast" }),
   "look.face": toggle(5, "look", "The badger's face", true, { help: "Gets grumpier the longer you ignore something.", words: "mascot" }),

@@ -295,6 +295,36 @@ test('erase means erase', async ({ engine, assert, onEnd }) => {
   assert.equal(await page.evaluate(() => localStorage.getItem('badgr.snaps')), '[]');
 });
 
+test('erase reaches a copy that was still being written', async ({ engine, assert, onEnd }) => {
+  const { page: first, ctx, open } = await start({ engine, now, onEnd, fakeClock: false });
+  await first.close();
+  // A slow disk: whatever it is asked for takes four seconds.
+  await ctx.addInitScript(() => {
+    const real = IDBFactory.prototype.open;
+    IDBFactory.prototype.open = function (...a) {
+      const r = real.apply(this, a);
+      Object.defineProperty(r, 'onsuccess', { set: (f) => r.addEventListener('success', (e) => setTimeout(() => f.call(r, e), 4_000)) });
+      return r;
+    };
+  });
+  const page = await open();
+  await page.evaluate(() => localStorage.setItem('badgr.snaps', '[]'));
+  await tab(page, 'Settings');
+  await button(page, 'Backups', { exact: true }).click();
+  await page.getByTestId('backup-now').click();
+  await page.getByTestId('close').click();
+  for (const d of [2, 3, 4, 5]) await page.getByTestId(`dig-${d}`).click();
+  await page.getByLabel('Type ERASE').fill('ERASE');
+  await button(page, 'Erase it all').click();
+  await until('gone', async () => (await saved(page)).reminders.every((r) => r.deletedAt && !r.title));
+  await page.waitForTimeout(5_000);
+  const left = await page.evaluate(async () => {
+    const db = await new Promise((ok) => { const r = indexedDB.open('badgr', 1); r.addEventListener('success', () => ok(r.result)); });
+    return new Promise((ok) => { const q = db.transaction('big').objectStore('big').getAllKeys(); q.onsuccess = () => ok({ keys: q.result.filter((k) => String(k).startsWith('badgr.snap.')), list: localStorage.getItem('badgr.snaps') }); });
+  });
+  assert.deepEqual(left, { keys: [], list: '[]' });
+});
+
 test('two devices keep up through the home server, and it never sees a word', async ({ engine, assert, onEnd }) => {
   const data = mkdtempSync(join(tmpdir(), 'home-'));
   const site = await serve();

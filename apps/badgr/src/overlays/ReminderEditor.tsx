@@ -1,9 +1,9 @@
 /** New and edit are the same screen. Everything a reminder can do, with what it will do said in one line. */
-import { useContext, useMemo, useState } from 'react';
+import { useCallback, useContext, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
   DAY_NAMES, HOUR, MIN, NO_REPEAT, REGISTRY, addDays, addItems, appRules, blankReminder, fireTime, iso, isLive, melodyName, ms, nagPlan, notesMode, ownColor, parseEntry, parts, preview, put, rebase, roundPreview, sayDate, sayDuration,
-  sayHeadsUp, sayNag, sayRepeat, sayRounds, sayShort, sayWhen, setDue, shortDay, startNotes, startOfDay, tidyTitle, togglePause, words, type Doc, type Escalate, type HeadsUp, type Nag, type Reminder, type Repeat, type Rounds,
+  sayHeadsUp, sayNag, sayRepeat, sayRounds, sayShort, sayThen, sayWhen, setDue, shortDay, startNotes, startOfDay, tidyTitle, togglePause, words, type Doc, type Escalate, type HeadsUp, type Nag, type Reminder, type Repeat, type Rounds,
 } from '@alarmed/core';
 import { askWhere } from '../device/position';
 import { copyReminder, done, drop, undone } from '../state/do';
@@ -11,11 +11,11 @@ import { useNow } from '../state/clock';
 import { askMay } from '../state/may';
 import { commit, use, useSettings } from '../state/store';
 import { act, addPlace, open, say } from '../state/ui';
-import { Chips, Field, Fold, IconKey, Key, Segments, Switch } from '../ui/kit';
+import { Chips, Field, Fold, IconKey, Key, Segments, Strip, Switch } from '../ui/kit';
 import { Count, Line, MelodyPicker, Minutes, NotesBox, Rule } from '../ui/parts';
-import { Icon } from '../ui/Icon';
 import { Sheet, Tight } from '../ui/Sheet';
 import { T, useTheme } from '../ui/theme';
+import { following } from '../ui/Tape';
 import { MonthGrid, WhenPicker } from '../ui/When';
 
 type Part = 'nag' | 'repeat' | 'rounds' | 'headsUp' | 'snooze' | 'sound' | 'category' | 'priority' | 'notes' | 'until' | 'end';
@@ -36,22 +36,21 @@ function NagRow({ every, label, again, says, onPick }: { /** Null when it won't.
   const key = (value: number | null, text: string, spoken: string) => {
     const on = value === every;
     return (
-      <Key key={text} label={text} say={spoken} role="radio" on={on} onPress={() => onPick(value)} style={[styles.nagKey, { backgroundColor: !on ? 'transparent' : value === null ? t.color.text : t.color.accent }]}>
-        <T weight="digits" size="head" numberOfLines={1} color={on ? (value === null ? t.color.ground : t.color.onAccent) : undefined}>{text}</T>
+      <Key key={text} label={text} say={spoken} role="radio" on={on} onPress={() => onPick(value)} style={[styles.nagKey, on && value !== null && { backgroundColor: t.color.fill }]}>
+        <T weight="digits" size="time" numberOfLines={1} color={on ? (value === null ? t.color.ground : t.color.onFill) : undefined}>{text}</T>
       </Key>
     );
   };
   return (
-    <View style={{ gap: 8 }} testID="nag-row">
+    <View style={{ gap: 7 }} testID="nag-row">
       <View style={styles.nagTop}>
-        <Icon name="bell" size={20} color={every === null ? t.color.quiet : t.color.accent} solid={every !== null} />
-        <T weight="heavy" size="head">{label}</T>
+        <T weight="label" size="head">{label}</T>
         <T ink="quiet" numberOfLines={1} style={styles.nagSays}>{says}</T>
       </View>
-      <View role="radiogroup" aria-label={`${again} every`} style={[styles.nagBar, { backgroundColor: t.color.key, borderRadius: t.radius.medium }]}>
+      <Strip role="radiogroup" label={`${again} every`} cols={t.type.time > 28 ? 4 : undefined}>
         {key(null, 'Off', 'Off, ring once')}
         {list.map((m) => key(m, sayShort(m), `${sayShort(m)}, ${again} every ${sayDuration(m)}`))}
-      </View>
+      </Strip>
     </View>
   );
 }
@@ -60,6 +59,8 @@ function NagRow({ every, label, again, says, onPick }: { /** Null when it won't.
 function Aside({ when = true, children }: { when?: boolean; children: React.ReactNode }) {
   return useContext(Tight) && when ? null : <>{children}</>;
 }
+
+const upper = (x: string): string => x.charAt(0).toUpperCase() + x.slice(1);
 
 /** Said in full when there's room for it, a cross at the end of the row when there isn't. */
 function JustWords({ onPress }: { onPress: () => void }) {
@@ -117,6 +118,7 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
     ...(r.nag.mode === 'default' ? { times: s['nag.times'] || null, escalate: s['nag.escalate'] } : {}),
     ...(every === null ? { mode: 'off' } : { mode: 'on', everyMin: every }),
   });
+  const follow = useCallback((at: number) => following(setDue(r, at), s, at), [r, s]);
   const nagRow = <NagRow label={w.nag} again={w.again} every={plan ? plan.everyMs / MIN : null} says={plan ? sayNag(plan) : 'Rings once'} onPick={nagEvery} />;
   const rep = (p: Partial<Repeat>) => set({ repeat: { ...r.repeat, ...p } }, 'repeat');
   const rounds = (p: Partial<Rounds>) => set({ rounds: { ...r.rounds, ...p }, roundBase: null, roundIndex: 0 });
@@ -171,7 +173,12 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
       title={isNew ? 'New reminder' : 'Edit reminder'}
       onClose={leave}
       under={under}
-      footer={(small) => <Key label={isNew ? 'Add it' : 'Save'} tone="accent" size={small ? 'body' : 'head'} weight="heavy" disabled={!canSave || lost} onPress={save} style={small ? undefined : styles.save} testID="save" />}
+      footer={(small) => (
+        <Key label={isNew ? 'Add it' : 'Save'} tone="accent" disabled={!canSave || lost} onPress={save} style={small ? undefined : styles.save} testID="save">
+          <T weight="label" size={small ? 'body' : 'title'} color={t.color.onFill}>{isNew ? 'Add it' : 'Save'}</T>
+          {!small && <T weight="label" size="head" color={t.color.onFill} numberOfLines={1}>{shownKind === 'time' && due !== null ? upper(sayThen(due, now, s)) : shownKind === 'place' ? doc.places.find((p) => p.id === r.place?.placeId)?.name ?? '' : ''}</T>}
+        </Key>
+      )}
     >
       <Field
         big
@@ -189,7 +196,7 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
         <View style={styles.got}>
           <T size="small" ink="quiet">Got it:</T>
           {read.understood.map((u, i) => (
-            <View key={i} style={[styles.tag, { backgroundColor: t.color.accentWash, borderColor: t.color.accent }]}><T size="small" weight="strong">{u.text}</T></View>
+            <View key={i} style={[styles.tag, { borderColor: t.color.accent }]}><T weight="label">{u.text}</T></View>
           ))}
           <JustWords onPress={() => setLiteral(true)} />
         </View>
@@ -204,7 +211,7 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
             options={[{ value: 'time', label: 'At a time', icon: 'clock' }, { value: 'place', label: 'At a place', icon: 'pin' }, { value: 'none', label: 'No date' }]}
           />
         </Aside>
-        {shownKind === 'time' && <WhenPicker at={due} onChange={(at) => { setOwn(setDue(r, at)); setKind('time'); setHands(new Set([...hands, 'when'])); }}>{nagRow}</WhenPicker>}
+        {shownKind === 'time' && <WhenPicker at={due} id={r.id} follow={follow} onChange={(at) => { setOwn(setDue(r, at)); setKind('time'); setHands(new Set([...hands, 'when'])); }}>{nagRow}</WhenPicker>}
         {shownKind === 'place' && (
           <View style={{ gap: 10 }}>
             {places.length > 0 && (
@@ -215,7 +222,7 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
                 onChange={(placeId) => set({ place: { trigger: 'arrive', again: false, ...r.place, placeId, firedAt: null } }, 'place')}
               />
             )}
-            <Key label={places.length ? 'Another place' : 'Add a place'} icon="plus" tone={places.length ? 'ghost' : 'key'} onPress={() => addPlace((id) => setOwn((x) => ({ ...x, dueAt: null, place: { trigger: 'arrive', again: false, firedAt: null, ...x.place, placeId: id } })))} />
+            <Key label={places.length ? 'Another place' : 'Add a place'} icon="plus" onPress={() => addPlace((id) => setOwn((x) => ({ ...x, dueAt: null, place: { trigger: 'arrive', again: false, firedAt: null, ...x.place, placeId: id } })))} />
             {r.place && (
               <>
                 <Segments label="Ring when I" value={r.place.trigger} onChange={(trigger) => r.place && set({ place: { ...r.place, trigger, firedAt: null } }, 'place')} options={[{ value: 'arrive', label: 'Get there', icon: 'arrive' }, { value: 'leave', label: 'Leave', icon: 'leave' }]} />
@@ -228,7 +235,7 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
         <T ink={look.sentence.includes("won't") ? 'late' : 'quiet'} aria-live="polite" testID="preview">{look.sentence}{look.times.length ? '.' : ''}</T>
       </View>
 
-      {!more && <Aside><Key label="More" icon="chevron" tone="ghost" onPress={() => setMore(true)} style={{ marginTop: 14 }} testID="more" /></Aside>}
+      {!more && <Aside><Key label="More" icon="chevron" onPress={() => setMore(true)} style={{ marginTop: 14 }} testID="more" /></Aside>}
       <Fold open={more}>
         <View style={[styles.rules, { borderTopColor: t.color.line }]}>
           {r.dueAt && (
@@ -243,14 +250,14 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
                 <>
                   <Line label="Every"><Count label="Every" value={r.repeat.every} max={999} onChange={(every) => rep({ every })} say={(n) => `${n} ${r.repeat.unit}${n === 1 ? '' : 's'}`} /></Line>
                   {r.repeat.unit === 'week' && (
-                    <View role="group" aria-label="On these days" style={styles.days}>
+                    <Strip label="On these days">
                       {Array.from({ length: 7 }, (_, i) => (Number(s['time.weekStart']) + i) % 7).map((d) => (
                         <Key key={d} label={DAY_NAMES[d]} role="checkbox" on={weekdays.includes(d)} onPress={() => {
                           const days = weekdays.includes(d) ? weekdays.filter((x) => x !== d) : [...weekdays, d].sort();
                           if (days.length) rep({ days });
-                        }} style={styles.dayKey}><T size="small" weight="strong" color={weekdays.includes(d) ? t.color.ground : undefined}>{shortDay(d).slice(0, 2)}</T></Key>
+                        }}><T weight="label" color={weekdays.includes(d) ? t.color.ground : undefined}>{shortDay(d).slice(0, 2)}</T></Key>
                       ))}
-                    </View>
+                    </Strip>
                   )}
                   {r.repeat.unit === 'month' && due !== null && (
                     <Segments label="On" value={r.repeat.monthBy} onChange={(monthBy) => rep({ monthBy })} options={[{ value: 'date', label: `Day ${parts(due).d}` }, { value: 'weekday', label: `${['1st', '2nd', '3rd', '4th', '5th'][Math.ceil(parts(due).d / 7) - 1]} ${shortDay(parts(due).dow)}` }, { value: 'last', label: 'Last day' }]} />
@@ -348,7 +355,7 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
           <View style={styles.end}>
             {r.completedAt ? <Key label="Put it back" icon="reopen" onPress={() => { saveFirst(); undone(r.id); onClose(); }} style={styles.endKey} /> : <Key label="Done" icon="check" onPress={() => { saveFirst(); done([r.id]); onClose(); }} style={styles.endKey} />}
             <Key label="Copy" icon="copy" onPress={() => { onClose(); copyReminder(final); }} style={styles.endKey} />
-            <Key label="Delete" icon="trash" tone="late" onPress={() => { drop('reminders', [r.id]); onClose(); }} style={[styles.endKey, { backgroundColor: t.color.key }]} />
+            <Key label="Delete" icon="trash" tone="late" onPress={() => { drop('reminders', [r.id]); onClose(); }} style={[styles.endKey]} />
           </View>
         )}
         {!isNew && r.doneCount > 0 && <T size="small" ink="quiet" style={{ marginTop: 12 }}>Finished {r.doneCount} {r.doneCount === 1 ? 'time' : 'times'} so far.</T>}
@@ -358,18 +365,15 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
 }
 
 const styles = StyleSheet.create({
-  save: { flex: 1, minHeight: 52 },
-  got: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: -2, marginBottom: 6 },
-  tag: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 3 },
+  save: { justifyContent: 'space-between', paddingHorizontal: 18, gap: 16 },
+  got: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 6, marginTop: -2, marginBottom: 6 },
+  tag: { borderBottomWidth: 2 },
   literal: { paddingHorizontal: 8, minHeight: 36 },
   block: { gap: 18, marginTop: 10 },
-  nagTop: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  nagTop: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
   nagSays: { flex: 1, textAlign: 'right' },
-  nagBar: { flexDirection: 'row' },
-  nagKey: { flex: 1, paddingHorizontal: 0 },
+  nagKey: { minHeight: 48, paddingHorizontal: 0 },
   rules: { borderTopWidth: 1, marginTop: 14 },
-  days: { flexDirection: 'row', gap: 4 },
-  dayKey: { flex: 1, paddingHorizontal: 0 },
   end: { flexDirection: 'row', gap: 8, marginTop: 18 },
   endKey: { flex: 1, paddingHorizontal: 6 },
 });

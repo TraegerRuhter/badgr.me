@@ -3,15 +3,16 @@ import { StyleSheet, View, type HostInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { paint, useKeys } from './device/modal';
-import { get, useSettings } from './state/store';
+import { get, use, useSettings } from './state/store';
 import { act, addReminder, addTimer, getUi, goTab, open, setUi, undoNow, useFolded, useUi, type Tab } from './state/ui';
-import { edit as editRow, sections } from '@alarmed/core';
+import { edit as editRow, isLive, lateCount, sections, viewTimer } from '@alarmed/core';
 import { useNow } from './state/clock';
 import { done, drop, pauseReminder, shift, snooze } from './state/do';
 import { Badger } from './ui/Badger';
 import type { IconName } from './ui/icons';
 import { Icon } from './ui/Icon';
-import { Chips, IconKey, Key } from './ui/kit';
+import { Chips, IconKey, Key, Strip } from './ui/kit';
+import { EDGE, RAIL, useColumns } from './ui/Stripe';
 import { Toast } from './ui/Toast';
 import { T, useTheme, useWide } from './ui/theme';
 import { Reminders } from './screens/Reminders';
@@ -40,6 +41,7 @@ export function Shell() {
   const t = useTheme();
   const s = useSettings();
   const wide = useWide();
+  const cols = useColumns();
   const inset = useSafeAreaInsets();
   const ready = useLetters(s['look.font']);
   const tab = useUi((u) => u.tab);
@@ -76,9 +78,10 @@ export function Shell() {
   if (!ready) return <View style={{ flex: 1, backgroundColor: t.color.ground }} />;
   const now = TABS.find((x) => x.id === tab) as (typeof TABS)[number];
   const addKey = now.add ? (
-    <Key label={now.add} tone="accent" onPress={() => add(tab)} style={styles.add} testID="add">
-      <Icon name="plus" size={22} color={t.color.onFill} />
-      <T size="head" weight="heavy" color={t.color.onFill}>{now.add}</T>
+    // The plus stands on the stripe, and the words line up with the titles.
+    <Key label={now.add} tone="accent" onPress={() => add(tab)} style={[styles.add, { borderRadius: 0, paddingLeft: EDGE + cols.time - 2 }]} testID="add">
+      <Icon name="plus" size={RAIL + 4} color={t.color.onFill} />
+      <T size="title" weight="label" color={t.color.onFill} numberOfLines={1} style={[styles.addText, { fontSize: Math.min(t.type.title * t.labelScale, 33) }]}>{now.add}</T>
     </Key>
   ) : null;
   const pages = (
@@ -97,30 +100,24 @@ export function Shell() {
       <View style={[styles.fill, wide && styles.across]} aria-hidden={hideBehind || undefined}>
         {wide && (
           <View role="navigation" aria-label="Pages" style={[styles.side, { borderRightColor: t.color.line, paddingTop: inset.top + 20 }]}>
-            <View style={styles.name}>{t.face && <Badger size={34} />}<T size="title" weight="heavy">badgr.me</T></View>
+            <View style={styles.name}>{t.face && <Badger size={34} />}<T size="title" weight="label">badgr.me</T></View>
             {TABS.map((x) => (
-              <Key key={x.id} label={x.label} role="tab" on={x.id === tab} tone="plain" onPress={() => goTab(x.id)} style={styles.sideKey} icon={x.icon} size="head" />
+              <SideKey key={x.id} tab={x} on={x.id === tab} />
             ))}
           </View>
         )}
         <View style={styles.fill}>
           <View style={[styles.fill, wide && styles.column]}>
             {pages}
-            <View ref={bar} onLayout={(e) => setBarTall(e.nativeEvent.layout.height)} style={[styles.bar, { backgroundColor: t.color.ground, borderTopColor: t.color.line, paddingBottom: wide ? 16 : Math.max(inset.bottom - 8, 4) }]}>
-              {picked ? <Bulk ids={picked} /> : addKey && <View style={styles.slot}>{addKey}</View>}
+            <View ref={bar} onLayout={(e) => setBarTall(e.nativeEvent.layout.height)} style={{ backgroundColor: t.color.ground }}>
+              {picked ? <Bulk ids={picked} /> : addKey}
               {!wide && (
-                <View role="tablist" aria-label="Pages" style={styles.tabs}>
-                  {TABS.map((x) => (
-                    <Key key={x.id} label={x.label} role="tab" tone="plain" onPress={() => goTab(x.id)} style={styles.tab} on={undefined}>
-                      <View style={[styles.mark, { width: 22, backgroundColor: x.id === tab ? t.color.stripe : 'transparent' }]} />
-                      <Icon name={x.icon} size={23} color={x.id === tab ? t.color.text : t.color.quiet} solid={x.id === tab} />
-                      <T size="small" weight={x.id === tab ? 'strong' : 'text'} ink={x.id === tab ? 'text' : 'quiet'} style={styles.tabText} maxFontSizeMultiplier={1.2} numberOfLines={1}>{x.label}</T>
-                    </Key>
-                  ))}
+                <View role="tablist" aria-label="Pages" style={[styles.tabs, { borderTopColor: t.color.edge }]}>
+                  {TABS.map((x, i) => <TabKey key={x.id} tab={x} on={x.id === tab} first={i === 0} foot={Math.max(0, inset.bottom - 12)} />)}
                 </View>
               )}
             </View>
-            <Toast bottom={barTall + 10} />
+            <Toast bottom={barTall} />
           </View>
         </View>
         {wide && covered && <View style={styles.right}><Overlays /></View>}
@@ -131,10 +128,43 @@ export function Shell() {
   );
 }
 
+/** A word, and how many of them want you: late in one colour, running in the other. */
+function useCount(tab: Tab): { n: number; late: boolean } {
+  const now = useNow();
+  const doc = use((x) => x.doc);
+  if (tab === 'reminders') return { n: lateCount(doc, now), late: true };
+  if (tab === 'timers') return { n: doc.timers.filter((x) => isLive(x) && ['running', 'waiting'].includes(viewTimer(x, now).state)).length, late: false };
+  return { n: 0, late: false };
+}
+function TabKey({ tab, on, first, foot }: { tab: (typeof TABS)[number]; on: boolean; first: boolean; foot: number }) {
+  const t = useTheme();
+  const { n, late } = useCount(tab.id);
+  const count = n ? `, ${n} ${late ? 'late' : 'going'}` : '';
+  return (
+    <Key label={tab.label} say={`${tab.label}${count}`} role="tab" tone="plain" on={on} onPress={() => goTab(tab.id)} style={[styles.tab, { borderRadius: 0, paddingBottom: 6 + foot, minHeight: 54 + foot, borderColor: t.color.edge }, !first && { borderLeftWidth: 1 }]}>
+      <T weight="label" color={on ? t.color.ground : t.color.quiet} maxFontSizeMultiplier={1.15} numberOfLines={1} style={[styles.tabText, { fontSize: Math.min(t.type.body * t.labelScale, 19) }]}>{tab.label}</T>
+      {n > 0 && <T weight="digits" size="head" color={on ? t.color.ground : late ? t.color.late : t.color.accent} maxFontSizeMultiplier={1.15} style={{ fontSize: Math.min(t.type.head * 1.1, 20) }}>{n}</T>}
+    </Key>
+  );
+}
+
+function SideKey({ tab, on }: { tab: (typeof TABS)[number]; on: boolean }) {
+  const t = useTheme();
+  const { n, late } = useCount(tab.id);
+  const ink = on ? t.color.ground : t.color.text;
+  return (
+    <Key label={tab.label} say={`${tab.label}${n ? `, ${n} ${late ? 'late' : 'going'}` : ''}`} role="tab" on={on} tone="plain" onPress={() => goTab(tab.id)} style={[styles.sideKey, { borderRadius: 0 }]}>
+      <Icon name={tab.icon} size={20} color={ink} />
+      <T weight="label" size="head" color={ink} style={styles.fill}>{tab.label}</T>
+      {n > 0 && <T weight="digits" size="time" color={on ? ink : late ? t.color.late : t.color.accent}>{n}</T>}
+    </Key>
+  );
+}
+
 /** The same message, over a sheet, so an undo is never hidden behind one. */
 function ToastOver() {
   const inset = useSafeAreaInsets();
-  return <Toast bottom={inset.bottom + 84} />;
+  return <Toast bottom={Math.max(0, inset.bottom - 10) + 63} />;
 }
 
 function Bulk({ ids }: { ids: readonly string[] }) {
@@ -153,23 +183,23 @@ function Bulk({ ids }: { ids: readonly string[] }) {
   };
   const cats = doc.categories.filter((c) => !c.deletedAt && c.scope === 'reminder');
   return (
-    <View style={styles.bulk} role="toolbar" aria-label="What to do with the picked ones">
+    <View style={{ borderTopWidth: 3, borderTopColor: t.color.stripe }} role="toolbar" aria-label="What to do with the picked ones">
       <View style={styles.bulkTop}>
-        <T weight="heavy" size="head" style={{ flex: 1 }}>{ids.length} picked</T>
+        <T weight="label" size="head" style={{ flex: 1 }}>{ids.length} picked</T>
         <Key label={ids.length === all.length ? 'None' : 'All'} tone="plain" size="small" onPress={() => setUi({ picked: ids.length === all.length ? null : all.map((r) => r.id) })} />
         <IconKey icon="close" label="Stop picking" onPress={end} />
       </View>
       {cat ? (
-        <Chips label="Category" value={null} onChange={(id: string) => run(() => act(`${ids.length} filed`, (d, n) => ids.reduce((x, r) => editRow(x, 'reminders', r, (y) => ({ ...y, categoryId: id || null }), n), d)))()} options={[...cats.map((c) => ({ value: c.id, label: c.name, color: c.color })), { value: '', label: 'None' }]} />
+        <View style={styles.bulkCats}><Chips label="Category" value={null} onChange={(id: string) => run(() => act(`${ids.length} filed`, (d, n) => ids.reduce((x, r) => editRow(x, 'reminders', r, (y) => ({ ...y, categoryId: id || null }), n), d)))()} options={[...cats.map((c) => ({ value: c.id, label: c.name, color: c.color })), { value: '', label: 'None' }]} /></View>
       ) : (
-        <View style={styles.bulkKeys}>
-          <Key stacked icon="check" label="Done" onPress={run(() => done(ids))} style={styles.fill} />
-          <Key stacked icon="snooze" label="Snooze" onPress={run(() => snooze(ids))} style={styles.fill} />
-          <Key stacked icon="calendar" label="+1 day" onPress={() => shift(ids, 1440)} style={styles.fill} />
-          <Key stacked icon="tag" label="File" onPress={() => setCat(true)} style={styles.fill} />
-          <Key stacked icon="pause" label="Pause" onPress={run(() => pauseReminder(ids, true))} style={styles.fill} />
-          <Key stacked icon="trash" label="Delete" tone="late" onPress={run(() => drop('reminders', ids))} style={[styles.fill, { backgroundColor: t.color.key }]} />
-        </View>
+        <Strip flush style={{ borderBottomWidth: 0 }}>
+          <Key stacked icon="check" label="Done" onPress={run(() => done(ids))} />
+          <Key stacked icon="snooze" label="Snooze" onPress={run(() => snooze(ids))} />
+          <Key stacked icon="calendar" label="+1 day" onPress={() => shift(ids, 1440)} />
+          <Key stacked icon="tag" label="File" onPress={() => setCat(true)} />
+          <Key stacked icon="pause" label="Pause" onPress={run(() => pauseReminder(ids, true))} />
+          <Key stacked icon="trash" label="Delete" tone="late" onPress={run(() => drop('reminders', ids))} />
+        </Strip>
       )}
     </View>
   );
@@ -179,19 +209,16 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   off: { display: 'none' },
   across: { flexDirection: 'row' },
-  side: { width: 220, borderRightWidth: 1, paddingHorizontal: 12, gap: 4 },
-  name: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 8, paddingBottom: 18 },
-  sideKey: { justifyContent: 'flex-start', gap: 12 },
+  side: { width: 220, borderRightWidth: 1 },
+  name: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 18, paddingBottom: 18 },
+  sideKey: { justifyContent: 'flex-start', gap: 12, minHeight: 52, paddingHorizontal: 20 },
   column: { width: '100%', maxWidth: 720, alignSelf: 'center' },
   right: { width: 460 },
-  bar: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10 },
-  slot: { paddingHorizontal: 14, paddingBottom: 4 },
-  add: { minHeight: 52, justifyContent: 'flex-start', paddingHorizontal: 18, gap: 10 },
-  tabs: { flexDirection: 'row' },
-  tab: { flex: 1, flexDirection: 'column', gap: 1, paddingHorizontal: 0, paddingVertical: 4, minHeight: 52 },
-  mark: { height: 3, borderRadius: 2, marginBottom: 3 },
-  tabText: { fontSize: 11.5, lineHeight: 14 },
-  bulk: { paddingHorizontal: 14, paddingBottom: 8, gap: 6 },
-  bulkTop: { flexDirection: 'row', alignItems: 'center' },
-  bulkKeys: { flexDirection: 'row', gap: 6 },
+  add: { minHeight: 58, justifyContent: 'flex-start', gap: 0 },
+  addText: { marginLeft: 2 },
+  tabs: { flexDirection: 'row', borderTopWidth: 1 },
+  tab: { flex: 1, gap: 5, paddingHorizontal: 0, paddingTop: 6 },
+  tabText: { flexShrink: 1 },
+  bulkTop: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 6, minHeight: 50 },
+  bulkCats: { paddingHorizontal: 16, paddingBottom: 12 },
 });

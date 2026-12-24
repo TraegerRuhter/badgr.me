@@ -10,9 +10,10 @@ import { addTimer, edit, open, useUi } from '../state/ui';
 import { feel } from '../device/feel';
 import { Badger } from '../ui/Badger';
 import { Icon } from '../ui/Icon';
-import { Fold, Key } from '../ui/kit';
+import { Fold, Key, Mark, Strip } from '../ui/kit';
 import { EDGE, RAIL, Stripe, useColumns } from '../ui/Stripe';
 import { SwipeRow, type RowButton } from '../ui/SwipeRow';
+import { useToastRoom } from '../ui/Toast';
 import { T, useTheme } from '../ui/theme';
 import { Header } from './Header';
 
@@ -96,12 +97,13 @@ const TimerRow = memo(function TimerRow({ timer, expanded, onExpand }: { timer: 
         <Progress timer={timer} v={v} hot={hot} />
         <Pressable role="button" aria-expanded={expanded} aria-label={`${shownAs}, ${clock}, ${facts.join(', ')}`} onPress={() => { feel('tap'); onExpand(expanded ? null : timer.id); }} style={styles.main}>
           <View style={styles.title}>
-            {color && <View style={[styles.dot, { backgroundColor: ownColor(color, t) }]} />}
+            {color && <Mark color={ownColor(color, t)} />}
             <T size="head" weight={t.boldTitles ? 'strong' : 'text'} numberOfLines={expanded ? 5 : 1} style={{ flexShrink: 1 }}>{shownAs}</T>
           </View>
           <T size="small" ink={hot ? 'late' : 'quiet'} numberOfLines={expanded ? 3 : 1}>{facts.join(' · ')}</T>
         </Pressable>
-        <Key label={`${main} ${title}`} hideLabel onPress={() => (hot ? quiet(timer.id) : playPause(timer.id))} style={[styles.go, { backgroundColor: hot ? t.color.late : v.state === 'running' ? t.color.key : 'transparent', borderColor: hot ? t.color.late : t.color.quiet }]}>
+        {!expanded && <View pointerEvents="none" style={[styles.rule, { left: EDGE + cols.time + RAIL + 4, height: 1, backgroundColor: t.color.line }]} />}
+        <Key label={`${main} ${title}`} hideLabel onPress={() => (hot ? quiet(timer.id) : playPause(timer.id))} style={[styles.go, { borderRadius: Math.min(23, t.radius.large), borderColor: hot ? t.color.late : t.color.edge }, hot && { backgroundColor: t.color.late }]}>
           <Icon name={hot ? 'check' : v.state === 'running' ? 'pause' : v.state === 'waiting' ? 'skip' : over ? 'reopen' : 'play'} size={20} color={hot ? t.color.onLate : t.color.text} />
         </Key>
       </View>
@@ -109,19 +111,19 @@ const TimerRow = memo(function TimerRow({ timer, expanded, onExpand }: { timer: 
         <View style={[styles.under, { paddingLeft: EDGE + cols.time }]}>
           <Stripe />
           <View style={styles.drawer}>
-            <View style={styles.line}>
-              {timer.kind !== 'up' && <Key label={plus} onPress={() => moreTime(timer.id)} style={styles.grid} />}
-              {timer.kind !== 'up' && !over && <Key label={plus.replace('+', '−')} say={`${plus.replace('+', '−')}, take it off`} onPress={() => moreTime(timer.id, true)} style={styles.grid} />}
-              {timer.kind === 'queue' && !over && <Key label="Next" onPress={() => nextStep(timer.id)} style={styles.grid} />}
-              <Key label="Reset" onPress={() => rewind(timer.id)} disabled={v.state === 'ready'} style={styles.grid} />
-            </View>
-            <View style={styles.line}>
-              <Key label="Edit" icon="pencil" stacked tone="plain" onPress={() => edit(timer.id)} style={styles.grid} />
-              <Key label="Notes" icon="note" stacked tone="plain" onPress={() => open({ kind: 'notes', id: timer.id, of: 'timers' })} style={styles.grid} />
-              <Key label="Copy" icon="copy" stacked tone="plain" onPress={() => copyTimer(timer.id)} style={styles.grid} />
-              <Key label="Share" icon="share" stacked tone="plain" onPress={() => void shareItem(timer.id)} style={styles.grid} />
-              <Key label="Delete" icon="trash" stacked tone="plain" onPress={() => drop('timers', [timer.id])} style={styles.grid} />
-            </View>
+            <Strip>
+              {timer.kind !== 'up' && <Key label={plus} onPress={() => moreTime(timer.id)} />}
+              {timer.kind !== 'up' && !over && <Key label={plus.replace('+', '−')} say={`${plus.replace('+', '−')}, take it off`} onPress={() => moreTime(timer.id, true)} />}
+              {timer.kind === 'queue' && !over && <Key label="Next" onPress={() => nextStep(timer.id)} />}
+              <Key label="Reset" onPress={() => rewind(timer.id)} disabled={v.state === 'ready'} />
+            </Strip>
+            <Strip>
+              <Key label="Edit" icon="pencil" stacked onPress={() => edit(timer.id)} />
+              <Key label="Notes" icon="note" stacked onPress={() => open({ kind: 'notes', id: timer.id, of: 'timers' })} />
+              <Key label="Copy" icon="copy" stacked onPress={() => copyTimer(timer.id)} />
+              <Key label="Share" icon="share" stacked onPress={() => void shareItem(timer.id)} />
+              <Key label="Delete" icon="trash" stacked onPress={() => drop('timers', [timer.id])} />
+            </Strip>
           </View>
         </View>
       </Fold>
@@ -130,6 +132,7 @@ const TimerRow = memo(function TimerRow({ timer, expanded, onExpand }: { timer: 
 });
 
 export function Timers() {
+  const room = useToastRoom();
   const t = useTheme();
   const s = useSettings();
   const doc = use((x) => x.doc);
@@ -155,7 +158,8 @@ export function Timers() {
       <View style={[styles.head, { paddingLeft: EDGE }]}>
         <View style={{ width: cols.time }} />
         <Stripe />
-        <T size="head" weight="heavy" role="heading" aria-level={2} style={styles.headText}>{title}</T>
+        <T size="head" weight="label" role="heading" aria-level={2} style={[styles.headText, { fontSize: t.type.head * t.labelScale * 1.12 }]}>{title}</T>
+        <View pointerEvents="none" style={[styles.rule, { left: EDGE + cols.time + RAIL + 4, height: 3, backgroundColor: t.color.stripe }]} />
       </View>
       {list.map((x) => <TimerRow key={x.id} timer={x} expanded={expanded === x.id} onExpand={setExpanded} />)}
     </View>
@@ -163,19 +167,19 @@ export function Timers() {
   return (
     <View style={styles.fill}>
       <Header tab="timers" />
-      <ScrollView contentContainerStyle={{ paddingBottom: 28 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ paddingBottom: 28 + room }} keyboardShouldPersistTaps="handled">
         {!query && (
-          <View style={styles.quick} role="group" aria-label="Start one now">
+          <Strip flush label="Start one now" cols={quickTimers.length > 6 ? Math.ceil(quickTimers.length / 2) : undefined}>
             {quickTimers.map((sec, i) => {
               const text = sec % 3600 === 0 ? [`${sec / 3600}`, 'hr'] : sec % 60 === 0 ? [`${sec / 60}`, 'min'] : [`${sec < 60 ? sec : sayClock(sec * 1000)}`, sec < 60 ? 'sec' : ''];
               return (
                 <Key key={i} label={`Start ${sayDuration(sec / 60)} now`} onPress={() => quick(sec)} style={styles.quickKey}>
-                  <T size="time" weight="digits">{text[0]}</T>
-                  <T size="small" ink="quiet">{text[1]}</T>
+                  <T size="title" weight="digits">{text[0]}</T>
+                  <T size="small" weight="label" ink="quiet">{text[1]}</T>
                 </Key>
               );
             })}
-          </View>
+          </Strip>
         )}
         {section('Going', going)}
         {groups.map((g) => section(g.title, g.list))}
@@ -183,9 +187,9 @@ export function Timers() {
         {!all.length && (
           <View style={{ marginLeft: cols.title + 8, paddingTop: 36, paddingRight: 20, gap: 6 }}>
             {t.face && !query && <Badger size={112} />}
-            <T size="title" weight="heavy">{query ? `Nothing matches “${query}”.` : 'Nothing on the clock.'}</T>
+            <T size="title" weight="label">{query ? `Nothing matches “${query}”.` : 'Nothing on the clock.'}</T>
             {!query && <T ink="quiet">Tap a number up there to start one, or build a queue for a workout or a recipe.</T>}
-            {!query && <Key label="Build a queue" icon="queue" tone="ghost" onPress={() => addTimer({ kind: 'queue' })} style={{ alignSelf: 'flex-start', marginTop: 8 }} />}
+            {!query && <Key label="Build a queue" icon="queue" onPress={() => addTimer({ kind: 'queue' })} style={{ alignSelf: 'flex-start', marginTop: 8 }} />}
           </View>
         )}
       </ScrollView>
@@ -211,14 +215,11 @@ const styles = StyleSheet.create({
   time: { alignItems: 'flex-end' },
   main: { flex: 1, justifyContent: 'center', gap: 2, paddingLeft: 4, paddingVertical: 10, minHeight: 48 },
   title: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  dot: { width: 9, height: 9, borderRadius: 5 },
-  go: { width: 46, height: 46, borderRadius: 23, borderWidth: 1.5, paddingHorizontal: 0, marginRight: 14, marginLeft: 8 },
+  rule: { position: 'absolute', right: 0, bottom: 0 },
+  go: { width: 46, height: 46, borderWidth: 1, paddingHorizontal: 0, marginRight: 14, marginLeft: 8 },
   under: { flexDirection: 'row' },
-  drawer: { flex: 1, paddingRight: 12, paddingBottom: 12, paddingLeft: 4, gap: 6 },
-  line: { flexDirection: 'row', gap: 6 },
-  grid: { flex: 1, paddingHorizontal: 2, gap: 4 },
-  head: { flexDirection: 'row', minHeight: 42 },
-  headText: { flex: 1, alignSelf: 'flex-end', paddingBottom: 4, paddingLeft: 4 },
-  quick: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 14, paddingTop: 8, paddingBottom: 4 },
-  quickKey: { flexGrow: 1, flexBasis: 52, flexDirection: 'column', gap: 0, paddingHorizontal: 0, minHeight: 56 },
+  drawer: { flex: 1, paddingRight: 12, paddingBottom: 14, paddingLeft: 4, gap: 8 },
+  head: { flexDirection: 'row', minHeight: 50 },
+  headText: { flex: 1, alignSelf: 'flex-end', paddingBottom: 6, paddingLeft: 4 },
+  quickKey: { flexDirection: 'column', gap: 0, minHeight: 62 },
 });

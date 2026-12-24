@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
-import { SEC, finished, remove, sections, type Reminder } from '@alarmed/core';
+import { SEC, finished, remove, sections, type Mark as OnTape, type Reminder } from '@alarmed/core';
 import { done } from '../state/do';
 import { useNow } from '../state/clock';
 import { use, useSettings } from '../state/store';
-import { act, open, toggleFold, useFolded, useUi } from '../state/ui';
+import { act, goTab, open, toggleFold, useFolded, useUi } from '../state/ui';
 import { Badger } from '../ui/Badger';
 import { Icon } from '../ui/Icon';
-import { Key } from '../ui/kit';
-import { EDGE, Stripe, useColumns } from '../ui/Stripe';
+import { Key, Mark } from '../ui/kit';
+import { EDGE, RAIL, Stripe, useColumns } from '../ui/Stripe';
+import { useToastRoom } from '../ui/Toast';
 import { T, useTheme } from '../ui/theme';
 import { Header } from './Header';
 import { Row, syncPick } from './Row';
@@ -18,6 +19,7 @@ type Item =
   | { k: 'row'; id: string; r: Reminder; plainDay: boolean; leaving?: boolean };
 
 export function Reminders() {
+  const room = useToastRoom();
   const t = useTheme();
   const s = useSettings();
   const doc = use((x) => x.doc);
@@ -69,17 +71,34 @@ export function Reminders() {
     done([r.id]);
   }, [linger]);
 
+  /** Touched on the tape: open it, wherever it is on the page. */
+  const list = useRef<FlatList<Item>>(null);
+  const show = useCallback((m: OnTape) => {
+    if (m.type === 'timer') return goTab('timers');
+    const index = latest.current.findIndex((x) => x.id === m.id);
+    // A place waits on its own page, and a folded heading keeps what's in it to itself.
+    if (index < 0) return undefined;
+    setExpanded(m.id);
+    return list.current?.scrollToIndex({ index, viewPosition: 0.2, animated: !t.motion.still });
+  }, [t.motion.still]);
+
   return (
     <View style={styles.fill}>
-      <Header tab="reminders" />
+      <Header tab="reminders" onMark={show} />
       <FlatList
+        ref={list}
+        // Not measured yet, that far down: go about there, and by then it is.
+        onScrollToIndexFailed={(e) => {
+          list.current?.scrollToOffset({ offset: e.averageItemLength * e.index, animated: false });
+          setTimeout(() => list.current?.scrollToIndex({ index: e.index, viewPosition: 0.2, animated: false }), 60);
+        }}
         data={shown}
         keyExtractor={(i) => i.id}
         extraData={[now, expanded, picked, t]}
         initialNumToRender={16}
         windowSize={9}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, { paddingBottom: 24 + room }]}
         renderItem={({ item }) =>
           item.k === 'head' ? <Head item={item} /> : (
             <Row
@@ -110,13 +129,15 @@ function Head({ item }: { item: Extract<Item, { k: 'head' }> }) {
       <View style={{ width: cols.time }} />
       <Stripe color={item.late ? t.color.late : undefined} />
       <Pressable role="button" aria-expanded={!item.shut} aria-label={`${item.title}, ${item.count}`} onPress={() => toggleFold(item.id.slice(2))} style={styles.headText}>
-        {item.color && <View style={[styles.dot, { backgroundColor: item.color }]} />}
-        <T size="head" weight="heavy" ink={item.late ? 'late' : 'text'} role="heading" aria-level={2}>{item.title}</T>
-        {item.detail && !item.shut ? <T size="small" ink="quiet">{item.detail}</T> : null}
-        {item.shut && <T size="small" ink="quiet">{item.count} hidden</T>}
+        {item.color && <Mark color={item.color} style={styles.dot} />}
+        <T size="head" weight="label" ink={item.late ? 'late' : 'text'} role="heading" aria-level={2} style={{ fontSize: t.type.head * t.labelScale * 1.12 }}>{item.title}</T>
+        {item.shut && <T ink="quiet" weight="label">{item.count} hidden</T>}
         {item.shut && <Icon name="chevron" size={16} color={t.color.quiet} />}
+        <View style={styles.fill} />
+        {item.detail && !item.shut ? <T ink="quiet" weight="label" style={styles.detail}>{item.detail}</T> : null}
       </Pressable>
-      {item.late && item.count > 1 && !item.shut && <Key label="All done" tone="plain" size="small" onPress={() => done(item.ids)} style={{ marginRight: 4, alignSelf: 'flex-end', minHeight: 36, paddingVertical: 4 }} />}
+      {item.late && item.count > 1 && !item.shut && <Key label="All done" tone="plain" onPress={() => done(item.ids)} style={styles.all} />}
+      <View pointerEvents="none" style={[styles.rule, { left: EDGE + cols.time + RAIL + 4, backgroundColor: item.late ? t.color.late : t.color.stripe }]} />
     </View>
   );
 }
@@ -127,7 +148,7 @@ function Tail({ done: isDone, ids }: { done: boolean; ids: string[] }) {
     <View>
       <View style={[styles.tail, { paddingLeft: EDGE + cols.time }]}><Stripe end="bottom" /></View>
       {isDone && ids.length > 0 && (
-        <Key label="Throw all of these out" tone="ghost" icon="trash" style={styles.clear} onPress={() => act(`${ids.length} thrown out`, (d, n) => ids.reduce((x, id) => remove(x, 'reminders', id, n), d))} />
+        <Key label="Throw all of these out" icon="trash" style={styles.clear} onPress={() => act(`${ids.length} thrown out`, (d, n) => ids.reduce((x, id) => remove(x, 'reminders', id, n), d))} />
       )}
     </View>
   );
@@ -143,7 +164,7 @@ function Empty({ query, done: isDone }: { query: string; done: boolean }) {
       <View style={[styles.emptyStripe, { left: EDGE + cols.time }]}><Stripe end="bottom" /></View>
       <View style={{ marginLeft: cols.title + 8, gap: 4 }}>
         {t.face && !query && <View style={{ marginBottom: 10, marginLeft: -6 }}><Badger size={112} level={0} /></View>}
-        <T size="title" weight="heavy">{line}</T>
+        <T size="title" weight="label">{line}</T>
         <T ink="quiet">{more}</T>
         {!query && !isDone && <Key label="Bring mine from another device" icon="arrive" tone="plain" size="small" onPress={() => open({ kind: 'move' })} style={{ alignSelf: 'flex-start', marginLeft: -12, marginTop: 8 }} />}
       </View>
@@ -153,10 +174,13 @@ function Empty({ query, done: isDone }: { query: string; done: boolean }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  list: { paddingBottom: 24, flexGrow: 1 },
-  head: { flexDirection: 'row', alignItems: 'stretch', minHeight: 44 },
-  headText: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingBottom: 5, paddingTop: 12, paddingLeft: 4 },
-  dot: { width: 10, height: 10, borderRadius: 5, marginBottom: 6 },
+  list: { flexGrow: 1 },
+  head: { flexDirection: 'row', alignItems: 'stretch', minHeight: 50 },
+  rule: { position: 'absolute', right: 0, bottom: 0, height: 3 },
+  detail: { paddingRight: 16 },
+  all: { alignSelf: 'flex-end', alignItems: 'flex-end', minHeight: 44, paddingTop: 4, paddingBottom: 8 },
+  headText: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingBottom: 6, paddingTop: 16, paddingLeft: 4 },
+  dot: { marginBottom: 6 },
   tail: { height: 36, flexDirection: 'row' },
   clear: { marginHorizontal: 16, marginTop: 12 },
   empty: { paddingTop: 48, paddingRight: 20, minHeight: 300 },

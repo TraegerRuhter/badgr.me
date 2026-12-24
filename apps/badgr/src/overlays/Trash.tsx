@@ -32,7 +32,7 @@ export function Trash({ onClose, under }: { onClose: () => void; under: boolean 
           <Key label="Put back" size="small" onPress={() => back([x])} />
         </View>
       ))}
-      {items.length > 1 && <Key label={`Put all ${items.length} back`} icon="reopen" tone="ghost" onPress={() => back(items)} style={{ marginTop: 16 }} />}
+      {items.length > 1 && <Key label={`Put all ${items.length} back`} icon="reopen" onPress={() => back(items)} style={{ marginTop: 16 }} />}
     </Sheet>
   );
 }

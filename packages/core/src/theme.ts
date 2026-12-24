@@ -10,6 +10,8 @@ export interface Palette {
   /** Pressed, or a key on a raised surface. */
   key: string;
   line: string;
+  /** Round something you press. A shade firmer than a line. */
+  edge: string;
   text: string;
   /** Second-rank text. Still readable: 4.5 to 1 on every surface. */
   quiet: string;
@@ -34,9 +36,12 @@ export interface Theme {
   color: Palette;
   /** Type sizes, already scaled. */
   type: { huge: number; title: number; head: number; body: number; small: number; time: number };
+  /** Narrow letters can stand taller in the same space, so whatever is written in them does. */
+  labelScale: number;
   /** Whether iOS may scale text on top of this. */
   followPhone: boolean;
-  font: { text: string; strong: string; heavy: string; digits: string };
+  /** `label` is the narrow one: anything you press, and every heading. */
+  font: { text: string; strong: string; heavy: string; label: string; digits: string };
   row: { pad: number; min: number };
   radius: { small: number; medium: number; large: number };
   icon: { stroke: number; filled: boolean };
@@ -50,11 +55,11 @@ type Coat = { ground: string; raised: string; key: string; line: string; text: s
 
 const COATS: Record<Settings["look.coat"], { dark: Coat; light: Coat }> = {
   badger: {
-    dark: { ground: "#141517", raised: "#1e1f23", key: "#2a2c31", line: "#33363c", text: "#f4f2ea", quiet: "#a3a7ae", accent: "#f0a32f", stripe: "#f4f2ea" },
+    dark: { ground: "#101113", raised: "#17181b", key: "#26282d", line: "#2f3238", text: "#f4f2ea", quiet: "#a3a7ae", accent: "#f0a32f", stripe: "#f4f2ea" },
     light: { ground: "#f2f1ec", raised: "#ffffff", key: "#e4e2da", line: "#d5d2c8", text: "#1b1c1e", quiet: "#5a5d63", accent: "#b26a00", stripe: "#1b1c1e" },
   },
   oled: {
-    dark: { ground: "#000000", raised: "#121315", key: "#212327", line: "#2a2c31", text: "#f4f2ea", quiet: "#a0a4ab", accent: "#f0a32f", stripe: "#f4f2ea" },
+    dark: { ground: "#000000", raised: "#0c0d0f", key: "#1f2125", line: "#282a2f", text: "#f4f2ea", quiet: "#a0a4ab", accent: "#f0a32f", stripe: "#f4f2ea" },
     light: { ground: "#ffffff", raised: "#f4f4f4", key: "#e6e6e6", line: "#d6d6d6", text: "#0d0d0e", quiet: "#595b60", accent: "#b26a00", stripe: "#0d0d0e" },
   },
   graphite: {
@@ -72,10 +77,11 @@ const COATS: Record<Settings["look.coat"], { dark: Coat; light: Coat }> = {
 };
 
 const FONTS: Record<Settings["look.font"], Theme["font"]> = {
-  badgr: { text: "Bricolage", strong: "BricolageSemi", heavy: "BricolageHeavy", digits: "SofiaCondensed" },
-  phone: { text: "", strong: "", heavy: "", digits: "" },
-  legible: { text: "Atkinson", strong: "AtkinsonBold", heavy: "AtkinsonBold", digits: "AtkinsonBold" },
-  mono: { text: "Mono", strong: "MonoBold", heavy: "MonoBold", digits: "MonoBold" },
+  badgr: { text: "Sofia", strong: "SofiaSemi", heavy: "SofiaHeavy", label: "SofiaLabel", digits: "SofiaCondensed" },
+  soft: { text: "Bricolage", strong: "BricolageSemi", heavy: "BricolageHeavy", label: "BricolageSemi", digits: "SofiaCondensed" },
+  phone: { text: "", strong: "", heavy: "", label: "", digits: "" },
+  legible: { text: "Atkinson", strong: "AtkinsonBold", heavy: "AtkinsonBold", label: "AtkinsonBold", digits: "AtkinsonBold" },
+  mono: { text: "Mono", strong: "MonoBold", heavy: "MonoBold", label: "MonoBold", digits: "MonoBold" },
 };
 
 export function theme(s: Settings, phone: { dark: boolean; reduceMotion: boolean }): Theme {
@@ -113,10 +119,11 @@ export function theme(s: Settings, phone: { dark: boolean; reduceMotion: boolean
 
   return {
     color: {
-      ...coat, quiet, line, accent, fill, onFill: ink(fill), onAccent: ink(accent), accentWash: mix(coat.ground, accent, dark ? 0.06 : 0.14),
+      ...coat, quiet, line, edge: mix(line, quiet, dark ? 0.12 : 0.3), accent, fill, onFill: ink(fill), onAccent: ink(accent), accentWash: mix(coat.ground, accent, dark ? 0.06 : 0.14),
       late, lateWash: mix(coat.ground, late, dark ? 0.06 : 0.12), onLate: ink(late), good, dark: luminance(coat.ground) < 0.18,
     },
     type: { huge: size(44), title: size(26), head: size(17), body: size(15.5), small: size(13), time: size(23) },
+    labelScale: s["look.font"] === "badgr" ? 1.14 : 0.96,
     followPhone: s["look.phoneSize"],
     font,
     row: { pad: [7, 11, 16][dense], min: [48, 58, 70][dense] },
@@ -145,5 +152,5 @@ export function underground(t: Theme, depth: 1 | 2 | 3 | 4 | 5): Theme {
     : [mix(c.ground, "#b07a3c", 0.1), mix(c.ground, "#b07a3c", 0.18), mix(c.ground, "#8a5a2b", 0.24), mix(c.ground, "#6b4420", 0.3)][depth - 2];
   const key = mix(ground, c.text, c.dark ? 0.03 : 0.12);
   const fix = (hex: string) => readable(hex, key, 4.5);
-  return { ...t, color: { ...c, ground, raised: mix(ground, c.text, c.dark ? 0.012 : 0.05), key, line: mix(ground, c.text, c.dark ? 0.05 : 0.2), quiet: fix(c.quiet), accent: fix(c.accent), late: fix(c.late), good: fix(c.good) } };
+  return { ...t, color: { ...c, ground, raised: mix(ground, c.text, c.dark ? 0.012 : 0.05), key, line: mix(ground, c.text, c.dark ? 0.05 : 0.2), edge: mix(ground, c.text, c.dark ? 0.09 : 0.34), quiet: fix(c.quiet), accent: fix(c.accent), late: fix(c.late), good: fix(c.good) } };
 }

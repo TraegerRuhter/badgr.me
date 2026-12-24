@@ -6,7 +6,7 @@ import type { Category, Doc, Reminder, Timer } from "./model";
 import { isLive, isOpen } from "./model";
 import { clockParts, dayOf, sayAway, sayDate, sayDayShort, sayDuration, sayHeadsUp, sayRepeat, sayWhen, words } from "./say";
 import type { Settings } from "./settings";
-import { DAY, addDays, minuteOfDay, ms } from "./time";
+import { DAY, addDays, dayNumber, minuteOfDay, ms } from "./time";
 
 export type Bucket = "late" | "today" | "tomorrow" | "week" | "later" | "undated";
 const BUCKETS: readonly Bucket[] = ["late", "today", "tomorrow", "week", "later", "undated"];
@@ -166,6 +166,23 @@ export function badgeCount(doc: Doc, s: Settings, now: number): number {
     return b === "late" || (how === "today" && b === "today");
   }).length;
 }
+
+/** How many are due on each day, by day number. Not counting `except`: that's the one being moved. */
+export function dayLoad(reminders: readonly Reminder[], except?: string): Record<number, number> {
+  const out: Record<number, number> = {};
+  for (const r of reminders) {
+    const t = isOpen(r) && !r.pausedAt && r.id !== except ? fireTime(r) : null;
+    if (t !== null) out[dayNumber(t)] = (out[dayNumber(t)] ?? 0) + 1;
+  }
+  return out;
+}
+
+/** How many are late, for the number by the tab. A paused one isn't: you told it to wait. */
+export const lateCount = (doc: Pick<Doc, "reminders">, now: number): number =>
+  doc.reminders.reduce((n, r) => {
+    const t = isOpen(r) && !r.pausedAt ? fireTime(r) : null;
+    return t !== null && t <= now ? n + 1 : n;
+  }, 0);
 
 export interface Glance {
   late: number;

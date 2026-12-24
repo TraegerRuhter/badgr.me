@@ -57,13 +57,21 @@ export async function bringOldBackups(): Promise<void> {
   if (found.length) write([...found, ...backups()]);
 }
 
+/** Goes up when everything is erased: a copy that was still being written then is a copy of what's gone. */
+let wipes = 0;
+
 /** Only ones it made by itself are ever cleared out by itself. */
 export async function backUp(auto: boolean): Promise<boolean> {
+  const era = wipes;
   const { doc, s } = get();
   const b: Backup = { id: uid(), at: Date.now(), auto, reminders: live(doc.reminders), timers: live(doc.timers) };
   try {
     await big.set(key(b.id), JSON.stringify(doc));
   } catch {
+    return false;
+  }
+  if (era !== wipes) {
+    await big.del(key(b.id)).catch(() => {});
     return false;
   }
   const list = [b, ...backups()];
@@ -84,6 +92,14 @@ export async function readCopy(id: string): Promise<Doc | null> {
 export async function dropBackup(id: string): Promise<void> {
   write(backups().filter((b) => b.id !== id));
   await big.del(key(id)).catch(() => {});
+}
+/** Every copy, on the list or not: one that was cut off half way through being made isn't. */
+export async function wipeBackups(): Promise<void> {
+  wipes++;
+  const known = backups();
+  write([]);
+  const all = await big.keys().catch(() => []);
+  await Promise.all([...new Set([...known.map((b) => key(b.id)), ...all.filter((k) => k.startsWith(key('')))])].map((k) => big.del(k).catch(() => {})));
 }
 /** Keeps a copy of how things are first, so restoring the wrong one can be taken back. */
 export async function restore(doc: Doc, label: string): Promise<number | null> {

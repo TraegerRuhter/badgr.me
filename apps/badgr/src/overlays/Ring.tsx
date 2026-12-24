@@ -1,9 +1,9 @@
 /** It's going off. One thing, big, with every way to answer it in reach of a thumb. */
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View, useWindowDimensions, type HostInstance } from 'react-native';
+import { ScrollView, StyleSheet, View, type HostInstance } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { alertText, appRules, clockParts, minuteOfDay, mood, ringOrder, ringRules, sayAway, sayDuration } from '@alarmed/core';
+import { alertText, appRules, clockParts, minuteOfDay, mood, nextAlert, ringOrder, ringRules, sayAway, sayDuration, sayTime, words } from '@alarmed/core';
 import { feel } from '../device/feel';
 import { useModal } from '../device/modal';
 import { stop } from '../device/sound';
@@ -13,7 +13,7 @@ import { use, useSettings } from '../state/store';
 import { open, useUi } from '../state/ui';
 import { heldSound, letItSound, notNow } from '../state/watch';
 import { Badger } from '../ui/Badger';
-import { Key } from '../ui/kit';
+import { Foot, Key, Strip } from '../ui/kit';
 import { SnoozeGrid } from '../ui/Snooze';
 import { T, useTheme, useWide } from '../ui/theme';
 
@@ -25,13 +25,14 @@ export function Ring() {
   const now = useNow();
   const wide = useWide();
   const inset = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
   const box = useRef<HostInstance>(null);
   const order = ringOrder(ringing, doc, s);
   const a = order[0];
   const rules = ringRules(s);
   const still = t.motion.still;
   const shake = useSharedValue(0);
+  /** What's left for the face, between the time and the words. */
+  const [room, setRoom] = useState(210);
   const id = a?.key;
   useEffect(() => {
     if (still || !id) return;
@@ -46,12 +47,14 @@ export function Ring() {
   const r = doc.reminders.find((x) => x.id === a.itemId);
   const timer = doc.timers.find((x) => x.id === a.itemId);
   const text = alertText(a, doc, s, freshLines());
+  /** What happens if you do nothing. */
+  const next = r ? nextAlert(r, s, Math.max(now, a.at)) : null;
   const level = a.level;
   const cross = mood(level) >= 3 || r?.priority === 3;
   const face = cross ? t.color.late : t.color.fill;
   const ink = cross ? t.color.onLate : t.color.onFill;
   const c = clockParts(minuteOfDay(a.due), s);
-  const small = height < 700;
+  const big = Math.min(t.type.huge * 1.7, 96);
   const answer = (f: () => void) => () => {
     stop();
     f();
@@ -61,35 +64,38 @@ export function Ring() {
       <View style={[styles.max, wide && styles.card]}>
         <View style={[styles.poster, { backgroundColor: face, paddingTop: inset.top + 16 }]}>
           <View style={styles.top}>
-            <T weight="digits" size="huge" color={ink} style={{ fontSize: t.type.huge * 1.5, lineHeight: t.type.huge * 1.5 }}>{c.digits}<T weight="digits" size="title" color={ink}>{c.suffix ? ` ${c.suffix}` : ''}</T></T>
+            <T weight="digits" size="huge" color={ink} numberOfLines={1} style={{ fontSize: big, lineHeight: big, flexShrink: 0 }}>{c.digits}<T weight="digits" size="title" color={ink}>{c.suffix ? ` ${c.suffix}` : ''}</T></T>
             <View style={styles.right}>
-              {order.length > 1 && <T weight="heavy" color={ink}>1 of {order.length}</T>}
+              {order.length > 1 && <T weight="label" color={ink}>1 of {order.length}</T>}
+              {next && <T size="head" weight="label" color={ink}>{words(s).again} again {sayTime(next.at, s)}</T>}
               {now - a.due >= 60_000 && <T size="small" weight="strong" color={ink}>{sayAway(a.due, now)}</T>}
             </View>
           </View>
-          <View style={styles.middle}>
-            {t.face && <Animated.View style={head}><Badger size={small ? 120 : Math.min(210, height * 0.24)} level={level} /></Animated.View>}
+          <View style={styles.middle} onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
+            {t.face && room > 56 && <Animated.View style={head}><Badger size={Math.min(230, room - 10)} level={level} /></Animated.View>}
           </View>
           <ScrollView tabIndex={0} style={styles.words} contentContainerStyle={{ gap: 4 }}>
-            <T weight="heavy" size="huge" color={ink} role="heading" aria-level={1} style={{ fontSize: t.type.huge * 0.82, lineHeight: t.type.huge * 0.9 }}>{text.title}</T>
+            <T weight="label" size="huge" color={ink} role="heading" aria-level={1} style={{ fontSize: t.type.huge * 0.82, lineHeight: t.type.huge * 0.9 }}>{text.title}</T>
             <T size="head" weight="strong" color={ink}>{text.body}</T>
             {heldSound() && <T size="small" weight="strong" color={ink}>Your browser is holding the sound back. Tap anywhere to hear it.</T>}
           </ScrollView>
         </View>
-        <View style={[styles.keys, { paddingBottom: Math.max(16, inset.bottom + 4) }]}>
+        <View style={styles.keys}>
           {r && <SnoozeGrid r={r} onPick={(at, usual) => answer(() => snooze([r.id], usual ? undefined : at))()} />}
           {timer && (
-            <View style={styles.row}>
-              <Key label={`+${sayDuration(appRules(s).plusMs / 60_000)}`} onPress={answer(() => moreTime(timer.id))} style={styles.half} size="head" />
-              <Key label="Again" icon="reopen" onPress={answer(() => playPause(timer.id))} style={styles.half} size="head" />
-            </View>
+            <Strip>
+              <Key label={`+${sayDuration(appRules(s).plusMs / 60_000)}`} onPress={answer(() => moreTime(timer.id))} style={styles.big} size="head" />
+              <Key label="Again" icon="reopen" onPress={answer(() => playPause(timer.id))} style={styles.big} size="head" />
+            </Strip>
           )}
-          <View style={styles.row}>
-            {rules.canDismiss && <Key label="Not now" say="Not now. It stays on the list" tone="ghost" onPress={() => notNow(a.itemId)} style={styles.half} />}
-            {r && r.notes.trim() !== '' && <Key label="Notes" icon="note" tone="ghost" onPress={() => { notNow(a.itemId); open({ kind: 'notes', id: r.id, of: 'reminders' }); }} style={styles.half} />}
-          </View>
-          <DoneKey label={timer ? 'Stop' : 'Done'} hold={rules.holdMs} onDone={answer(() => (r ? done([r.id]) : quiet(a.itemId)))} />
+          {(rules.canDismiss || (r && r.notes.trim() !== '')) && (
+            <Strip>
+              {rules.canDismiss && <Key label="Not now" say="Not now. It stays on the list" onPress={() => notNow(a.itemId)} />}
+              {r && r.notes.trim() !== '' && <Key label="Notes" icon="note" onPress={() => { notNow(a.itemId); open({ kind: 'notes', id: r.id, of: 'reminders' }); }} />}
+            </Strip>
+          )}
         </View>
+        <Foot value={wide ? 0 : Math.max(0, inset.bottom - 10)}><View style={styles.foot}><DoneKey label={timer ? 'Stop' : 'Done'} hold={rules.holdMs} onDone={answer(() => (r ? done([r.id]) : quiet(a.itemId)))} /></View></Foot>
       </View>
     </View>
   );
@@ -130,7 +136,7 @@ function DoneKey({ label, hold, onDone }: { label: string; hold: number; onDone:
       onPressOut={hold ? cancel : undefined}
     >
       {hold > 0 && <Animated.View style={[styles.fill, { backgroundColor: t.color.good }, fill]} />}
-      <T size="title" weight="heavy" color={t.color.onFill}>{hold ? (down ? 'Keep holding' : `Hold for ${label.toLowerCase()}`) : label}</T>
+      <T size="title" weight="label" color={t.color.onFill}>{hold ? (down ? 'Keep holding' : `Hold for ${label.toLowerCase()}`) : label}</T>
     </Key>
   );
 }
@@ -138,13 +144,15 @@ function DoneKey({ label, hold, onDone }: { label: string; hold: number; onDone:
 const styles = StyleSheet.create({
   all: { zIndex: 100, alignItems: 'center', justifyContent: 'center' },
   max: { flex: 1, width: '100%' },
-  card: { maxWidth: 560, maxHeight: 860, borderRadius: 28, overflow: 'hidden', marginVertical: 24 },
+  card: { maxWidth: 560, maxHeight: 860, overflow: 'hidden', marginVertical: 24 },
   poster: { flex: 1, paddingHorizontal: 22, paddingBottom: 18 },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  right: { alignItems: 'flex-end', paddingTop: 10 },
+  right: { alignItems: 'flex-end', paddingTop: 8, flexShrink: 1 },
   middle: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 60 },
   words: { flexGrow: 0, flexShrink: 1 },
-  keys: { paddingHorizontal: 16, paddingTop: 14, gap: 12 },
+  keys: { padding: 16, gap: 10 },
+  big: { minHeight: 56 },
+  foot: { flexDirection: 'row' },
   row: { flexDirection: 'row', gap: 8 },
   half: { flex: 1, minHeight: 50 },
   done: { minHeight: 68, overflow: 'hidden' },

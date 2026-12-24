@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { clockParts, glance, isLive, isOpen, minuteOfDay, sayThen, viewTimer } from '@alarmed/core';
+import { clockParts, glance, isLive, isOpen, minuteOfDay, sayThen, viewTimer, type Mark } from '@alarmed/core';
 import { useNow } from '../state/clock';
 import { useMay } from '../state/may';
 import { setting, use, useSettings } from '../state/store';
@@ -10,6 +10,7 @@ import { Icon } from '../ui/Icon';
 import type { IconName } from '../ui/icons';
 import { Field, IconKey, Key } from '../ui/kit';
 import { EDGE, RAIL, Stripe, useColumns } from '../ui/Stripe';
+import { DayTape } from '../ui/Tape';
 import { T, useTheme } from '../ui/theme';
 
 const FACE = 58;
@@ -17,7 +18,7 @@ const FACE = 58;
 const WORD = 30;
 
 /** The top of every page: the time, the badger on its stripe, and what you're looking at. */
-export function Header({ tab }: { tab: Tab }) {
+export function Header({ tab, onMark }: { tab: Tab; /** Somebody touched something on the tape. */ onMark?: (m: Mark) => void }) {
   const t = useTheme();
   const s = useSettings();
   const doc = use((x) => x.doc);
@@ -31,24 +32,22 @@ export function Header({ tab }: { tab: Tab }) {
   // One late thing raises an eyebrow. Five and it's showing teeth.
   const level = g.late ? Math.max(worst, [0, 1, 3, 3, 5, 5, 8][Math.min(6, g.late)]) : 0;
   const clock = clockParts(minuteOfDay(now), s);
-  const live = doc.timers.filter((x) => isLive(x) && ['running', 'waiting'].includes(viewTimer(x, now).state)).length;
+  const ends = doc.timers.flatMap((x) => { const at = isLive(x) ? viewTimer(x, now).finishAt : null; return at !== null && at > now ? [{ at, title: x.title }] : []; }).sort((a, b) => a.at - b.at)[0];
 
-  const big = Math.min(t.type.title, WORD);
+  const big = Math.min(t.type.title * 1.12, WORD) * t.labelScale;
   const word = (label: string, on: boolean, go?: () => void) => (
     <Pressable key={label} role={go ? 'tab' : undefined} aria-selected={go ? on : undefined} aria-label={label} disabled={!go} onPress={go} hitSlop={6} style={styles.word}>
-      <T size="title" weight="heavy" ink={on ? 'text' : 'quiet'} maxFontSizeMultiplier={WORD / 26} style={{ opacity: on ? 1 : 0.8, fontSize: big, lineHeight: Math.round(big * 1.12) }} role={on ? 'heading' : undefined} aria-level={on ? 1 : undefined}>{label}</T>
+      <T size="title" weight="label" ink={on ? 'text' : 'quiet'} maxFontSizeMultiplier={1.1} style={{ opacity: on ? 1 : 0.8, fontSize: big, lineHeight: Math.round(big * 1.12) }} role={on ? 'heading' : undefined} aria-level={on ? 1 : undefined}>{label}</T>
     </Pressable>
   );
   const line =
     tab === 'reminders' ? (
       showDone ? <T size="small" ink="quiet">Untick one to put it back.</T> : (
         <T size="small" ink="quiet" numberOfLines={1}>
-          {g.late > 0 && <T size="small" weight="strong" ink="late">{g.late} late</T>}
-          {g.late > 0 && (g.next || g.today) ? ' · ' : ''}
-          {g.next ? `Next ${sayThen(g.next.at, now, s)}, ${g.next.title || 'untitled'}` : g.today ? `${g.today} today` : g.late ? '' : 'All quiet.'}
+          {g.next ? `Next ${sayThen(g.next.at, now, s)}, ${g.next.title || 'untitled'}` : g.today ? `${g.today} today` : g.late ? `${g.late} late, and nothing else coming.` : 'All quiet.'}
         </T>
       )
-    ) : tab === 'timers' ? <T size="small" ink="quiet">{live ? `${live} going` : 'Nothing running.'}</T>
+    ) : tab === 'timers' ? <T size="small" ink="quiet">{ends ? `Next ${sayThen(ends.at, now, s)}${ends.title ? `, ${ends.title}` : ''}` : 'Nothing running down.'}</T>
     : tab === 'places' ? <T size="small" ink="quiet">{doc.places.filter(isLive).length ? 'Rings when you get there, or leave.' : 'No places yet.'}</T>
     : <T size="small" ink="quiet">It goes all the way down.</T>;
 
@@ -82,6 +81,7 @@ export function Header({ tab }: { tab: Tab }) {
           ) : line}
         </View>
       </View>
+      {onMark && query === null && !showDone && <DayTape onPick={onMark} />}
       {tab !== 'settings' && <Notice />}
     </View>
   );
