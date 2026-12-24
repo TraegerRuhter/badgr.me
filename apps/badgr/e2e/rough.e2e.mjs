@@ -481,3 +481,22 @@ test('added with no network: handed over the moment it is back', async ({ assert
   await ctx.setOffline(false);
   assert.equal((await second).request().postDataJSON().alarms.length, 2);
 }, 'chromium');
+
+test('the second visit starts with the badger where he will be, before any code has come', async ({ engine, assert, onEnd }) => {
+  const { page } = await start({ engine, now, onEnd, fakeClock: false, doc: { ...doc([row('a', 'Milk', now + D)]), settings: { values: { 'look.mode': 'light' }, at: {} } } });
+  await until('left for next time', () => page.evaluate(() => localStorage.getItem('badgr.first')));
+  const at = (of) => page.locator(of).evaluate((el) => { const b = el.getBoundingClientRect(); return [b.left, b.top, b.width].map(Math.round); });
+  const face = await at('[data-testid="face"] svg');
+  const ground = await page.evaluate(() => document.body.style.backgroundColor);
+  let go;
+  await page.route(/index-.*\.js/, async (r) => { await new Promise((ok) => (go = ok)); await r.continue(); });
+  await page.reload({ waitUntil: 'commit' });
+  await page.locator('#first svg').waitFor();
+  assert.deepEqual(await at('#first svg'), face);
+  assert.equal(await page.evaluate(() => document.body.style.backgroundColor), ground, 'a dark flash on a light page');
+  assert.equal(await page.getByTestId('add').count(), 0);
+  await until('the code was asked for', () => !!go);
+  go();
+  await page.getByTestId('add').waitFor();
+  assert.equal(await page.locator('#first').count(), 0, 'it stayed');
+});

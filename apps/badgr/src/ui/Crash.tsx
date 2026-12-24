@@ -1,6 +1,7 @@
 import { Component, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { giveFile } from '../device/files';
+import { dropFirst } from '../device/first';
 import { get } from '../state/store';
 
 /** If a screen breaks, your reminders haven't. Says so, and lets you take a copy. No theme here: it may be what broke. */
@@ -8,6 +9,9 @@ export class Crash extends Component<{ children: ReactNode }, { error: Error | n
   state = { error: null as Error | null };
   static getDerivedStateFromError(error: Error) {
     return { error };
+  }
+  componentDidCatch() {
+    dropFirst();
   }
   render() {
     const { error } = this.state;
@@ -28,6 +32,6 @@ const styles = StyleSheet.create({
   big: { color: '#f4f2ea', fontSize: 26, fontWeight: '800' },
   text: { color: '#f4f2ea', fontSize: 16 },
   code: { color: '#a3a7ae', fontSize: 13 },
-  key: { backgroundColor: '#2a2c31', borderRadius: 12, minHeight: 48, justifyContent: 'center', paddingHorizontal: 16 },
+  key: { backgroundColor: '#2a2c31', minHeight: 48, justifyContent: 'center', paddingHorizontal: 16 },
   keyText: { color: '#f4f2ea', fontSize: 16, fontWeight: '600' },
 });

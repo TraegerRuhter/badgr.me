@@ -59,7 +59,7 @@ export function Header({ tab, onMark }: { tab: Tab; /** Somebody touched somethi
           <T size="time" weight="digits" ink="quiet" aria-label={`It’s ${clock.digits} ${clock.suffix}`}>{clock.digits}</T>
         </View>
         {t.face ? (
-          <View style={styles.face}><Badger size={FACE} level={level} /></View>
+          <View style={styles.face} testID="face"><Badger size={FACE} level={level} /></View>
         ) : <Stripe end="top" />}
         <View style={[styles.words, { marginLeft: t.face ? 6 : 4 }]} role={tab === 'reminders' ? 'tablist' : undefined}>
           {tab === 'reminders' && [

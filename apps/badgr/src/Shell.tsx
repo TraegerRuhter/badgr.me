@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions, type HostInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import { dropFirst, keepFirst } from './device/first';
 import { paint, useKeys } from './device/modal';
 import { get, use, useSettings } from './state/store';
 import { act, getUi, goTab, page, setUi, undoNow, useFolded, useUi, type Tab } from './state/ui';
@@ -44,7 +45,8 @@ export function Shell() {
   const wide = useWide();
   const vast = useVast();
   const cols = useColumns();
-  const width = Math.min(useWindowDimensions().width, 720);
+  const size = useWindowDimensions();
+  const width = Math.min(size.width, 720);
   const inset = useSafeAreaInsets();
   const ready = useLetters(s['look.font']);
   const tab = useUi((u) => u.tab);
@@ -57,6 +59,14 @@ export function Shell() {
   const [barTall, setBarTall] = useState(120);
 
   useEffect(() => paint(t.color.ground, t.color.dark), [t]);
+  useLayoutEffect(() => {
+    if (ready) dropFirst();
+  }, [ready]);
+  useEffect(() => {
+    if (!ready || covered || ringing) return undefined;
+    const id = setTimeout(() => keepFirst(t), 1_200);
+    return () => clearTimeout(id);
+  }, [ready, covered, ringing, t, size.width, size.height]);
   useKeys(({ key, meta, shift: big, typing, prevent }) => {
     if (meta && key.toLowerCase() === 'z' && !big && !typing) {
       prevent();

@@ -33,5 +33,36 @@
   <body>
     <noscript>badgr.me needs JavaScript to run.</noscript>
     <div id="root"></div>
+    <script>
+      // The colours, the badger and the big button from last time, where they were, while the code is still being read.
+      try {
+        const f = JSON.parse(localStorage.getItem('badgr.first'));
+        const root = document.documentElement;
+        root.style.backgroundColor = document.body.style.backgroundColor = f.ground;
+        root.style.colorScheme = f.dark ? 'dark' : 'light';
+        document.querySelector('meta[name="theme-color"]').content = f.ground;
+        if (f.at[0] === innerWidth) {
+          const first = document.createElement('div');
+          first.id = 'first';
+          first.setAttribute('aria-hidden', 'true');
+          first.style.cssText = 'position:fixed;inset:0;pointer-events:none';
+          const put = ([x, y, w, h], colour) => {
+            const el = document.createElement('div');
+            el.style.cssText = `position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+            if (colour) el.style.backgroundColor = colour;
+            first.append(el);
+            return el;
+          };
+          if (f.face) {
+            const [x, y, w, h] = f.face[0];
+            put([x + w / 2 - f.stripe[1] / 2, y + h * 0.8, f.stripe[1], 60], f.stripe[0]);
+            put(f.face[0]).innerHTML = f.face[1];
+          }
+          // Safari's own bars come and go, and take the foot of the page with them.
+          if (f.add && f.at[1] === innerHeight) put(...f.add);
+          document.body.append(first);
+        }
+      } catch {}
+    </script>
   </body>
 </html>
