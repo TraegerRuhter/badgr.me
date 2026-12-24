@@ -59,7 +59,8 @@ pnpm --filter @alarmed/badgr build:web && pnpm --filter @alarmed/badgr e2e
 ```
 
 `e2e` takes `chromium` or `webkit`, then part of a test's name. The iPhone workflow builds the app,
-drives it in a simulator with `e2e/iphone.yaml`, and keeps the screenshots.
+drives it in a simulator with `e2e/iphone.yaml`, then opens every drawer, panel and page with
+`e2e/iphone-tour.yaml`, and keeps the screenshots. Look at them. Anything new that opens gets a line in the tour.
 
 - `packages/core/src/year.test.ts` works out two years of repeats in nine time zones a second, slower way and compares.
 - `e2e/rough.e2e.mjs` is every bug that once got through: double taps, two tabs, Back, stale editors, junk in storage.
@@ -85,6 +86,12 @@ drives it in a simulator with `e2e/iphone.yaml`, and keeps the screenshots.
 - A browser scrolls the whole page to whatever takes the focus, even something still sliding into place. `Field` focuses without it,
   and `#root` is clipped.
 - An `<input>` is as wide as twenty letters unless it's told `minWidth: 0`. It pushed the button beside it off the screen.
+- Inside a box with no height, a browser gives things their own height and a phone gives them none. For a while nothing that folds
+  open did so on the iPhone, with every browser test passing. `Fold` keeps its contents out of the flow until it's open.
+- What the first picture shows (`public/index.html`) is drawn from what `device/first.web.ts` measured last time. Move the badger or the
+  big button and they follow by themselves; give them a different shape and the script needs telling.
+- Something added and pocketed at once only rings if it was handed over before the page went to sleep. `handOver` in `state/watch.ts`
+  goes without waiting when the app is put away, and again when the network is back.
 - iPhones cut the top off letters whose `lineHeight` is under their size. Browsers don't.
 - The web build leaves out the source text of animations (`babel.config.js`) and turns on Expo's tree shaking (`scripts/build-web.mjs`).
   If something works in development and not in the build, look there first.

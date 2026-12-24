@@ -75,6 +75,9 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
       - uses: actions/download-artifact@v4
         with:
           name: badgr-simulator
@@ -97,11 +100,15 @@ jobs:
           export PATH="$PATH:$HOME/.maestro/bin"
           curl -fsSL https://get.maestro.mobile.dev | bash >/dev/null
           mkdir -p shots
+          BADGR_DATA="$RUNNER_TEMP/home" PORT=8788 node services/home/src/index.ts > shots/home.log 2>&1 &
           cd shots
           bad=0
           maestro --udid "$ID" test ../apps/badgr/e2e/iphone.yaml || bad=1
           # The tour goes round either way. Its pictures are worth having most when something is wrong.
           maestro --udid "$ID" test ../apps/badgr/e2e/iphone-tour.yaml || bad=1
+          maestro --udid "$ID" test ../apps/badgr/e2e/iphone-sync.yaml || bad=1
+          curl -fsS localhost:8788/hello | tee home-hello.json
+          grep -q '"bytes":[1-9]' home-hello.json || bad=1
           cd ..
           [ $bad = 0 ] || {
             xcrun simctl io "$ID" screenshot shots/failed.png
