@@ -9,15 +9,15 @@ appId: me.badgr.app
 - tapOn: "Add a place"
 - tapOn: "Use where I am"
 - waitForAnimationToEnd: { timeout: 6000 }
+# The street fills itself in, and this goes in front of it.
 - tapOn: "Name"
-- eraseText: 60
 - inputText: "Corner"
 - takeScreenshot: p01-place
 - tapOn: { id: "save" }
 - waitForAnimationToEnd: { timeout: 3000 }
 # Somewhere else when it's added, so that going there is arriving.
 - setLocation: { latitude: 45.6, longitude: -122.9 }
-- tapOn: "New reminder at Corner"
+- tapOn: "New reminder at .*Corner.*"
 - inputText: "Eggs"
 - tapOn: { id: "save" }
 - extendedWaitUntil: { visible: "only here to wait a bit", timeout: 10000, optional: true }
@@ -36,13 +36,12 @@ appId: me.badgr.app
 - tapOn: "Use where I am"
 - waitForAnimationToEnd: { timeout: 6000 }
 - tapOn: "Name"
-- eraseText: 60
 - inputText: "Second"
 - tapOn: { id: "save" }
 - waitForAnimationToEnd: { timeout: 3000 }
 - setLocation: { latitude: 45.6, longitude: -122.9 }
-- scrollUntilVisible: { element: { text: "New reminder at Second" }, direction: DOWN, timeout: 20000 }
-- tapOn: "New reminder at Second"
+- scrollUntilVisible: { element: { text: "New reminder at .*Second.*" }, direction: DOWN, timeout: 20000 }
+- tapOn: "New reminder at .*Second.*"
 - inputText: "Keys"
 - tapOn: { id: "save" }
 - extendedWaitUntil: { visible: "only here to wait a bit", timeout: 15000, optional: true }

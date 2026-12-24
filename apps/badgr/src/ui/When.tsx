@@ -139,7 +139,7 @@ export function WhenPicker({ at, onChange, past = false, follow, id, children }:
             {c.suffix ? <T size="time" weight="digits" ink="quiet" style={{ marginBottom: clock * 0.06 }}>{c.suffix}</T> : null}
           </Key>
           <Key label={`Date, ${dayName}, ${sayDate(shown, now, s, false)}. Change it`} tone="plain" expanded={open === 'month'} onPress={() => (tight ? stopTyping() : setOpen(open === 'month' ? null : 'month'))} style={styles.date}>
-            <T size="title" weight="label" numberOfLines={1} style={{ fontSize: Math.min(t.type.title * t.labelScale, 33) }}>{dayName}</T>
+            <T size="title" weight="label" numberOfLines={1} style={{ fontSize: Math.min(t.type.title * t.labelScale, clock > 80 ? 25 : 33) }}>{dayName}</T>
             <T size="small" ink={gone ? 'late' : 'quiet'} numberOfLines={1}>{gone ? 'Already past' : sayDate(shown, now, s, false)}</T>
           </Key>
           {tight && <Key label="Change" say="Change the time, the day or the place" onPress={stopTyping} style={styles.change} />}

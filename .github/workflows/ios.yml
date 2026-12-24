@@ -112,6 +112,9 @@ jobs:
           maestro --udid "$ID" test ../apps/badgr/e2e/iphone-import.yaml || bad=1
           maestro --udid "$ID" test ../apps/badgr/e2e/iphone-place.yaml || bad=1
           maestro --udid "$ID" test ../apps/badgr/e2e/iphone-real.yaml || bad=1
+          # The test tool loses the phone when the system's alarm takes the screen, so nobody touches it then.
+          sleep 75; xcrun simctl io "$ID" screenshot r03-over-home.png
+          maestro --udid "$ID" test ../apps/badgr/e2e/iphone-real-back.yaml || bad=1
           xcrun simctl ui "$ID" content_size accessibility-medium
           maestro --udid "$ID" test ../apps/badgr/e2e/iphone-big.yaml || bad=1
           curl -fsS localhost:8788/hello | tee home-hello.json

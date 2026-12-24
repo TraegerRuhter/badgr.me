@@ -369,6 +369,8 @@ export function Field({ label, style, big, onFocus, autoFocus, ...rest }: TextIn
   const [focus, setFocus] = useState(false);
   return (
     <TextInput
+      // An iPhone doesn't redraw what's in the box, or the hint, when the size of text changes under it.
+      key={WEB ? undefined : t.type.body}
       ref={box}
       autoFocus={WEB ? undefined : autoFocus}
       aria-label={label}

@@ -8,7 +8,8 @@ appId: me.badgr.app
 - tapOn: "Settings"
 - tapOn: "Find a setting"
 - inputText: "home server"
-- tapOn: "Home server"
+# The box, not the words in the search above it.
+- tapOn: { id: "set-sync.url", point: "40%,75%" }
 - inputText: "http://localhost:8788"
 - pressKey: Enter
 - takeScreenshot: s01-server
