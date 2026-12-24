@@ -45,6 +45,16 @@ public class RealAlarmModule: Module {
       return "never"
     }
 
+    /// Stops what is ringing right now, because it was answered in the app.
+    Function("hush") { () -> Void in
+      #if canImport(AlarmKit)
+      if #available(iOS 26.0, *) {
+        let manager = AlarmManager.shared
+        for alarm in (try? manager.alarms) ?? [] where alarm.state == .alerting { try? manager.stop(id: alarm.id) }
+      }
+      #endif
+    }
+
     /// Makes the system's alarms match this list. Gives back the keys it is holding.
     AsyncFunction("arm") { (wanted: [WantedAlarm]) async -> [String] in
       #if canImport(AlarmKit)

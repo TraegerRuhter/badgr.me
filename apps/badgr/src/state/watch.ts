@@ -15,7 +15,7 @@ import { kv } from '../device/disk';
 import { kept } from '../device/kept';
 import { claim } from '../device/tabs';
 import { armOverdue, armPhone, onAlertTap, setBadge, showNow, sweep, type Tap } from '../device/notify';
-import { askRealAlarms, hasRealAlarms } from '../device/realAlarm';
+import { askRealAlarms, hasRealAlarms, hushPhone, phoneRings } from '../device/realAlarm';
 import { play, stop, tick } from '../device/sound';
 import { onPosition, watchRegions } from '../device/position';
 import { backUp, lastBackupAt } from './backups';
@@ -68,7 +68,8 @@ async function ring(alerts: Alert[]): Promise<void> {
     say(`${text.title}. ${text.body}`, { ms: 10_000, action: a.type === 'app' ? undefined : { label: 'Open', run: () => lookAt(a) } });
   }
   const order = ringOrder(alerts, doc, s);
-  const tune = order.map((a) => alertMelody(a, doc, s)).find((m) => m !== null);
+  // Two alarms at once is no louder, only worse.
+  const tune = order.some((a) => phoneRings(a.key)) ? undefined : order.map((a) => alertMelody(a, doc, s)).find((m) => m !== null);
   if (await claim(`ring-${order[0].key}`)) {
     if (tune) {
       const heard = await play(tune, soundPlan(s));
@@ -169,6 +170,7 @@ function tapped(t: Tap): void {
   if (t.action !== 'open') {
     // It may have been lying there since yesterday. What it was about is done with, and the next one isn't its business.
     if (!stillStands(t, get().doc, Date.now())) return say('That one was already seen to.');
+    hushPhone();
     if (t.action === 'snooze') return r ? snooze([r.id]) : undefined;
     return r ? done([r.id]) : quiet(t.itemId);
   }
@@ -237,6 +239,7 @@ export function startWatching(): void {
       if (!left.length) {
         silent = null;
         stop();
+        hushPhone();
       }
     }
     void setBadge(badgeCount(cur.doc, cur.s, now));
@@ -271,6 +274,7 @@ export function startWatching(): void {
 /** Stop the noise and put the big screen away, without answering it. */
 export function notNow(itemId?: string): void {
   stop();
+  hushPhone();
   silent = null;
   const left = itemId ? getUi().ringing.filter((a) => a.itemId !== itemId) : [];
   setUi({ ringing: left });

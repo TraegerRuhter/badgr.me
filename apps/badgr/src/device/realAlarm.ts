@@ -5,6 +5,7 @@ import { alertMelody, alertText, brief, phoneSound, type Alert, type Doc, type F
 interface Native {
   state(): 'yes' | 'no' | 'ask' | 'never';
   ask(): Promise<'yes' | 'no' | 'ask' | 'never'>;
+  hush(): void;
   arm(alarms: { key: string; at: number; title: string; sound: string | null }[]): Promise<string[]>;
 }
 const native = requireOptionalNativeModule<Native>('RealAlarm');
@@ -12,15 +13,28 @@ const native = requireOptionalNativeModule<Native>('RealAlarm');
 export const hasRealAlarms = (): boolean => native !== null && native.state() !== 'never';
 export const askRealAlarms = async (): Promise<boolean> => (native ? (await native.ask()) === 'yes' : false);
 
+let held: ReadonlySet<string> = new Set();
+/** The phone is making the noise for this one, whether or not badgr.me is open. */
+export const phoneRings = (key: string): boolean => held.has(key);
+/** Answered in here, so the phone can stop too. */
+export function hushPhone(): void {
+  try {
+    native?.hush();
+  } catch {
+    // It stops by itself, or with its own button.
+  }
+}
+
 /** The ones the phone took. Those don't need a noise from their notification as well. */
 export async function armReal(alerts: Alert[], doc: Doc, s: Settings, fresh: Record<string, FreshLine>): Promise<ReadonlySet<string>> {
-  if (!native || native.state() === 'never') return new Set();
+  if (!native || native.state() === 'never') return held;
   try {
-    return new Set(await native.arm(alerts.map((a) => {
+    held = new Set(await native.arm(alerts.map((a) => {
       const tune = alertMelody(a, doc, s);
       return { key: a.key, at: a.at, title: brief(alertText(a, doc, s, fresh)).title, sound: (tune && phoneSound(tune, s)) || null };
     })));
   } catch {
-    return new Set();
+    held = new Set();
   }
+  return held;
 }
