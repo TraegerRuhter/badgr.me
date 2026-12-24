@@ -1,6 +1,6 @@
 /** One page that keeps going down. Everything in the table is here, and nothing else is. */
-import { useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View, type HostInstance, type ScrollViewInstance } from 'react-native';
 import {
   DEPTHS, GROUPS, KEYS, REGISTRY, addDays, appRules, atMinute, isChanged, line as voiceLine, iso, newReminder, preview, searchSettings, stampAfter, trash, underground,
   type Def, type Depth, type Group, type Key as SettingKey,
@@ -14,6 +14,7 @@ import { Icon } from '../ui/Icon';
 import type { IconName } from '../ui/icons';
 import { Field, Fold, Key, Strip } from '../ui/kit';
 import { useToastRoom } from '../ui/Toast';
+import { ShowCtx, useShow } from '../ui/show';
 import { T, Themed, useTheme } from '../ui/theme';
 import { Header } from './Header';
 import { SettingRow, isShown } from './SettingRow';
@@ -48,6 +49,7 @@ export function Settings() {
   const [mine, setMine] = useState(false);
   const [dug, setDug] = useState<Depth>(1);
   const scroll = useRef<ScrollViewInstance>(null);
+  const { frame, show, watch } = useShow(useCallback((y, animated) => scroll.current?.scrollTo({ y, animated }), []));
   const changed = KEYS.filter((k) => isChanged(bag, k) && isShown(k));
   // Put back the last one by hand and there's no such list any more, nor a button to leave it by.
   if (mine && !changed.length) setMine(false);
@@ -63,7 +65,7 @@ export function Settings() {
         <Field label="Find a setting" value={q} onChangeText={setQ} placeholder={`Find one of ${KEYS.filter(isShown).length} settings`} autoCorrect={false} autoCapitalize="none" returnKeyType="search" style={styles.fill} />
         {q ? <Key label="Clear" size="small" tone="plain" onPress={() => setQ('')} /> : changed.length > 0 && <Key label={`${changed.length} changed`} size="small" on={mine} onPress={() => setMine(!mine)} />}
       </View>
-      <ScrollView ref={scroll} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingBottom: room }}>
+      <View ref={frame} style={styles.fill}><ShowCtx value={show}><ScrollView ref={scroll} {...watch} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingBottom: room }}>
         {flat ? (
           <View style={styles.layer}>
             {flat.map((k) => {
@@ -88,7 +90,7 @@ export function Settings() {
             ) : <Themed value={underground(t, 5)}><Bottom onUp={() => { scroll.current?.scrollTo({ y: 0, animated: !t.motion.still }); setDug(1); }} /></Themed>}
           </>
         )}
-      </ScrollView>
+      </ScrollView></ShowCtx></View>
     </View>
   );
 }
@@ -152,9 +154,10 @@ function GroupFold({ group, keys, depth, alone }: { group: Group; keys: SettingK
   const t = useTheme();
   const bag = use((x) => x.doc.settings);
   const [isOpen, setOpen] = useState(alone);
+  const top = useRef<HostInstance>(null);
   const changed = keys.filter((k) => isChanged(bag, k)).length;
   return (
-    <View style={{ borderBottomWidth: 1, borderBottomColor: t.color.line }}>
+    <View ref={top} style={{ borderBottomWidth: 1, borderBottomColor: t.color.line }}>
       <Pressable role="button" aria-expanded={isOpen} aria-label={`${GROUPS[group]}, ${keys.length} settings`} onPress={() => setOpen(!isOpen)} testID={`group-${depth}-${group}`} style={styles.groupHead}>
         <View style={styles.fill}>
           <T size="head" weight="label">{GROUPS[group]}{changed ? <T size="small" weight="strong" ink="accent">{`  ${changed} changed`}</T> : null}</T>
@@ -162,7 +165,7 @@ function GroupFold({ group, keys, depth, alone }: { group: Group; keys: SettingK
         </View>
         <View style={{ transform: [{ rotate: isOpen ? '180deg' : '0deg' }] }}><Icon name="chevron" size={20} color={t.color.quiet} /></View>
       </Pressable>
-      <Fold open={isOpen}>
+      <Fold open={isOpen} top={top}>
         <View style={styles.groupBody}>
           {keys.map((k) => <SettingRow key={k} id={k} />)}
           <Hint group={group} depth={depth} />

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { atPlaces, isLive, sayDistance, type Reminder } from '@alarmed/core';
 import { askWhere, wherePermission, type WherePermission } from '../device/position';
 import { openPhoneSettings } from '../device/notify';
@@ -13,6 +13,7 @@ import { Badger } from '../ui/Badger';
 import { Icon } from '../ui/Icon';
 import { IconKey, Key } from '../ui/kit';
 import { Map } from '../ui/Map';
+import { ShowCtx, useShow } from '../ui/show';
 import { EDGE, RAIL, Stripe, useColumns } from '../ui/Stripe';
 import { useToastRoom } from '../ui/Toast';
 import { T, useTheme } from '../ui/theme';
@@ -32,6 +33,8 @@ export function Places() {
   const covered = useUi((u) => u.overlays.length);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [may, setMay] = useState<WherePermission | null>(null);
+  const list = useRef<ScrollViewInstance>(null);
+  const { frame, show, watch } = useShow(useCallback((y, animated) => list.current?.scrollTo({ y, animated }), []));
   useEffect(() => {
     void wherePermission().then(setMay);
   }, [covered]);
@@ -43,7 +46,7 @@ export function Places() {
   return (
     <View style={styles.fill}>
       <Header tab="places" />
-      <ScrollView contentContainerStyle={{ paddingBottom: 28 + room }} keyboardShouldPersistTaps="handled">
+      <View ref={frame} style={styles.fill}><ShowCtx value={show}><ScrollView ref={list} {...watch} contentContainerStyle={{ paddingBottom: 28 + room }} keyboardShouldPersistTaps="handled">
         {places.some((p) => !p.unplaced) && !query && (
           <Map places={places} fit={places.map((p) => `${p.id}${p.lat}${p.lng}${p.radius}`).join()} style={styles.map} onPick={(id) => { const p = places.find((x) => x.id === id); if (p) page.open({ kind: 'place', draft: p, isNew: false }); }} />
         )}
@@ -87,7 +90,7 @@ export function Places() {
           </View>
         )}
         {!query && <Key label="Add a place" icon="pin" onPress={() => page.addPlace()} style={{ marginHorizontal: 16, marginTop: 14 }} />}
-      </ScrollView>
+      </ScrollView></ShowCtx></View>
     </View>
   );
 }

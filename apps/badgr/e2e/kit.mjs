@@ -26,9 +26,13 @@ export function serve(port = 0, change = (_file, body) => body) {
 export const PHONE = { viewport: { width: 402, height: 874 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true };
 export const WIDE = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 };
 
-/** The server on this machine, for sync and push. */
-export async function home(port, data, env = {}) {
+/** The server on this machine, for sync and push. On any port that's free: two engines are often tested side by side. */
+export async function home(data, env = {}) {
   const { spawn } = await import('node:child_process');
+  const { createServer } = await import('node:net');
+  const port = await new Promise((ok) => {
+    const s = createServer().listen(0, () => { const { port } = s.address(); s.close(() => ok(port)); });
+  });
   const child = spawn(process.execPath, ['--experimental-strip-types', '--no-warnings', new URL('../../../services/home/src/index.ts', import.meta.url).pathname], { env: { ...process.env, PORT: String(port), BADGR_DATA: data, ...env }, stdio: ['ignore', 'pipe', 'inherit'] });
   await new Promise((ok, no) => {
     child.stdout.once('data', ok);

@@ -1,6 +1,6 @@
 /** Bigger pieces the editors and Settings share. */
-import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useRef, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, View, type HostInstance } from 'react-native';
 import {
   MELODIES, MELODY_GROUPS, NO_MELODY, addItems, isChecklist, melodyName, parseChecklist, parseTimer, sayDuration, soundPlan, step, toChecklist, toPlain, toggleItem, writeChecklist, type Num,
 } from '@alarmed/core';
@@ -14,14 +14,15 @@ import { T, useTheme } from './theme';
 /** A line that says what's set, and opens to change it. */
 export function Rule({ label, value, open, onToggle, children, off, testID }: { label: string; value: string; open: boolean; onToggle: () => void; children: ReactNode; off?: boolean; testID?: string }) {
   const t = useTheme();
+  const top = useRef<HostInstance>(null);
   return (
-    <View style={{ borderBottomWidth: 1, borderBottomColor: t.color.line }}>
+    <View ref={top} style={{ borderBottomWidth: 1, borderBottomColor: t.color.line }}>
       <Pressable role="button" aria-expanded={open} testID={testID} onPress={() => { feel('tap'); onToggle(); }} style={styles.rule}>
         <T weight="label" size="head">{label}</T>
         <T ink={open ? 'text' : 'quiet'} style={[styles.value, off && { opacity: 0.75 }]} numberOfLines={open ? 4 : 2}>{value}</T>
         <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}><Icon name="chevron" size={18} color={t.color.quiet} /></View>
       </Pressable>
-      <Fold open={open}><View style={styles.inside}>{children}</View></Fold>
+      <Fold open={open} top={top}><View style={styles.inside}>{children}</View></Fold>
     </View>
   );
 }

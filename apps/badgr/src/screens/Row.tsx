@@ -1,5 +1,5 @@
-import { memo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { memo, useRef, useState } from 'react';
+import { Pressable, StyleSheet, View, type HostInstance } from 'react-native';
 import { appRules, fireTime, ownColor, row as describe, sayShort, words, type Category, type Reminder, type SwipeAction } from '@alarmed/core';
 import { copyReminder, drop, pauseReminder, shareItem, shift, snooze, snoozeTomorrow, undone } from '../state/do';
 import { page, setUi } from '../state/ui';
@@ -106,6 +106,7 @@ export const Row = memo(function Row({ r, now, categories, expanded, onExpand, p
     { label: 'Delete', icon: 'trash', bad: true, run: () => drop('reminders', [r.id]) },
   ];
 
+  const top = useRef<HostInstance>(null);
   const press = () => {
     if (leaving) return undefined;
     if (picked !== null) return togglePick(r.id);
@@ -119,7 +120,7 @@ export const Row = memo(function Row({ r, now, categories, expanded, onExpand, p
   return (
     <>
       <SwipeRow act={act} buttons={buttons} disabled={picked !== null || leaving || finished}>
-        <View style={[styles.row, { minHeight: t.row.min, paddingLeft: EDGE }]}>
+        <View ref={top} style={[styles.row, { minHeight: t.row.min, paddingLeft: EDGE }]}>
           <View style={[styles.time, { width: cols.time, paddingTop: t.row.pad }]}>
             {place ? (
               <T size="time" weight="digits" color={place.fired ? t.color.late : ink}>{place.trigger === 'arrive' ? 'IN' : 'OUT'}</T>
@@ -184,7 +185,7 @@ export const Row = memo(function Row({ r, now, categories, expanded, onExpand, p
         </View>
       </SwipeRow>
       {/* Outside, or a drag that just missed the hours in here would finish it. */}
-      <Fold open={expanded && picked === null && !leaving && !finished}>
+      <Fold open={expanded && picked === null && !leaving && !finished} top={top}>
         <View style={[styles.under, { paddingLeft: EDGE + cols.time }]}>
           <Stripe color={hot ? t.color.late : undefined} />
           <Drawer r={r} />

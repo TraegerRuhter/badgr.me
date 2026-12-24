@@ -340,7 +340,7 @@ test('two devices keep up through the home server, and it never sees a word', as
   const data = mkdtempSync(join(tmpdir(), 'home-'));
   const site = await serve();
   onEnd(async () => site.stop());
-  const srv = await home(18_788, data, { BADGR_KEY: 'sesame', BADGR_ORIGINS: site.url.slice(0, -1) });
+  const srv = await home(data, { BADGR_KEY: 'sesame', BADGR_ORIGINS: site.url.slice(0, -1) });
   onEnd(srv.stop);
   const settings = { values: { 'sync.url': srv.url, 'sync.key': 'sesame' }, at: {} };
   const a = await start({ engine, onEnd, site, fakeClock: false, doc: { ...blank, settings, reminders: one().reminders.map((r) => ({ ...r, title: 'Secret from A' })) } });
@@ -377,7 +377,7 @@ test('everything moves to another device by a code, once', async ({ engine, asse
   const data = mkdtempSync(join(tmpdir(), 'home-'));
   const site = await serve();
   onEnd(async () => site.stop());
-  const srv = await home(18_789, data, { BADGR_ORIGINS: site.url.slice(0, -1) });
+  const srv = await home(data, { BADGR_ORIGINS: site.url.slice(0, -1) });
   onEnd(srv.stop);
   const settings = { values: { 'sync.url': srv.url }, at: {} };
   const a = await start({ engine, onEnd, site, fakeClock: false, doc: { ...blank, settings: { values: { ...settings.values, 'snooze.minutes': 20 }, at: { 'snooze.minutes': new Date().toISOString() } }, reminders: one().reminders.map((r) => ({ ...r, title: 'Packed on A' })) } });

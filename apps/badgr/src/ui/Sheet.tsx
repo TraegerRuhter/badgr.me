@@ -8,6 +8,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { refocus, useModal, useRoom } from '../device/modal';
 import { halfWritten, onLeave } from '../state/ui';
 import { FocusCtx, Foot, IconKey } from './kit';
+import { ShowCtx, showAt, type Show } from './show';
 import { T, useTheme, useWide } from './theme';
 
 /** Which open thing this is, so the browser's Back leaves it the way its own × does. */
@@ -49,7 +50,7 @@ function useTyping(up: boolean): boolean {
  * A keyboard comes up over half the page and the sheet makes itself smaller, with the box you had
  * just touched now somewhere below its edge. This scrolls it back to where it can be seen.
  */
-function useInView(up: boolean) {
+function useInView(up: boolean, still: boolean) {
   const page = useRef<ScrollViewInstance>(null);
   const inside = useRef<HostInstance>(null);
   const at = useRef<{ box: HostInstance | null; up: boolean; tall: number; from: number; top: number; touched: number; line: number }>({ box: null, up, tall: 0, from: 0, top: 0, touched: 0, line: 0 });
@@ -82,6 +83,18 @@ function useInView(up: boolean) {
     });
     setTimeout(() => bring(false), 80);
   }, [bring]);
+  const calm = useRef(still);
+  useEffect(() => {
+    calm.current = still;
+  }, [still]);
+  const show = useCallback<Show>((head, foot) => {
+    inside.current?.measureInWindow((_ix, start) => head.measureInWindow((_hx, y) => foot.measureInWindow((_x, low, _w, high) => {
+      const { tall, from, top } = at.current;
+      if (!tall) return;
+      const to = showAt(top + y - start, top + low + high - start, from, tall);
+      if (Math.abs(to - from) > 1) page.current?.scrollTo({ y: to, animated: !calm.current });
+    })));
+  }, []);
   const props = {
     onLayout: (e: LayoutChangeEvent) => {
       at.current.tall = e.nativeEvent.layout.height;
@@ -99,7 +112,7 @@ function useInView(up: boolean) {
   const wrap = { ref: inside, onLayout: (e: LayoutChangeEvent) => {
     at.current.top = e.nativeEvent.layout.y;
   } };
-  return { page, tell, props, wrap };
+  return { page, tell, show, props, wrap };
 }
 
 export function Sheet({ title, onClose, children, footer, extra, short, under, background, half }: SheetProps) {
@@ -146,7 +159,7 @@ export function Sheet({ title, onClose, children, footer, extra, short, under, b
   const slide = useAnimatedStyle(() => ({ transform: [{ translateY: y.get() * height }] }));
   const dim = useAnimatedStyle(() => ({ opacity: 1 - y.get() }));
   useModal(box, !under, onClose);
-  const { page, tell, props: watch, wrap } = useInView(up);
+  const { page, tell, show, props: watch, wrap } = useInView(up, t.motion.still);
   const first = useRef(title);
   useEffect(() => {
     if (first.current === title) return;
@@ -176,7 +189,7 @@ export function Sheet({ title, onClose, children, footer, extra, short, under, b
         automaticallyAdjustKeyboardInsets={false}
         {...watch}
       >
-        <View {...wrap}><FocusCtx value={tell}><Tight value={typing}>{children}</Tight></FocusCtx></View>
+        <View {...wrap}><FocusCtx value={tell}><ShowCtx value={show}><Tight value={typing}>{children}</Tight></ShowCtx></FocusCtx></View>
       </ScrollView>
       {foot && !lifted && <Foot value={keyboard || wide ? 0 : Math.max(0, inset.bottom - 10)}><View style={[styles.foot, { borderTopColor: t.color.edge }]}>{foot}</View></Foot>}
     </>

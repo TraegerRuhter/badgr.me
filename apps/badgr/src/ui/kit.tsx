@@ -1,10 +1,11 @@
 /** The controls. Every one is at least 44 points to touch, says its name, and shows its value. */
-import { Children, createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Children, createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View, type GestureResponderEvent, type HostInstance, type StyleProp, type TextInputInstance, type TextInputProps, type ViewStyle, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { feel } from '../device/feel';
 import { Icon } from './Icon';
 import type { IconName } from './icons';
+import { ShowCtx } from './show';
 import { T, textStyle, useSmall, useTheme, type Size, type Weight } from './theme';
 
 const WEB = Platform.OS === 'web';
@@ -402,8 +403,8 @@ export function Field({ label, style, big, onFocus, autoFocus, ...rest }: TextIn
   );
 }
 
-/** Opens and closes without the page jumping. Closed content isn't there at all. */
-export function Fold({ open, children }: { open: boolean; children: ReactNode }) {
+/** Opens and closes without the page jumping. Closed content isn't there at all. `top` is what it hangs from, and stays in sight with it. */
+export function Fold({ open, children, top }: { open: boolean; children: ReactNode; top?: RefObject<HostInstance | null> }) {
   const t = useTheme();
   const ms = t.motion.still ? 0 : t.motion.ms(170);
   const [shown, setShown] = useState(open);
@@ -438,6 +439,16 @@ export function Fold({ open, children }: { open: boolean; children: ReactNode })
   useEffect(() => {
     if (settled) h.set(-1);
   }, [settled, h]);
+  const show = useContext(ShowCtx);
+  const foot = useRef<HostInstance>(null);
+  /** Open from the start: nobody pressed anything, so nothing moves. */
+  const always = useRef(open);
+  useEffect(() => {
+    if (!settled) always.current = false;
+    if (always.current || !settled || !show) return undefined;
+    const id = setTimeout(() => foot.current && show(top?.current ?? foot.current, foot.current), 40);
+    return () => clearTimeout(id);
+  }, [settled, show, top]);
   const style = useAnimatedStyle(() => (h.get() === -1 ? { height: 'auto', overflow: 'visible' } : { height: h.get(), overflow: 'hidden' }));
   if (!shown && !open) return null;
   // While it opens, what's inside is out of the flow. On a phone anything in the flow of
@@ -445,7 +456,7 @@ export function Fold({ open, children }: { open: boolean; children: ReactNode })
   const body = settled ? null : open ? styles.foldLoose : { height: tall };
   return (
     <Animated.View style={style}>
-      <View onLayout={(e) => setTall(e.nativeEvent.layout.height)} style={body}>{children}</View>
+      <View ref={foot} onLayout={(e) => setTall(e.nativeEvent.layout.height)} style={body}>{children}</View>
     </Animated.View>
   );
 }

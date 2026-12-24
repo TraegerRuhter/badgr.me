@@ -1,5 +1,5 @@
-import { memo, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View, type HostInstance, type ScrollViewInstance } from 'react-native';
 import {
   DAY, appRules, blankTimer, isLive, matches, ownColor, sayClock, sayDuration, sayTimer, sayWhen, viewTimer, type SwipeAction, type Timer, type TimerView,
 } from '@alarmed/core';
@@ -11,6 +11,7 @@ import { feel } from '../device/feel';
 import { Badger } from '../ui/Badger';
 import { Icon } from '../ui/Icon';
 import { Fold, Key, Mark, Strip } from '../ui/kit';
+import { ShowCtx, useShow } from '../ui/show';
 import { EDGE, RAIL, Stripe, useColumns } from '../ui/Stripe';
 import { SwipeRow, type RowButton } from '../ui/SwipeRow';
 import { useToastRoom } from '../ui/Toast';
@@ -97,10 +98,11 @@ const TimerRow = memo(function TimerRow({ timer, expanded, onExpand }: { timer: 
   ];
   const main = hot ? 'Stop' : v.state === 'running' ? 'Pause' : v.state === 'waiting' ? 'Next' : over ? 'Again' : v.state === 'paused' ? 'Carry on' : 'Start';
   const plus = `+${sayDuration(rules.plusMs / 60_000)}`;
+  const top = useRef<HostInstance>(null);
   return (
     <>
       <SwipeRow act={act} buttons={buttons} only={['delete', 'edit', 'notes', 'pause', 'buttons', 'none']}>
-        <View style={[styles.row, { minHeight: t.row.min + 6, paddingLeft: EDGE }]}>
+        <View ref={top} style={[styles.row, { minHeight: t.row.min + 6, paddingLeft: EDGE }]}>
           <View style={[styles.time, { width: cols.time }]}>
             {days > 0 && <T size="time" weight="digits" numberOfLines={1}>{days}d</T>}
             <T size={days ? 'small' : clock.length > 6 ? 'head' : 'time'} weight="digits" numberOfLines={1} role="timer" aria-label={`${title}: ${clock}`} color={hot ? t.color.late : v.state === 'ready' || v.state === 'paused' ? t.color.quiet : t.color.text}>{clock}</T>
@@ -120,7 +122,7 @@ const TimerRow = memo(function TimerRow({ timer, expanded, onExpand }: { timer: 
         </View>
       </SwipeRow>
       {/* Outside, or a drag that just missed the hours in here would swipe it. */}
-      <Fold open={expanded}>
+      <Fold open={expanded} top={top}>
         <View style={[styles.under, { paddingLeft: EDGE + cols.time }]}>
           <Stripe />
           <View style={styles.drawer}>
@@ -152,6 +154,8 @@ export function Timers() {
   const cols = useColumns();
   const query = useUi((u) => u.query) ?? '';
   const [expanded, setExpanded] = useState<string | null>(null);
+  const list = useRef<ScrollViewInstance>(null);
+  const { frame, show, watch } = useShow(useCallback((y, animated) => list.current?.scrollTo({ y, animated }), []));
   const { quickTimers } = appRules(s);
   const now = useNow();
   const all = doc.timers.filter((x) => isLive(x) && matches(x, query, doc));
@@ -180,7 +184,7 @@ export function Timers() {
   return (
     <View style={styles.fill}>
       <Header tab="timers" />
-      <ScrollView contentContainerStyle={{ paddingBottom: 28 + room }} keyboardShouldPersistTaps="handled">
+      <View ref={frame} style={styles.fill}><ShowCtx value={show}><ScrollView ref={list} {...watch} contentContainerStyle={{ paddingBottom: 28 + room }} keyboardShouldPersistTaps="handled">
         {!query && (
           <Strip flush label="Start one now" cols={quickTimers.length > 6 ? Math.ceil(quickTimers.length / 2) : undefined}>
             {quickTimers.map((sec, i) => {
@@ -205,7 +209,7 @@ export function Timers() {
             {!query && <Key label="Build a queue" icon="queue" onPress={() => page.addTimer({ kind: 'queue' })} style={{ alignSelf: 'flex-start', marginTop: 8 }} />}
           </View>
         )}
-      </ScrollView>
+      </ScrollView></ShowCtx></View>
     </View>
   );
 }

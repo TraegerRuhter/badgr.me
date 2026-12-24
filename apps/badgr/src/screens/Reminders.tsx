@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, Pressable, StyleSheet, View, type HostInstance } from 'react-native';
 import { SEC, finished, remove, sections, type Mark as OnTape, type Reminder } from '@alarmed/core';
 import { done } from '../state/do';
 import { useNow } from '../state/clock';
@@ -8,6 +8,7 @@ import { act, goTab, page, toggleFold, useFolded, useUi } from '../state/ui';
 import { Badger } from '../ui/Badger';
 import { Icon } from '../ui/Icon';
 import { Key, Mark, Strip } from '../ui/kit';
+import { ShowCtx, useShow } from '../ui/show';
 import { EDGE, RAIL, Stripe, useColumns } from '../ui/Stripe';
 import { useToastRoom } from '../ui/Toast';
 import { T, useTheme } from '../ui/theme';
@@ -71,6 +72,7 @@ export function Reminders() {
     done([r.id]);
   }, [linger]);
 
+  const { frame, show: bring, watch } = useShow(useCallback((offset, animated) => list.current?.scrollToOffset({ offset, animated }), []));
   /** Touched on the tape: open it, wherever it is on the page. */
   const list = useRef<FlatList<Item>>(null);
   const show = useCallback((m: OnTape) => {
@@ -85,8 +87,9 @@ export function Reminders() {
   return (
     <View style={styles.fill}>
       <Header tab="reminders" onMark={show} />
-      <FlatList
+      <View ref={frame} style={styles.fill}><ShowCtx value={bring}><FlatList
         ref={list}
+        {...watch}
         // Not measured yet, that far down: go about there, and by then it is.
         onScrollToIndexFailed={(e) => {
           list.current?.scrollToOffset({ offset: e.averageItemLength * e.index, animated: false });
@@ -116,7 +119,7 @@ export function Reminders() {
         }
         ListEmptyComponent={<Empty query={query} done={showDone} />}
         ListFooterComponent={shown.length ? <Tail done={showDone} ids={showDone ? items.map((i) => i.id) : []} /> : undefined}
-      />
+      /></ShowCtx></View>
     </View>
   );
 }
@@ -124,11 +127,18 @@ export function Reminders() {
 function Head({ item }: { item: Extract<Item, { k: 'head' }> }) {
   const t = useTheme();
   const cols = useColumns();
+  const show = useContext(ShowCtx);
+  const top = useRef<HostInstance>(null);
+  const press = () => {
+    toggleFold(item.id.slice(2));
+    // What comes back is on the page a moment later. The first few of them will do.
+    if (item.shut) setTimeout(() => top.current && show?.(top.current, top.current, Math.min(3, item.count) * t.row.min), 80);
+  };
   return (
-    <View style={[styles.head, { paddingLeft: EDGE }]}>
+    <View ref={top} style={[styles.head, { paddingLeft: EDGE }]}>
       <View style={{ width: cols.time }} />
       <Stripe color={item.late ? t.color.late : undefined} />
-      <Pressable role="button" aria-expanded={!item.shut} aria-label={`${item.title}, ${item.count}`} onPress={() => toggleFold(item.id.slice(2))} style={styles.headText}>
+      <Pressable role="button" aria-expanded={!item.shut} aria-label={`${item.title}, ${item.count}`} onPress={press} style={styles.headText}>
         {item.color && <Mark color={item.color} style={styles.dot} />}
         <T size="head" weight="label" ink={item.late ? 'late' : 'text'} role="heading" aria-level={2} style={{ fontSize: t.type.head * t.labelScale * 1.12 }}>{item.title}</T>
         {item.shut && <T ink="quiet" weight="label">{item.count} hidden</T>}

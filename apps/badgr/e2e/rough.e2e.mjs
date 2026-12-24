@@ -251,7 +251,7 @@ const fake = () => {
 
 test('a page of notes does not stop the alarms being handed over', async ({ assert, onEnd }) => {
   const site = await serve();
-  const server = await home(8797, mkdtempSync(join(tmpdir(), 'badgr-home-')), { BADGR_ORIGINS: site.url.slice(0, -1) });
+  const server = await home(mkdtempSync(join(tmpdir(), 'badgr-home-')), { BADGR_ORIGINS: site.url.slice(0, -1) });
   const long = 'A very long recipe, step by step. '.repeat(400);
   const t = Date.now();
   const { page } = await start({ engine: 'chromium', now: t, onEnd, site, fakeClock: false, doc: { ...doc([row('a', 'Dinner', t + 2 * H, { notes: long }), row('b', 'Pills', t + 3 * H)]), settings: { values: { 'nag.on': false, 'sync.url': server.url, 'voice.notes': 'notes' }, at: {} } }, storage: null });
@@ -434,7 +434,7 @@ test('with the keyboard up, the box you are typing in is still in sight', async 
 
 test('added and put straight back in the pocket: the server has it all the same', async ({ assert, onEnd }) => {
   const site = await serve();
-  const server = await home(8798, mkdtempSync(join(tmpdir(), 'badgr-home-')), { BADGR_ORIGINS: site.url.slice(0, -1) });
+  const server = await home(mkdtempSync(join(tmpdir(), 'badgr-home-')), { BADGR_ORIGINS: site.url.slice(0, -1) });
   const d = { ...doc([row('a', 'Dinner', Date.now() + 5 * H)]), settings: { values: { 'nag.on': false, 'sync.url': server.url }, at: {} } };
   const { page } = await start({ engine: 'chromium', now: Date.now(), onEnd, site, fakeClock: false, doc: d });
   onEnd(server.stop);
@@ -461,7 +461,7 @@ test('added and put straight back in the pocket: the server has it all the same'
 
 test('added with no network: handed over the moment it is back', async ({ assert, onEnd }) => {
   const site = await serve();
-  const server = await home(8799, mkdtempSync(join(tmpdir(), 'badgr-home-')), { BADGR_ORIGINS: site.url.slice(0, -1) });
+  const server = await home(mkdtempSync(join(tmpdir(), 'badgr-home-')), { BADGR_ORIGINS: site.url.slice(0, -1) });
   const d = { ...doc([row('a', 'Dinner', Date.now() + 5 * H)]), settings: { values: { 'nag.on': false, 'sync.url': server.url }, at: {} } };
   const { page, ctx } = await start({ engine: 'chromium', now: Date.now(), onEnd, site, fakeClock: false, doc: d });
   onEnd(server.stop);
@@ -717,5 +717,45 @@ test('the line comes down from the middle of his face, on every page, whatever t
       assert.equal(off.every((n) => Math.abs(n) < 0.1), true, `${name} at ${viewport.width}, ${JSON.stringify(values)}: ${off} off`);
     }
     await end();
+  }
+});
+
+test('what you open near the foot of a page opens where you can see it', async ({ engine, assert, onEnd }) => {
+  const timer = (n) => ({ id: `t${n}`, title: `Timer ${n}`, createdAt: iso(now), updatedAt: iso(now), kind: 'down', seconds: 300 });
+  const { page } = await start({
+    engine, now, onEnd, device: { viewport: { width: 402, height: 714 } },
+    doc: doc([...Array.from({ length: 14 }, (_, i) => row(`r${i}`, `Thing ${i}`, now + (i + 1) * 10 * M)), ...Array.from({ length: 6 }, (_, i) => row(`d${i}`, `Later ${i}`, now + (i + 30) * D))], { timers: Array.from({ length: 12 }, (_, i) => timer(i)) }),
+  });
+  const box = (at) => at.evaluate((el) => { const b = el.getBoundingClientRect(); return { top: b.top, foot: b.bottom }; });
+  for (const [name, like] of [['Reminders', /^Thing \d+,/], ['Timers', /^Timer \d+,/]]) {
+    await tab(page, name);
+    await page.waitForTimeout(200);
+    const floor = (await box(page.getByTestId('add'))).top;
+    const low = await page.getByRole('button', { name: like }).evaluateAll((els, floor) => els.filter((el) => el.checkVisibility() && el.getBoundingClientRect().bottom < floor).pop().getAttribute('aria-label'), floor);
+    const it = page.getByRole('button', { name: low, exact: true });
+    await it.click();
+    const last = button(page, 'Delete', { exact: true });
+    await last.waitFor();
+    await until(`${name}: its last key is in sight`, async () => (await box(last)).foot <= floor);
+    await page.waitForTimeout(400);
+    assert.equal((await box(it)).top > 60, true, `${name}: and so is the thing itself`);
+    if (name === 'Reminders') {
+      await button(page, 'Edit', { exact: true }).click();
+      await arrived(page);
+      const sheet = page.getByRole('dialog');
+      const save = (await box(page.getByTestId('save'))).top;
+      const notes = page.getByTestId('notes-rule');
+      // Half behind the Save bar, where a thumb finds it.
+      await notes.evaluate((el, save) => {
+        let up = el;
+        while (!(up.scrollHeight > up.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(up).overflowY))) up = up.parentElement;
+        up.scrollTop += el.getBoundingClientRect().bottom - save + 6;
+      }, save);
+      await page.waitForTimeout(150);
+      await notes.click();
+      await until('the box for notes is above Save', async () => (await box(sheet.getByTestId('notes-box'))).foot <= save);
+      await page.getByTestId('close').click();
+      await page.waitForTimeout(400);
+    }
   }
 });
