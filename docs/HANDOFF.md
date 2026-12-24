@@ -60,7 +60,9 @@ pnpm --filter @alarmed/badgr build:web && pnpm --filter @alarmed/badgr e2e
 
 `e2e` takes `chromium` or `webkit`, then part of a test's name. The iPhone workflow builds the app,
 drives it in a simulator with `e2e/iphone.yaml`, then opens every drawer, panel and page with
-`e2e/iphone-tour.yaml`, and keeps the screenshots. Look at them. Anything new that opens gets a line in the tour.
+`e2e/iphone-tour.yaml`, and keeps the screenshots. Look at them. Anything new that opens gets a line in the tour. The other
+`e2e/iphone-*.yaml` go somewhere and back, bring something over from Reminders, sync with a home server, set a real alarm, and turn the
+phone's text size up.
 
 - `packages/core/src/year.test.ts` works out two years of repeats in nine time zones a second, slower way and compares.
 - `e2e/rough.e2e.mjs` is every bug that once got through: double taps, two tabs, Back, stale editors, junk in storage.
@@ -88,6 +90,13 @@ drives it in a simulator with `e2e/iphone.yaml`, then opens every drawer, panel 
 - An `<input>` is as wide as twenty letters unless it's told `minWidth: 0`. It pushed the button beside it off the screen.
 - Inside a box with no height, a browser gives things their own height and a phone gives them none. For a while nothing that folds
   open did so on the iPhone, with every browser test passing. `Fold` keeps its contents out of the flow until it's open.
+- iOS says each crossing of a place once, and a browser says nothing more about someone who stands still. So a report from iOS is always
+  believed (`crossings(…, once)`), the last position is looked at again every minute, and what was known about a place is forgotten when
+  nothing waits on it any more.
+- Text is never scaled by the phone itself (`allowFontScaling={false}`): `useTextScale` does it for the whole theme, so columns and keys grow too.
+- On its side, an iPhone hides about 59 points at each end. Pages, sheets, messages and the ringing screen each keep clear of `inset.left` and
+  `inset.right`; the coloured bars don't.
+- A real alarm (AlarmKit) sounds whether or not the app is open, so the app stays quiet for that one (`phoneRings`) and stops it when it's answered (`hushPhone`).
 - What the first picture shows (`public/index.html`) is drawn from what `device/first.web.ts` measured last time. Move the badger or the
   big button and they follow by themselves; give them a different shape and the script needs telling.
 - Something added and pocketed at once only rings if it was handed over before the page went to sleep. `handOver` in `state/watch.ts`
