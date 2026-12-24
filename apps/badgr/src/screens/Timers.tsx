@@ -17,15 +17,25 @@ import { useToastRoom } from '../ui/Toast';
 import { T, useTheme } from '../ui/theme';
 import { Header } from './Header';
 
-/** Only a row that is moving redraws, and only as often as its last digit changes. */
-function useLive(moving: boolean, tenths: boolean): number {
+/** Only a row that is moving redraws, only as its last digit changes, and only on the page you're looking at. */
+function useLive(timer: Timer, tenths: boolean): number {
   const [now, setNow] = useState(() => Date.now());
   const beat = useNow();
+  const seen = useUi((u) => u.tab === 'timers');
+  const moving = timer.run.startedAt !== null;
   useEffect(() => {
-    if (!moving) return undefined;
-    const id = setInterval(() => setNow(Date.now()), tenths ? 80 : 200);
-    return () => clearInterval(id);
-  }, [moving, tenths]);
+    if (!moving || !seen) return undefined;
+    let id: ReturnType<typeof setTimeout>;
+    const look = () => {
+      const at = Date.now();
+      setNow(at);
+      const part = viewTimer(timer, at).shownMs % 1000;
+      // A hair late rather than early: early, it would still be the old digit.
+      id = setTimeout(look, tenths ? 80 : (timer.kind === 'up' ? 1000 - part : part || 1000) + 6);
+    };
+    id = setTimeout(look, 0);
+    return () => clearTimeout(id);
+  }, [moving, tenths, seen, timer]);
   return Math.max(now, beat);
 }
 
@@ -55,7 +65,7 @@ const TimerRow = memo(function TimerRow({ timer, expanded, onExpand }: { timer: 
   const cols = useColumns();
   const rules = appRules(s);
   const moving = timer.run.startedAt !== null;
-  const now = useLive(moving, rules.tenths);
+  const now = useLive(timer, rules.tenths);
   const v = viewTimer(timer, now);
   const over = v.state === 'finished';
   const hot = over && timer.run.ackAt === null;
