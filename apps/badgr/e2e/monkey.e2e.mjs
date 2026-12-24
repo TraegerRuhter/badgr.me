@@ -95,7 +95,9 @@ async function play({ engine, assert, onEnd, seed, device }) {
       } else {
         did.push('reloads');
         await page.reload();
-        await page.waitForSelector('[role="tablist"],[role="navigation"],[role="alertdialog"]');
+        await page.waitForSelector('[role="tablist"],[role="navigation"],[role="alertdialog"]', { timeout: 15_000 }).catch(async (e) => {
+          throw new Error(`it never came back: ${await page.evaluate(() => JSON.stringify({ html: document.getElementById('root')?.outerHTML.slice(0, 600), at: Date(), fonts: [...document.fonts].map((f) => f.status).join(), kept: Object.keys(localStorage).join() }))} ${errors.join('; ')} step ${story()}`, { cause: e });
+        });
       }
       if (i % 5) continue;
       await page.waitForTimeout(120);

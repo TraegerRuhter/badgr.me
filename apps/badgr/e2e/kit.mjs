@@ -6,7 +6,7 @@ import { chromium, webkit } from 'playwright';
 import { seed, store } from '../scripts/shots-seed.mjs';
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wav': 'audio/wav', '.ttf': 'font/ttf', '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.css': 'text/css' };
-const DIST = new URL('../dist/', import.meta.url).pathname;
+const DIST = process.env.BADGR_DIST ?? new URL('../dist/', import.meta.url).pathname;
 
 /** `change` may hand back something else for a path, to play an older or a newer site. */
 export function serve(port = 0, change = (_file, body) => body) {

@@ -14,11 +14,12 @@ import { Icon } from './ui/Icon';
 import { Chips, IconKey, Key, Strip } from './ui/kit';
 import { EDGE, RAIL, useColumns } from './ui/Stripe';
 import { Toast } from './ui/Toast';
-import { T, useSmall, useTheme, useWide } from './ui/theme';
+import { T, useSmall, useTheme, useVast, useWide } from './ui/theme';
 import { Reminders } from './screens/Reminders';
 import { Places } from './screens/Places';
 import { Timers } from './screens/Timers';
 import { Settings } from './screens/Settings';
+import { Board } from './screens/Board';
 import { Overlays } from './overlays/Overlays';
 import { Ring } from './overlays/Ring';
 import { useLetters } from './ui/fonts';
@@ -41,6 +42,7 @@ export function Shell() {
   const t = useTheme();
   const s = useSettings();
   const wide = useWide();
+  const vast = useVast();
   const cols = useColumns();
   const width = Math.min(useWindowDimensions().width, 720);
   const inset = useSafeAreaInsets();
@@ -100,15 +102,13 @@ export function Shell() {
       <StatusBar style={t.color.dark ? 'light' : 'dark'} />
       <View style={[styles.fill, wide && styles.across]} aria-hidden={hideBehind || undefined}>
         {wide && (
-          <View role="navigation" aria-label="Pages" style={[styles.side, { borderRightColor: t.color.line, paddingTop: inset.top + 20 }]}>
+          <View role="navigation" style={[styles.side, { borderRightColor: t.color.line, paddingTop: inset.top + 20 }]}>
             <View style={styles.name}>{t.face && <Badger size={34} />}<T size="title" weight="label">badgr.me</T></View>
-            {TABS.map((x) => (
-              <SideKey key={x.id} tab={x} on={x.id === tab} />
-            ))}
+            <View role="tablist" aria-label="Pages">{TABS.map((x) => <SideKey key={x.id} tab={x} on={x.id === tab} />)}</View>
           </View>
         )}
         <View style={styles.fill}>
-          <View style={[styles.fill, wide && styles.column]}>
+          <View style={[styles.fill, wide && styles.column, vast && styles.mid]}>
             {pages}
             <View ref={bar} onLayout={(e) => setBarTall(e.nativeEvent.layout.height)} style={{ backgroundColor: t.color.ground }}>
               {picked ? <Bulk ids={picked} /> : addKey}
@@ -121,7 +121,7 @@ export function Shell() {
             <Toast bottom={barTall} />
           </View>
         </View>
-        {wide && covered && <View style={styles.right}><Overlays /></View>}
+        {wide && (covered || vast) && <View style={styles.right}>{covered ? <Overlays /> : <Board />}</View>}
       </View>
       {!wide && covered && <View style={StyleSheet.absoluteFill} pointerEvents="box-none"><Overlays /><ToastOver /></View>}
       {ringing && <Ring />}
@@ -214,7 +214,9 @@ const styles = StyleSheet.create({
   side: { width: 220, borderRightWidth: 1 },
   name: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 18, paddingBottom: 18 },
   sideKey: { justifyContent: 'flex-start', gap: 12, minHeight: 52, paddingHorizontal: 20 },
-  column: { width: '100%', maxWidth: 720, alignSelf: 'center' },
+  // Against the left, so that a panel opening beside it doesn't push it along.
+  column: { width: '100%', maxWidth: 720 },
+  mid: { alignSelf: 'center' },
   right: { width: 460 },
   add: { minHeight: 58, justifyContent: 'flex-start', gap: 0 },
   addText: { marginLeft: 2 },

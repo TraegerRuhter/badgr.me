@@ -80,6 +80,10 @@ export function useFlat(): boolean {
   const { width, height } = useWindowDimensions();
   return height < 480 && width > height;
 }
+/** Room for the panel whether or not anything is in it, so opening something never moves the list. */
+export function useVast(): boolean {
+  return useWindowDimensions().width >= 1400;
+}
 /** Room for a panel beside the list. */
 export function useWide(): boolean {
   return useWindowDimensions().width >= 1000;
