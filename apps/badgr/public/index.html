@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>badgr.me</title>
     <meta name="description" content="Reminders that don't let it go." />
-    <meta name="theme-color" content="#141517" />
+    <meta name="theme-color" content="#101113" />
     <meta name="color-scheme" content="dark light" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
@@ -16,9 +16,10 @@
     <meta name="apple-mobile-web-app-title" content="badgr.me" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <style>
-      html, body { height: 100%; margin: 0; background: #141517; color-scheme: dark; -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
+      html, body { height: 100%; margin: 0; background: #101113; color-scheme: dark; -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
       body { overflow: hidden; }
-      #root { display: flex; height: 100%; height: 100dvh; flex: 1; }
+      /* Clipped, not just hidden: a sheet still on its way up must not give the page somewhere to scroll to. */
+      #root { display: flex; height: 100%; height: 100dvh; flex: 1; overflow: hidden; overflow: clip; }
       /* Only for the keyboard: a tap or a click never draws a ring. */
       :focus { outline: none; }
       /* White inside black: it shows on every colour there is, and inside a table that clips. */

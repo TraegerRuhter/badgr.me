@@ -24,7 +24,7 @@ export class Crash extends Component<{ children: ReactNode }, { error: Error | n
   }
 }
 const styles = StyleSheet.create({
-  box: { flex: 1, backgroundColor: '#141517', padding: 28, justifyContent: 'center', gap: 12 },
+  box: { flex: 1, backgroundColor: '#101113', padding: 28, justifyContent: 'center', gap: 12 },
   big: { color: '#f4f2ea', fontSize: 26, fontWeight: '800' },
   text: { color: '#f4f2ea', fontSize: 16 },
   code: { color: '#a3a7ae', fontSize: 13 },

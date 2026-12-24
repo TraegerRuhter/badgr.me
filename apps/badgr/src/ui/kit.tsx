@@ -1,6 +1,6 @@
 /** The controls. Every one is at least 44 points to touch, says its name, and shows its value. */
-import { Children, createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, TextInput, View, type GestureResponderEvent, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
+import { Children, createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Platform, Pressable, StyleSheet, TextInput, View, type GestureResponderEvent, type StyleProp, type TextInputInstance, type TextInputProps, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { feel } from '../device/feel';
 import { Icon } from './Icon';
@@ -328,7 +328,14 @@ export function Chips<V extends string | number>({ label, options, value, onChan
 /** Keeps the field you're typing in above the keyboard: a sheet tells its fields how to call for help. */
 export const FocusCtx = createContext<((e: { target: unknown }) => void) | null>(null);
 
-export function Field({ label, style, big, onFocus, ...rest }: TextInputProps & { label: string; big?: boolean }) {
+export function Field({ label, style, big, onFocus, autoFocus, ...rest }: TextInputProps & { label: string; big?: boolean }) {
+  // A browser drags the whole page to whatever takes the focus, even something still sliding into place.
+  const box = useRef<TextInputInstance>(null);
+  useLayoutEffect(() => {
+    if (WEB && autoFocus) (box.current as unknown as HTMLElement | null)?.focus({ preventScroll: true });
+    // Only when it first appears.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // A long title wraps and pushes the rest down, instead of sliding off sideways. Phones do that by
   // themselves, and `numberOfLines` would stop them; a browser has to be told its height.
   const [tall, setTall] = useState(0);
@@ -337,6 +344,8 @@ export function Field({ label, style, big, onFocus, ...rest }: TextInputProps & 
   const [focus, setFocus] = useState(false);
   return (
     <TextInput
+      ref={box}
+      autoFocus={WEB ? undefined : autoFocus}
       aria-label={label}
       placeholderTextColor={t.color.quiet}
       selectionColor={t.color.accent}

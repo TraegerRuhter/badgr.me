@@ -15,7 +15,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const dist = join(root, 'dist');
 const base = (process.env.BADGR_BASE ?? '').replace(/\/$/, '');
 rmSync(dist, { recursive: true, force: true });
-execFileSync('npx', ['expo', 'export', '--platform', 'web', '--output-dir', 'dist', ...(process.argv.includes('--clear') ? ['--clear'] : [])], { cwd: root, stdio: 'inherit', env: { ...process.env, EXPO_NO_TELEMETRY: '1', BADGR_SITE: '1' } });
+execFileSync('npx', ['expo', 'export', '--platform', 'web', '--output-dir', 'dist', ...(process.argv.includes('--clear') ? ['--clear'] : [])], { cwd: root, stdio: 'inherit', env: { ...process.env, EXPO_NO_TELEMETRY: '1', BADGR_SITE: '1', EXPO_UNSTABLE_METRO_OPTIMIZE_GRAPH: '1', EXPO_UNSTABLE_TREE_SHAKING: '1' } });
 
 const walk = (dir) => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? walk(join(dir, f)) : [join(dir, f)]));
 const all = walk(dist).map((f) => relative(dist, f)).filter((f) => !['sw.js', 'metadata.json', 'index.html'].includes(f) && !f.endsWith('.map')).sort();
@@ -25,6 +25,10 @@ if (hidden.length) throw new Error(`Some hosts leave these out: ${hidden.join(',
 
 let html = readFileSync(join(dist, 'index.html'), 'utf8');
 html = html.replace(/(href|src)="\.\//g, `$1="${base}/`);
+// The letters every page starts with, asked for at once instead of after the code has been read.
+const first = all.filter((f) => /\/(Sofia|SofiaSemi|SofiaLabel|SofiaCondensed)\.[0-9a-f]+\.woff2$/.test(f));
+if (first.length !== 4) throw new Error(`Expected four typefaces to fetch first, found ${first.length}`);
+html = html.replace('</head>', `${first.map((f) => `  <link rel="preload" href="${base}/${f}" as="font" type="font/woff2" crossorigin />\n  `).join('')}</head>`);
 if (process.env.BADGR_EXTRA) html = html.replace('<div id="root">', () => `${readFileSync(process.env.BADGR_EXTRA, 'utf8').trim()}\n    <div id="root">`);
 writeFileSync(join(dist, 'index.html'), html);
 

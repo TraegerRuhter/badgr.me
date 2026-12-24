@@ -48,7 +48,7 @@ export function Categories({ onClose, under }: { onClose: () => void; under: boo
                 <View role="radiogroup" aria-label="Colour" style={styles.colors}>
                   {CATEGORY_COLORS.map((hex, i) => (
                     <Pressable key={hex} role="radio" aria-checked={hex === c.color} aria-label={NAMES[i]} onPress={() => save({ ...c, color: hex })} style={styles.color}>
-                      <View style={[styles.big, { backgroundColor: hex }]}>{hex === c.color && <Icon name="check" size={18} color="#141517" />}</View>
+                      <View style={[styles.big, { backgroundColor: hex }]}>{hex === c.color && <Icon name="check" size={18} color="#101113" />}</View>
                     </Pressable>
                   ))}
                 </View>

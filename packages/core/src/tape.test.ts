@@ -27,6 +27,13 @@ describe("the tape", () => {
     expect(marksIn(d, S(), NOW, NOW + 12 * HOUR).map((m) => [m.kind, (m.at - NOW) / MIN])).toEqual([["timer", 10], ["main", 60], ["main", 120], ["main", 180]]);
     expect(marksIn(d, S({ "alerts.paused": true }), NOW, NOW + 12 * HOUR)).toEqual([]);
   });
+  it("skips what's for another day, but not the warning before it", () => {
+    const far = rem(at(15, 9), { nag: off, headsUp: { ...rem(null).headsUp, on: true, amount: 1, unit: "days" } });
+    expect(marksIn(doc([rem(at(15, 9)), far]), S(), NOW, NOW + 12 * HOUR).map((m) => [m.kind, m.id])).toEqual([["heads", far.id]]);
+  });
+  it("leaves the badgrs off when asked", () => {
+    expect(marksIn(doc([rem(at(14, 9), { nag: nag(5, 3) })]), S(), NOW, NOW + 12 * HOUR, true).map((m) => m.kind)).toEqual(["main"]);
+  });
   it("one that never stops doesn't stop the page", () => {
     const d = doc(Array.from({ length: 300 }, () => rem(at(1, 7), { nag: nag(1, null) })));
     const t0 = Date.now();

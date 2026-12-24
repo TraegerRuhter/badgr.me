@@ -294,6 +294,27 @@ test('opens on whatever is left in its storage', async ({ engine, assert, onEnd 
   await until('mended', async () => (await get(page, 'a')).completedAt);
 });
 
+test('opening a sheet never moves the page behind it', async ({ engine, assert, onEnd }) => {
+  const { page } = await start({ engine, now, onEnd, fakeClock: false, doc: doc([row('a', 'Behind', now + D)]) });
+  // The title takes the focus while the sheet is still below the screen, and a browser goes to look at what has the focus.
+  const moved = await page.evaluate(async () => {
+    const tabs = document.querySelector('[role="tablist"]');
+    const at = tabs.getBoundingClientRect().top;
+    let most = 0;
+    let on = true;
+    const look = () => {
+      most = Math.max(most, scrollY, document.getElementById('root').scrollTop, Math.abs(tabs.getBoundingClientRect().top - at));
+      if (on) requestAnimationFrame(look);
+    };
+    document.querySelector('[data-testid="add"]').click();
+    look();
+    await new Promise((ok) => setTimeout(ok, 600));
+    on = false;
+    return { most, typing: document.activeElement?.getAttribute('aria-label') };
+  });
+  assert.deepEqual(moved, { most: 0, typing: 'Title' });
+});
+
 test('with the keyboard up, what you are writing gets the room', async ({ engine, assert, onEnd }) => {
   // 388 points is what Safari leaves on an iPhone 17 Pro, measured from a real one.
   // No robot has an iPhone's keyboard, so its effect is played, the ways different browsers have of telling:

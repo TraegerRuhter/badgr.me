@@ -1,4 +1,5 @@
 /** Time, to scale: what a strip of hours has on it. Drawn from the same rings that set the alarms. */
+import { fireTime } from "./actions";
 import { itemAlerts, quietEnd, type Alert } from "./engine";
 import type { Doc, Reminder, Timer } from "./model";
 import type { Settings } from "./settings";
@@ -17,6 +18,11 @@ const KIND: Record<Alert["kind"], Mark["kind"]> = { main: "main", round: "main",
 /** What one thing does in `[from, to]`. A badgr every minute for ever has to stop somewhere: `cap`. */
 export function marksOf(item: Reminder | Timer, s: Settings, from: number, to: number, cap = 240): Mark[] {
   const out: Mark[] = [];
+  // Most of a long list is for another day. Nothing comes before the first ring but a heads-up.
+  if ("dueAt" in item && !item.headsUp.on) {
+    const at = fireTime(item);
+    if (at === null || at > to) return out;
+  }
   for (const a of itemAlerts(item, s, from)) {
     if (a.at > to || out.length >= cap) break;
     out.push({ at: a.at, kind: KIND[a.kind], id: a.itemId, type: a.type });
@@ -24,9 +30,11 @@ export function marksOf(item: Reminder | Timer, s: Settings, from: number, to: n
   return out;
 }
 
-/** What everything does in `[from, to]`. */
-export const marksIn = (doc: Pick<Doc, "reminders" | "timers">, s: Settings, from: number, to: number): Mark[] =>
-  [...doc.reminders, ...doc.timers].flatMap((x) => marksOf(x, s, from, to)).sort((a, b) => a.at - b.at);
+/** What everything does in `[from, to]`. `once` is without the badgrs. */
+export function marksIn(doc: Pick<Doc, "reminders" | "timers">, s: Settings, from: number, to: number, once = false): Mark[] {
+  const rules: Settings = once ? { ...s, "alerts.remindersNag": false, "alerts.placesNag": false, "alerts.timersNag": false } : s;
+  return [...doc.reminders, ...doc.timers].flatMap((x) => marksOf(x, rules, from, to)).sort((a, b) => a.at - b.at);
+}
 
 /** The quiet stretches in `[from, to]`. */
 export function quietIn(s: Settings, from: number, to: number): { from: number; to: number }[] {

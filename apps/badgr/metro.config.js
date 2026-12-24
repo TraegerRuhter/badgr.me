@@ -18,4 +18,7 @@ config.resolver.nodeModulesPaths = [
 // Only for the published site: the phone app packs its files away where names don't matter.
 if (process.env.BADGR_SITE) config.transformer.assetPlugins = [...(config.transformer.assetPlugins ?? []), require.resolve("./scripts/plain-assets.cjs")];
 
+// The web's letters come packed. See scripts/fonts.py.
+config.resolver.assetExts = [...config.resolver.assetExts, "woff2"];
+
 module.exports = config;

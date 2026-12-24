@@ -12,7 +12,7 @@ module.exports = {
     icon: './assets/icon.png',
     userInterfaceStyle: 'automatic',
     orientation: 'default',
-    backgroundColor: '#141517',
+    backgroundColor: '#101113',
     web: { bundler: 'metro', output: 'single' },
     experiments: process.env.BADGR_BASE ? { baseUrl: process.env.BADGR_BASE.replace(/\/$/, '') } : {},
     ios: {
@@ -44,7 +44,7 @@ module.exports = {
         isIosBackgroundLocationEnabled: true,
       }],
       ['expo-calendar', { remindersPermission: 'badgr.me brings in what you add to Reminders, or tell Siri to.', calendarPermission: false }],
-      ['expo-splash-screen', { backgroundColor: '#141517', image: './assets/splash.png', imageWidth: 130 }],
+      ['expo-splash-screen', { backgroundColor: '#101113', image: './assets/splash.png', imageWidth: 130 }],
     ],
   },
 };

@@ -1,5 +1,5 @@
 /** Time, to scale. Along the top of the list the stripe is now; in an editor you drag the hours under a needle. */
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View, useWindowDimensions, type HostInstance } from 'react-native';
 import { GestureDetector, usePanGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { Easing, useAnimatedReaction, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -293,9 +293,10 @@ function Hours({ at, onChange, onLive, follow, id, past }: RulerProps) {
 
   const tiles = Array.from({ length: SPREAD * 2 + 1 }, (_, i) => (mid - SPREAD + i) * TILE);
   const doc = use((x) => x.doc);
-  const first = tiles[0];
+  // Worked out after the page has answered: it's a long list for some people, and only a hint.
+  const first = useDeferredValue(tiles[0]);
   const others = useMemo(
-    () => marksIn({ reminders: doc.reminders.filter((r) => r.id !== id), timers: doc.timers }, s, Math.max(now, first), first + TILE * (SPREAD * 2 + 1)).filter((m) => m.kind === 'main' || m.kind === 'timer'),
+    () => marksIn({ reminders: doc.reminders.filter((r) => r.id !== id), timers: doc.timers }, s, Math.max(now, first), first + TILE * (SPREAD * 2 + 1), true).filter((m) => m.kind === 'main' || m.kind === 'timer'),
     [doc.reminders, doc.timers, s, id, first, now],
   );
   const trail = useMemo(() => (follow ? follow(at) : []), [follow, at]);
