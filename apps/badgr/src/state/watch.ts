@@ -138,15 +138,17 @@ export const phoneRunsOut = (): number | null => runsOut;
 /** Hand the next alarms to the phone. Waits for a pause, so ten quick changes are one hand-over. */
 export function arm(wait = 350): void {
   if (armTimer) clearTimeout(armTimer);
-  armTimer = setTimeout(async () => {
-    armTimer = null;
-    armedAt = Date.now();
-    const { doc, s } = get();
-    void sweep((t) => stillStands(t, get().doc, Date.now())).catch(() => {});
-    runsOut = await armPhone(doc, s, freshLines()).catch(() => runsOut);
-    const watched = watchedPlaces(doc, s, null);
-    await watchRegions(watched, s).catch(() => {});
-  }, wait);
+  armTimer = setTimeout(() => void handOver(), wait);
+}
+async function handOver(): Promise<void> {
+  if (armTimer) clearTimeout(armTimer);
+  armTimer = null;
+  armedAt = Date.now();
+  const { doc, s } = get();
+  void sweep((t) => stillStands(t, get().doc, Date.now())).catch(() => {});
+  runsOut = await armPhone(doc, s, freshLines()).catch(() => runsOut);
+  const watched = watchedPlaces(doc, s, null);
+  await watchRegions(watched, s).catch(() => {});
 }
 
 function lookAt(a: Pick<Alert, 'itemId' | 'type'>): void {
@@ -257,6 +259,8 @@ export function startWatching(): void {
     } else {
       flush();
       saveSeen();
+      // Added, and straight back in the pocket. If that one isn't handed over now, nothing will ring it.
+      if (armTimer) void handOver();
     }
   });
 }

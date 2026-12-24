@@ -139,7 +139,8 @@ async function hand(doc: Doc, s: Settings, fresh: Record<string, FreshLine>): Pr
       return { at: p.at, data: data.length <= MOST ? data : await seal({ ...p, title: p.title.slice(0, 60), body: '' }) };
     }));
     const body = JSON.stringify({ sub: sub.toJSON(), alarms });
-    const r = await fetch(`${home.url}/push`, { method: 'PUT', headers: { ...home.headers, 'content-type': 'application/json' }, body, signal: AbortSignal.timeout(15_000) });
+    // Finished even if the page is shut on it, as long as it's small: browsers allow that for 64 KB at a time.
+    const r = await fetch(`${home.url}/push`, { method: 'PUT', headers: { ...home.headers, 'content-type': 'application/json' }, body, keepalive: body.length < 60_000, signal: AbortSignal.timeout(15_000) });
     if (!r.ok) throw new Error(String(r.status));
     last = { sign, at: Date.now() };
     fails = 0;

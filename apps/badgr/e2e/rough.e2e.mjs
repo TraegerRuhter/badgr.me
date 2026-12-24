@@ -241,6 +241,14 @@ test('everything erased is really gone from this device', async ({ engine, asser
   assert.ok(!left.includes('parole') && !left.includes('14 Elm'), 'some of it is still there');
 });
 
+/** The real push service isn't there in a test, so its part is played: everything on this side of it is real. */
+const fake = () => {
+  const keys = { p256dh: 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', auth: 'BTBZMqHH6r4Tts7J_aSIgg' };
+  const sub = { endpoint: 'https://fcm.googleapis.com/fcm/send/test', options: {}, toJSON: () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/test', keys }) };
+  const reg = { pushManager: { getSubscription: async () => sub, subscribe: async () => sub }, getNotifications: async () => [] };
+  Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { ready: Promise.resolve(reg), getRegistration: async () => reg, register: async () => reg, addEventListener: () => {}, controller: null } });
+};
+
 test('a page of notes does not stop the alarms being handed over', async ({ assert, onEnd }) => {
   const site = await serve();
   const server = await home(8797, mkdtempSync(join(tmpdir(), 'badgr-home-')), { BADGR_ORIGINS: site.url.slice(0, -1) });
@@ -249,13 +257,6 @@ test('a page of notes does not stop the alarms being handed over', async ({ asse
   const { page } = await start({ engine: 'chromium', now: t, onEnd, site, fakeClock: false, doc: { ...doc([row('a', 'Dinner', t + 2 * H, { notes: long }), row('b', 'Pills', t + 3 * H)]), settings: { values: { 'nag.on': false, 'sync.url': server.url, 'voice.notes': 'notes' }, at: {} } }, storage: null });
   onEnd(server.stop);
   onEnd(site.stop);
-  // The real push service isn't there in a test, so its part is played: everything on this side of it is real.
-  const fake = () => {
-    const keys = { p256dh: 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', auth: 'BTBZMqHH6r4Tts7J_aSIgg' };
-    const sub = { endpoint: 'https://fcm.googleapis.com/fcm/send/test', options: {}, toJSON: () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/test', keys }) };
-    const reg = { pushManager: { getSubscription: async () => sub, subscribe: async () => sub }, getNotifications: async () => [] };
-    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { ready: Promise.resolve(reg), getRegistration: async () => reg, register: async () => reg, addEventListener: () => {}, controller: null } });
-  };
   const ctx = page.context();
   await ctx.addInitScript(fake);
   await page.evaluate((d) => { localStorage.clear(); localStorage.setItem('seeded', '1'); localStorage.setItem('badgr.head', 'a'); localStorage.setItem('badgr.doc.a', d); }, JSON.stringify({ ...doc([row('a', 'Dinner', t + 2 * H, { notes: long }), row('b', 'Pills', t + 3 * H)]), settings: { values: { 'nag.on': false, 'sync.url': server.url, 'voice.notes': 'notes' }, at: {} } }));
@@ -430,3 +431,30 @@ test('with the keyboard up, the box you are typing in is still in sight', async 
   await inSight(name);
   assert.ok(true);
 });
+
+test('added and put straight back in the pocket: the server has it all the same', async ({ assert, onEnd }) => {
+  const site = await serve();
+  const server = await home(8798, mkdtempSync(join(tmpdir(), 'badgr-home-')), { BADGR_ORIGINS: site.url.slice(0, -1) });
+  const d = { ...doc([row('a', 'Dinner', Date.now() + 5 * H)]), settings: { values: { 'nag.on': false, 'sync.url': server.url }, at: {} } };
+  const { page } = await start({ engine: 'chromium', now: Date.now(), onEnd, site, fakeClock: false, doc: d });
+  onEnd(server.stop);
+  onEnd(site.stop);
+  await page.context().addInitScript(fake);
+  const put = () => page.waitForResponse((r) => r.url().endsWith('/push') && r.request().method() === 'PUT', { timeout: 8_000 });
+  const first = put();
+  await page.reload();
+  assert.equal((await (await first).request().postDataJSON()).alarms.length, 1);
+  await page.waitForTimeout(1_000);
+  await add(page);
+  await page.getByLabel('Title').fill('Oven in 20 min');
+  await page.waitForTimeout(300);
+  const second = put();
+  await page.evaluate(() => {
+    document.querySelector('[data-testid="save"]').click();
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+    // The phone stops the clock on a page nobody sees: whatever was put off for later never comes.
+    for (let i = setTimeout(() => {}, 0); i > 0; i--) clearTimeout(i);
+  });
+  assert.equal((await second).request().postDataJSON().alarms.length, 2);
+}, 'chromium');
