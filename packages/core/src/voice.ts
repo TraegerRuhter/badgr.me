@@ -119,6 +119,18 @@ export function alertText(a: Alert, doc: Pick<Doc, "reminders" | "timers" | "pla
   return { title, body: [where, ...said].filter(Boolean).join(" · ") || sayTime(a.at, s) };
 }
 
+const cut = (text: string, most: number): string => {
+  // eslint-disable-next-line no-control-regex
+  const t = text.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, " ").trim();
+  if (t.length <= most) return t;
+  // Never through the middle of an emoji, and between words when there's one nearby.
+  const short = t.slice(0, most - 1).replace(/[\ud800-\udbff]$/, "");
+  const gap = short.search(/\s\S*$/);
+  return `${(gap > most * 0.7 ? short.slice(0, gap) : short).trimEnd()}…`;
+};
+/** Short enough for a notification. A page of notes doesn't fit in one, and a push service refuses the lot. */
+export const brief = (t: AlertText): AlertText => ({ title: cut(t.title, 180), body: cut(t.body, 480) });
+
 /** Which sound an alert plays, or null for none. */
 export function alertMelody(a: Alert, doc: Pick<Doc, "reminders" | "timers">, s: Settings): string | null {
   const pickOne = (id: string) => (id === NO_MELODY ? null : id);

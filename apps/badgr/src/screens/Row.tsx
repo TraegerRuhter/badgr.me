@@ -107,6 +107,7 @@ export const Row = memo(function Row({ r, now, categories, expanded, onExpand, p
   ];
 
   const press = () => {
+    if (leaving) return undefined;
     if (picked !== null) return togglePick(r.id);
     if (finished) return edit(r.id);
     feel('tap');
@@ -138,7 +139,8 @@ export const Row = memo(function Row({ r, now, categories, expanded, onExpand, p
           aria-expanded={picked === null && !finished ? expanded : undefined}
           onPress={press}
           onLongPress={() => {
-            if (picked !== null) return;
+            // Only what the picker can work with: open ones with a time, not places and not what's finished.
+            if (picked !== null || finished || leaving || place) return;
             feel('tick');
             setUi({ picked: [r.id] });
           }}
@@ -162,6 +164,8 @@ export const Row = memo(function Row({ r, now, categories, expanded, onExpand, p
           role="checkbox"
           aria-label={picked !== null ? `Pick ${r.title}` : finished ? `Put ${r.title} back` : `Finish ${r.title}`}
           aria-checked={picked ?? (finished || !!leaving)}
+          // On its way out: a second tap here would finish the next one as well.
+          disabled={leaving}
           onPress={() => (picked !== null ? togglePick(r.id) : finished ? undone(r.id) : onDone(r))}
           style={styles.tick}
         >

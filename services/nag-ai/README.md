@@ -58,3 +58,4 @@ GROQ_API_KEY=gsk_... node services/nag-ai/dist/index.js
 | `GROQ_MODEL` | no | Defaults to `llama-3.1-8b-instant`; other free options include `llama-3.3-70b-versatile` and `gemma2-9b-it`. |
 | `PORT` | no | Defaults to `8787`. |
 | `NAG_AI_SHARED_SECRET` | no | If set, requests must send `Authorization: Bearer <secret>`. This is abuse-deterrence for a single-user app, not real auth — it doesn't protect the secret itself from extraction any better than the API key would be, it just keeps random internet traffic from burning your quota. |
+| `NAG_AI_ORIGINS` | no | Web pages that may call this from another address, separated by commas, like `https://badgr.example`. The phone app doesn't need it. |

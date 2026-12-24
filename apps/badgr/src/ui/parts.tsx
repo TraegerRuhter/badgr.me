@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import {
-  MELODIES, MELODY_GROUPS, NO_MELODY, isChecklist, melodyName, parseChecklist, parseTimer, sayDuration, soundPlan, step, toChecklist, toPlain, toggleItem, writeChecklist, type Num,
+  MELODIES, MELODY_GROUPS, NO_MELODY, addItems, isChecklist, melodyName, parseChecklist, parseTimer, sayDuration, soundPlan, step, toChecklist, toPlain, toggleItem, writeChecklist, type Num,
 } from '@alarmed/core';
 import { feel } from '../device/feel';
 import { play } from '../device/sound';
@@ -55,6 +55,7 @@ export function Minutes({ label, value, stops, min = 1, max, onChange }: { label
       onStep={to}
       atMin={value <= stops[0]}
       atMax={value >= stops[stops.length - 1]}
+      live
       typed={value % 60 === 0 ? `${value / 60}h` : String(value)}
       hint="1h30"
       onType={(x) => {
@@ -72,6 +73,7 @@ export function Count({ label, value, min = 1, max = 999, onChange, say }: { lab
       onStep={(d) => onChange(Math.min(max, Math.max(min, value + d)))}
       atMin={value <= min}
       atMax={value >= max}
+      live
       typed={String(value)}
       onType={(x) => {
         const v = Math.round(Number(x.replace(/[^\d.-]/g, '')));
@@ -114,14 +116,26 @@ export function MelodyPicker({ label, value, onChange, fallback, silent }: { lab
 }
 
 /** Notes, or a list to tick off. Switching keeps every word. */
-export function NotesBox({ value, onChange, mode, onMode, autoFocus }: { value: string; onChange: (v: string) => void; mode: 'plain' | 'checklist'; onMode: (m: 'plain' | 'checklist') => void; autoFocus?: boolean }) {
+export function NotesBox({ value, onChange, mode, onMode, onLoose, autoFocus }: {
+  value: string;
+  onChange: (v: string) => void;
+  mode: 'plain' | 'checklist';
+  onMode: (m: 'plain' | 'checklist') => void;
+  /** What's in the box for the next item. On a phone, pressing Save doesn't leave the box, so whoever saves has to know. */
+  onLoose: (text: string) => void;
+  autoFocus?: boolean;
+}) {
   const t = useTheme();
-  const [next, setNext] = useState('');
+  const [next, setText] = useState('');
+  const setNext = (text: string) => {
+    setText(text);
+    onLoose(text);
+  };
   const items = mode === 'checklist' ? parseChecklist(isChecklist(value) || !value.trim() ? value : toChecklist(value)) : [];
   const write = (list: { text: string; done: boolean }[]) => onChange(writeChecklist(list));
   const addItem = () => {
     if (!next.trim()) return;
-    write([...items, ...next.split('\n').filter((l) => l.trim()).map((text) => ({ text: text.trim(), done: false }))]);
+    onChange(addItems(value, next));
     setNext('');
   };
   return (
@@ -132,7 +146,8 @@ export function NotesBox({ value, onChange, mode, onMode, autoFocus }: { value: 
         options={[{ value: 'plain', label: 'Plain text', icon: 'note' }, { value: 'checklist', label: 'Checklist', icon: 'check' }]}
         onChange={(m) => {
           onMode(m);
-          onChange(m === 'checklist' ? toChecklist(value) : toPlain(value));
+          onChange(m === 'checklist' ? toChecklist(value) : toPlain(next.trim() ? addItems(value, next) : value));
+          if (next) setNext('');
         }}
       />
       {mode === 'plain' ? (

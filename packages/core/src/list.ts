@@ -179,7 +179,8 @@ export function glance(doc: Doc, s: Settings, now: number): Glance {
   let today = 0;
   let next: Glance["next"] = null;
   for (const r of doc.reminders) {
-    if (!isOpen(r)) continue;
+    // A paused one isn't late: you told it to wait. The number on the app's icon says the same.
+    if (!isOpen(r) || r.pausedAt) continue;
     const t = fireTime(r);
     if (t !== null && t <= now) late++;
     else if (t !== null && dayOf(t, s) === dayOf(now, s)) today++;

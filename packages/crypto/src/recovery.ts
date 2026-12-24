@@ -148,7 +148,16 @@ export function parseRecoveryCode(text: string): Uint8Array {
   return dataKey;
 }
 
-/** True if `text` could plausibly be a recovery code, for choosing an input mode. */
+/**
+ * True if `text` is a recovery code, or one with a slip in it, for a box that takes either that or a
+ * passphrase. A passphrase of many short words must not be taken for one, whatever its length.
+ */
 export function looksLikeRecoveryCode(text: string): boolean {
-  return text.toUpperCase().replace(/[\s\-–—_.]/g, "").length === BODY_CHARS + CHECK_CHARS;
+  try {
+    parseRecoveryCode(text);
+    return true;
+  } catch {
+    const clean = text.replace(/[\s\-–—_.]/g, "");
+    return Math.abs(clean.length - (BODY_CHARS + CHECK_CHARS)) <= 2 && /^[0-9a-z]+$/i.test(clean) && (clean.match(/\d/g)?.length ?? 0) >= 6;
+  }
 }

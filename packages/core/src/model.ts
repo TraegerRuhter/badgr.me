@@ -119,8 +119,10 @@ export interface Run {
   startedAt: number | null;
   /** Time already counted before `startedAt`. */
   bankedMs: number;
-  /** From the +1m button. Kept apart so Reset goes back to what you set. */
+  /** From the +1m button, all together. Kept apart so Reset goes back to what you set. */
   addedMs: number;
+  /** Which step or round each bit of that went to, counting every round's steps in one line. The rest is on the last. */
+  adds?: readonly (readonly [step: number, ms: number])[];
   /** Queue that waits for you: the step it may not pass. */
   gate: number | null;
   ackAt: number | null;
@@ -171,6 +173,11 @@ export interface Doc {
   categories: Category[];
   places: Place[];
   settings: SettingsBag;
+  /**
+   * What the trash has let go of: id, and when it was last touched. Without it, a device that was off
+   * for a month would hand everything you'd deleted straight back.
+   */
+  gone?: Record<string, Iso>;
 }
 
 export const COLLECTIONS = ["reminders", "timers", "categories", "places"] as const;

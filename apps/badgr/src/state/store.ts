@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from 'react';
 import {
   type Doc, type Key, type Settings, type Undo, appRules, applyUndo, change, cleanDoc, diff, emptyDoc, fromAlarmed, fromTasks, isAlarmed, iso, mergeDocs,
-  resolve, setTimeZone, tidy,
+  replaceDoc, resolve, setTimeZone, tidy,
 } from '@alarmed/core';
 import { kv, onOutside } from '../device/disk';
 
@@ -17,8 +17,7 @@ export interface State {
 const HEAD = 'badgr.head';
 const slot = (x: string) => `badgr.doc.${x}`;
 
-function readSlot(x: string): Doc | null {
-  const raw = kv.get(slot(x));
+function read(raw: string | null): Doc | null {
   if (!raw) return null;
   try {
     const v = JSON.parse(raw) as { v?: unknown };
@@ -32,7 +31,7 @@ function readSlot(x: string): Doc | null {
 function load(): Doc {
   const now = Date.now();
   const head = kv.get(HEAD) === 'b' ? 'b' : 'a';
-  const have = readSlot(head) ?? readSlot(head === 'a' ? 'b' : 'a');
+  const have = read(kv.get(slot(head))) ?? read(kv.get(slot(head === 'a' ? 'b' : 'a')));
   if (have) return have;
   return fromBefore(now) ?? emptyDoc(now);
 }
@@ -64,12 +63,26 @@ function settle(doc: Doc, patch: Partial<State> = {}): void {
 }
 
 let dirty = false;
+/** What this page last wrote or read. Anything else on the disk is another tab's doing. */
+let known: string | null = null;
 export function flush(): void {
   if (!dirty) return;
+  catchUp();
   dirty = false;
   const next = kv.get(HEAD) === 'a' ? 'b' : 'a';
-  const ok = kv.set(slot(next), JSON.stringify(state.doc)) && kv.set(HEAD, next);
+  const text = JSON.stringify(state.doc);
+  const ok = kv.set(slot(next), text) && kv.set(HEAD, next);
+  if (ok) known = text;
   if (ok === state.unsaved) settle(state.doc, { unsaved: !ok });
+}
+/** Take in what another tab wrote while this one was asleep, or in the very same moment. */
+function catchUp(): void {
+  if (known === null) return;
+  const raw = kv.get(slot(kv.get(HEAD) === 'b' ? 'b' : 'a'));
+  if (raw === null || raw === known) return;
+  known = raw;
+  const theirs = read(raw);
+  if (theirs) absorb(theirs, 'tab');
 }
 function save(): void {
   if (dirty) return;
@@ -77,15 +90,18 @@ function save(): void {
   queueMicrotask(flush);
 }
 
+// Nothing is tidied yet: what rang while badgr.me was closed has to be noticed before it's moved on.
 settle(load());
-settle(tidy(state!.doc, state!.s, Date.now()));
+known = kv.get(slot(kv.get(HEAD) === 'b' ? 'b' : 'a')) ?? '';
 if (kv.get(HEAD) === null) save();
 
-onOutside((key) => {
-  if (key !== HEAD) return;
-  const theirs = readSlot(kv.get(HEAD) === 'b' ? 'b' : 'a');
-  if (!theirs) return;
-  absorb(theirs, 'tab');
+// The copy itself, not just the note saying which is newest: two tabs writing at once leave that note the same.
+onOutside((key, value) => {
+  if (key === null) return catchUp();
+  if (key !== slot('a') && key !== slot('b')) return;
+  known = value;
+  const theirs = read(value);
+  if (theirs) absorb(theirs, 'tab');
 });
 
 export const get = (): State => state;
@@ -127,8 +143,14 @@ export function undo(id?: number): string | null {
   return u.label;
 }
 
-/** After erasing: nothing to go back to. */
-export const forgetUndos = (): void => settle(state.doc, { undos: [] });
+/** After erasing: nothing to go back to, and neither of the two copies still says what there was. */
+export function forgetPast(): void {
+  settle(state.doc, { undos: [] });
+  for (let i = 0; i < 2; i++) {
+    dirty = true;
+    flush();
+  }
+}
 
 /**
  * Changes that came from somewhere else. Another tab has already written its own to this disk, so
@@ -145,16 +167,7 @@ export function absorb(theirs: Doc, from: 'tab' | 'device'): boolean {
 
 /** Swap everything, as when restoring a backup. Rows the backup doesn't have go to the trash. */
 export function replaceAll(label: string, doc: Doc): number | null {
-  return commit(label, (cur, now) => {
-    let out = doc;
-    for (const where of ['reminders', 'timers', 'categories', 'places'] as const) {
-      const theirs = new Map((doc[where] as { id: string }[]).map((x) => [x.id, x]));
-      const rows = (cur[where] as { id: string; deletedAt: string | null }[]).filter((x) => !theirs.has(x.id)).map((x) => (x.deletedAt ? x : { ...x, deletedAt: iso(now), updatedAt: iso(now) }));
-      out = { ...out, [where]: [...(doc[where] as { updatedAt: string }[]).map((x) => ({ ...x, updatedAt: iso(now) })), ...rows] };
-    }
-    const keys = new Set([...Object.keys(cur.settings.values), ...Object.keys(doc.settings.values)]);
-    return { ...out, settings: { values: doc.settings.values, at: { ...cur.settings.at, ...Object.fromEntries([...keys].map((k) => [k, iso(now)])) } } };
-  });
+  return commit(label, (cur, now) => replaceDoc(cur, doc, now));
 }
 
 export function setting<K extends Key>(key: K, value: Settings[K]): void {

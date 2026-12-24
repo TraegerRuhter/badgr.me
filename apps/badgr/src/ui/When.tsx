@@ -17,7 +17,14 @@ export function MonthGrid({ value, onPick, min }: { value: number | null; onPick
   const s = useSettings();
   const now = useNow();
   const start = parts(value ?? now);
+  const month = start.y * 12 + start.mo;
   const [page, setPage] = useState({ y: start.y, m: start.mo });
+  // Picked somewhere else, like from the days below: turn to where it is now.
+  const [turned, setTurned] = useState(month);
+  if (value !== null && turned !== month) {
+    setTurned(month);
+    setPage({ y: start.y, m: start.mo });
+  }
   const week = Number(s['time.weekStart']);
   const grid = monthGrid(page.y, page.m, week);
   const go = (n: number) => {
@@ -94,7 +101,7 @@ export function TimePad({ value, onChange, label = 'Time' }: { value: number; on
 }
 
 /** The whole question of when: a big clock you can tap, four usual times, two weeks of days. */
-export function WhenPicker({ at, onChange }: { at: number | null; onChange: (at: number) => void }) {
+export function WhenPicker({ at, onChange, past = false }: { at: number | null; onChange: (at: number) => void; /** It's meant to be in the past, like the day you moved in. */ past?: boolean }) {
   const t = useTheme();
   const s = useSettings();
   const now = useNow();
@@ -103,12 +110,13 @@ export function WhenPicker({ at, onChange }: { at: number | null; onChange: (at:
   const c = clockParts(minuteOfDay(shown), s);
   const { quickTimes } = appRules(s);
   const today = dayNumber(now);
-  const gone = at !== null && at <= now;
-  const dayName = at === null ? 'No day yet' : dayNumber(at) === today ? 'Today' : dayNumber(at) === today + 1 ? 'Tomorrow' : DAY_NAMES[parts(at).dow];
+  const gone = !past && at !== null && at <= now;
+  const dayName = at === null ? 'No day yet' : dayNumber(at) === today ? 'Today' : dayNumber(at) === today + 1 ? 'Tomorrow' : dayNumber(at) === today - 1 ? 'Yesterday' : DAY_NAMES[parts(at).dow];
   /** A usual time that has already passed today means tomorrow. */
   const quick = (minute: number) => {
-    let to = atMinute(at ?? now, minute);
-    if (to <= now && dayNumber(to) === today) to = atMinute(addDays(now, 1), minute);
+    // On something left over from yesterday, "5 PM" is about today.
+    let to = atMinute(at === null || gone ? Math.max(now, at ?? now) : at, minute);
+    if (!past && to <= now && dayNumber(to) === today) to = atMinute(addDays(now, 1), minute);
     onChange(to);
   };
   return (

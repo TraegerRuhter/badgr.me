@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { add, PHONE, WIDE, button, home, saved, serve, start, tab, until } from './kit.mjs';
+import { add, arrived, PHONE, WIDE, button, home, saved, serve, start, tab, until } from './kit.mjs';
 
 const now = new Date('2026-12-14T19:05:00-08:00').getTime();
 const M = 60_000;
@@ -95,6 +95,7 @@ test('nudge, pause, copy, delete, and out of the trash again', async ({ engine, 
   await until('paused', async () => (await byTitle(page, 'Switch the laundry')).pausedAt);
   await button(page, 'Resume', { exact: true }).click();
   await button(page, 'Copy', { exact: true }).click();
+  await arrived(page);
   await page.getByLabel('Title').fill('Switch it again');
   await page.getByTestId('save').click();
   await until('copied', () => byTitle(page, 'Switch it again'));

@@ -10,9 +10,10 @@ export type Tab = 'reminders' | 'places' | 'timers' | 'settings';
 export const TABS: readonly Tab[] = ['reminders', 'places', 'timers', 'settings'];
 
 export type Overlay = { key: number } & (
-  | { kind: 'reminder'; draft: Reminder; isNew: boolean; start?: 'notes' | 'place' }
-  | { kind: 'timer'; draft: Timer; isNew: boolean }
-  | { kind: 'place'; draft: Place; isNew: boolean; then?: (id: string) => void }
+  /** `base` is the row as it was when editing began, when that isn't the draft itself. */
+  | { kind: 'reminder'; draft: Reminder; isNew: boolean; start?: 'notes' | 'place'; base?: Reminder }
+  | { kind: 'timer'; draft: Timer; isNew: boolean; base?: Timer }
+  | { kind: 'place'; draft: Place; isNew: boolean; base?: Place; then?: (id: string) => void }
   | { kind: 'notes'; id: string; of: 'reminders' | 'timers' }
   | { kind: Simple }
 );
@@ -78,10 +79,29 @@ export function close(which?: number): void {
   const next = which === undefined ? ui.overlays.slice(0, -1) : ui.overlays.filter((o) => o.key !== which);
   if (next.length === ui.overlays.length) return;
   setUi({ overlays: next });
-  pushed(next.length);
+  if (!goingBack) pushed(next.length);
 }
+/** Out of the way for something that just rang, but never at the price of something half written. */
+export function clearTheWay(): void {
+  const keep = ui.overlays.filter((o) => o.kind === 'reminder' || o.kind === 'timer' || o.kind === 'place');
+  if (keep.length === ui.overlays.length) return;
+  setUi({ overlays: keep });
+  pushed(keep.length);
+}
+
+const leavers = new Map<number, () => void>();
+/** How a sheet wants to be left: an editor offers your changes back, a second step goes to the first. */
+export function onLeave(which: number, f: () => void): () => void {
+  leavers.set(which, f);
+  return () => void leavers.delete(which);
+}
+let goingBack = false;
 onBack((depth) => {
-  if (ui.overlays.length > depth) setUi({ overlays: ui.overlays.slice(0, depth) });
+  goingBack = true;
+  for (const o of ui.overlays.slice(depth).reverse()) (leavers.get(o.key) ?? (() => close(o.key)))();
+  goingBack = false;
+  // It may have stayed, one step back.
+  pushed(ui.overlays.length);
 });
 
 /* -------------------------------------------------------------- messages */
@@ -118,6 +138,8 @@ export function addPlace(then?: (id: string) => void): void {
   open({ kind: 'place', isNew: true, then, draft: { ...stamp(Date.now()), id: uid(), name: '', address: '', lat: 0, lng: 0, radius: newPlaceRadius(store().s), unplaced: true } });
 }
 export function edit(id: string): void {
+  const top = ui.overlays[ui.overlays.length - 1];
+  if (top && (top.kind === 'reminder' || top.kind === 'timer') && !top.isNew && top.draft.id === id) return;
   const { doc } = store();
   const r = doc.reminders.find((x) => x.id === id && isLive(x));
   if (r) return open({ kind: 'reminder', isNew: false, draft: r });

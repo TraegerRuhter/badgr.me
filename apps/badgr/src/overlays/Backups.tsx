@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { isLive, sayWhen, shareable, type Doc } from '@alarmed/core';
+import { fileDay, isLive, sayWhen, shareable, type Doc } from '@alarmed/core';
 import { giveFile, takeFile } from '../device/files';
 import { useNow } from '../state/clock';
 import { backUp, backups, dropBackup, parseBackup, readCopy, restore } from '../state/backups';
@@ -31,7 +31,7 @@ export function Backups({ onClose, under }: { onClose: () => void; under: boolea
     say('Backup restored. How it was before is in Backups too.', { action: id === null ? undefined : { label: 'Undo', run: () => undoNow(id) } });
   };
   const out = async () => {
-    const day = new Date().toISOString().slice(0, 10);
+    const day = fileDay(Date.now());
     // Passwords and addresses belong to this device. They don't go in a file you might send someone.
     const how = await giveFile(`badgr.me-${day}.json`, JSON.stringify(shareable(get().doc, true), null, 1), 'application/json');
     if (how === 'saved') say('Saved to your downloads.');

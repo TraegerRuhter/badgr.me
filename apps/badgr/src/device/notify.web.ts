@@ -1,6 +1,6 @@
 /** Notifications in the browser: shown by the page when it's open, pushed by the home server when it isn't. */
-import { type Alert, type Doc, type FreshLine, type Settings, snoozeMinutes, sayDuration } from '@alarmed/core';
-import { armPush, pushStatus } from './push.web';
+import { type Alert, type Doc, type FreshLine, type Settings, brief, snoozeMinutes, sayDuration } from '@alarmed/core';
+import { armPush, pushOverdue, pushStatus } from './push.web';
 
 export type Permission = 'yes' | 'no' | 'ask' | 'never';
 export interface Tap {
@@ -31,13 +31,23 @@ export async function armPhone(doc: Doc, s: Settings, fresh: Record<string, Fres
 }
 export const heldByPhone = async (): Promise<number | null> => null;
 
-export async function showNow(a: Alert, text: { title: string; body: string }, s: Settings): Promise<void> {
+/** Clear away the ones that no longer say anything true. */
+export async function sweep(stands: (t: Tap) => boolean): Promise<void> {
+  const reg = await navigator.serviceWorker?.getRegistration();
+  for (const n of (await reg?.getNotifications?.()) ?? []) {
+    const t = n.data as Tap | null;
+    if (typeof t?.itemId === 'string' && !stands(t)) n.close();
+  }
+}
+
+export async function showNow(a: Alert, words: { title: string; body: string }, s: Settings): Promise<void> {
   // If the server is pushing this one, a second copy from here would be nagging of the wrong kind.
   if (pushed || document.visibilityState === 'visible' || (await permission()) !== 'yes') return;
   const reg = await navigator.serviceWorker?.getRegistration();
   if (!reg) return;
   const r = latest?.reminders.find((x) => x.id === a.itemId);
   const data: Tap = { action: 'open', type: a.type, itemId: a.itemId, due: a.due, nag: a.nag, level: a.level };
+  const text = brief(words);
   await reg.showNotification(text.title, {
     body: text.body,
     tag: a.itemId || 'badgr',
@@ -74,3 +84,5 @@ export function onAlertTap(f: (t: Tap) => void): void {
   }
 }
 export const pushState = pushStatus;
+/** The server didn't take them last time, and it's time to ask again. */
+export const armOverdue = pushOverdue;

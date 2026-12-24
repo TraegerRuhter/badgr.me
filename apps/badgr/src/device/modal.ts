@@ -4,6 +4,8 @@ import { Keyboard, type HostInstance } from 'react-native';
 /** VoiceOver is kept inside by `aria-modal`. */
 export const useModal = (_ref: RefObject<HostInstance | null>, _active: boolean, _onEscape: () => void): void => {};
 
+export const refocus = (_ref: RefObject<HostInstance | null>): void => {};
+
 export function useKeyboard(): number {
   const [h, setH] = useState(0);
   useEffect(() => {

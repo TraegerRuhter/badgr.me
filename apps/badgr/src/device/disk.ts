@@ -23,6 +23,13 @@ export const kv = {
       /* nothing to remove */
     }
   },
+  keys(): string[] {
+    try {
+      return Storage.getAllKeysSync();
+    } catch {
+      return [];
+    }
+  },
 };
 
 export const big = {
@@ -31,5 +38,6 @@ export const big = {
   del: async (key: string): Promise<void> => void (await Storage.removeItem(key)),
 };
 
-export const onOutside = (_f: (key: string) => void): (() => void) => () => {};
+export const onOutside = (_f: (key: string | null, value: string | null) => void): void => {};
+export const isKept = async (): Promise<boolean | null> => true;
 export const keepForever = async (): Promise<boolean | null> => true;

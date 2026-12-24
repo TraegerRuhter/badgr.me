@@ -95,11 +95,20 @@ function encodeKdfParams(kdf: KdfParams, into: Uint8Array, at: number): void {
 
 function decodeKdfParams(suite: number, bytes: Uint8Array, at: number): KdfParams {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  // These come from outside, before anything has been authenticated. A header asking for
+  // terabytes would take the app down with it, so nothing far beyond what we write is tried.
+  const sane = (ok: boolean) => {
+    if (!ok) throw new Error("This envelope asks for more work than any real one does");
+  };
   if (suite === SUITE_ARGON2ID) {
-    return { suite: SUITE_ARGON2ID, m: view.getUint32(at, false), t: bytes[at + 4], p: bytes[at + 5] };
+    const [m, t, p] = [view.getUint32(at, false), bytes[at + 4], bytes[at + 5]];
+    sane(m <= 256 * 1024 && t >= 1 && t <= 32 && p >= 1 && p <= 16);
+    return { suite: SUITE_ARGON2ID, m, t, p };
   }
   if (suite === SUITE_SCRYPT) {
-    return { suite: SUITE_SCRYPT, logN: bytes[at], r: bytes[at + 1], p: bytes[at + 2] };
+    const [logN, r, p] = [bytes[at], bytes[at + 1], bytes[at + 2]];
+    sane(logN >= 1 && logN <= 18 && r >= 1 && r <= 16 && p >= 1 && p <= 16);
+    return { suite: SUITE_SCRYPT, logN, r, p };
   }
   throw new Error(`Unsupported cipher suite ${suite}`);
 }

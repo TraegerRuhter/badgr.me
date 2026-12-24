@@ -1,6 +1,6 @@
 /** The phone's own alarm system (AlarmKit, iOS 26 and later): rings with the ringer off and through Focus. */
 import { requireOptionalNativeModule } from 'expo';
-import { alertMelody, alertText, phoneSound, type Alert, type Doc, type FreshLine, type Settings } from '@alarmed/core';
+import { alertMelody, alertText, brief, phoneSound, type Alert, type Doc, type FreshLine, type Settings } from '@alarmed/core';
 
 interface Native {
   state(): 'yes' | 'no' | 'ask' | 'never';
@@ -18,7 +18,7 @@ export async function armReal(alerts: Alert[], doc: Doc, s: Settings, fresh: Rec
   try {
     return new Set(await native.arm(alerts.map((a) => {
       const tune = alertMelody(a, doc, s);
-      return { key: a.key, at: a.at, title: alertText(a, doc, s, fresh).title, sound: (tune && phoneSound(tune, s)) || null };
+      return { key: a.key, at: a.at, title: brief(alertText(a, doc, s, fresh)).title, sound: (tune && phoneSound(tune, s)) || null };
     })));
   } catch {
     return new Set();

@@ -5,7 +5,7 @@ import {
   type Place, type Reminder, type Run, type SettingsBag, type Stamped, type Step, type Timer, emptyDoc, isLive, uid,
 } from "./model";
 import { KEYS, REGISTRY, same, salvage, type Settings } from "./settings";
-import { DAY, iso, ms } from "./time";
+import { DAY, iso, ms, stampAfter } from "./time";
 
 /* ----------------------------------------------------------- cleaning */
 
@@ -107,13 +107,16 @@ export function cleanTimer(value: unknown, now: string): Timer | null {
   const base = stamped(t, now);
   if (!base) return null;
   const u = obj(t.run);
-  const when = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null);
+  // Up to the year 2286. Anything past what a date can hold would throw wherever it was shown.
+  const when = (v: unknown) => (typeof v === "number" && v > 0 && v < 1e13 ? v : null);
+  const adds = (Array.isArray(u.adds) ? u.adds : []).filter((x): x is [number, number] => Array.isArray(x) && x.length === 2 && x.every(Number.isFinite)).slice(0, 1_000);
   const run: Run = {
     startedAt: when(u.startedAt),
     bankedMs: between(u.bankedMs, 0, 1e13, 0),
     addedMs: between(u.addedMs, -1e12, 1e12, 0),
     gate: typeof u.gate === "number" ? whole(u.gate, 0, 1e6, 0) : null,
     ackAt: when(u.ackAt),
+    ...(adds.length ? { adds: adds.map(([step, n]) => [whole(step, 0, 1e6, 0), between(n, -1e12, 1e12, 0)] as const) } : {}),
   };
   const steps: Step[] = (Array.isArray(t.steps) ? t.steps : []).slice(0, 500).map((x) => {
     const q = obj(x);
@@ -174,17 +177,29 @@ function unique<T extends Stamped>(rows: unknown, clean: (v: unknown, now: strin
   return [...seen.values()];
 }
 
+/** Two years. A device that has been in a drawer longer than that can have its say. */
+const FORGET = 730 * DAY;
+function cleanGone(value: unknown, now: number): Record<string, string> {
+  return Object.fromEntries(Object.entries(obj(value)).map(([id, t]) => [id, date(t)]).filter((x): x is [string, string] => x[1] !== null && now - (ms(x[1]) as number) < FORGET));
+}
+/** Whether the trash has already let go of this, and nobody has touched it since. */
+const isGone = (x: Stamped, gone: Record<string, string> | undefined): boolean => !!gone && gone[x.id] !== undefined && gone[x.id] >= x.updatedAt;
+
 /** Turns anything into a document that every screen can draw. Keeps all it can, never throws. */
 export function cleanDoc(value: unknown, now: number): Doc {
   const d = obj(value);
   const t = iso(now);
+  const gone = cleanGone(d.gone, now);
+  const some = Object.keys(gone).length > 0;
+  const live = <T extends Stamped>(rows: T[]): T[] => (some ? rows.filter((x) => !isGone(x, gone)) : rows);
   return {
     v: 2,
-    reminders: unique(d.reminders, cleanReminder, t),
-    timers: unique(d.timers, cleanTimer, t),
-    categories: Array.isArray(d.categories) ? unique(d.categories, cleanCategory, t) : emptyDoc(now).categories,
-    places: unique(d.places, cleanPlace, t),
+    reminders: live(unique(d.reminders, cleanReminder, t)),
+    timers: live(unique(d.timers, cleanTimer, t)),
+    categories: Array.isArray(d.categories) ? live(unique(d.categories, cleanCategory, t)) : emptyDoc(now).categories,
+    places: live(unique(d.places, cleanPlace, t)),
     settings: cleanSettings(d.settings),
+    ...(some ? { gone } : {}),
   };
 }
 
@@ -198,8 +213,7 @@ type RowOf<C extends Collection> = Doc[C][number];
 export function put<C extends Collection>(doc: Doc, where: C, row: RowOf<C>, now: number): Doc {
   const list = doc[where] as Stamped[];
   const i = list.findIndex((x) => x.id === row.id);
-  const before = i < 0 ? 0 : (ms(list[i].updatedAt) ?? 0);
-  const next = { ...row, updatedAt: iso(Math.max(now, before + 1)) };
+  const next = { ...row, updatedAt: stampAfter(now, i < 0 ? doc.gone?.[row.id] : list[i].updatedAt) };
   return { ...doc, [where]: i < 0 ? [...list, next] : list.map((x, j) => (j === i ? next : x)) };
 }
 
@@ -242,19 +256,66 @@ export function applyUndo(doc: Doc, u: Undo, now: number): Doc {
     for (const { key, before } of u.settings) {
       if (before === undefined) delete values[key];
       else values[key] = before;
-      at[key] = iso(now);
+      at[key] = stampAfter(now, at[key]);
     }
     out = { ...out, settings: { values, at } };
   }
   return out;
 }
 
+/** When it rings and how far it's got. Changed together or not at all: half of one and half of the other is no time anyone chose. */
+const TIMES: readonly string[] = ["dueAt", "anchorAt", "slotAt", "snoozedUntil", "rounds", "roundBase", "roundIndex"];
+const COURSE: readonly string[] = ["kind", "seconds", "since", "steps", "loops", "handsFree", "run"];
+
+/**
+ * What someone changed in an editor, on top of whatever happened to the row while it was open. It may
+ * have rung and been finished, or been ticked off on another device; saving a new title mustn't undo that.
+ */
+export function rebase<T extends Reminder | Timer>(from: T, mine: T, current: T | undefined): T {
+  if (!current || current === from) return mine;
+  const [f, m] = [from, mine] as unknown as [Raw, Raw];
+  const out: Raw = { ...current };
+  const changed = (k: string) => !same(f[k], m[k]);
+  const group = "dueAt" in mine ? TIMES : COURSE;
+  const moved = group.some(changed);
+  for (const k of new Set([...Object.keys(f), ...Object.keys(m)])) {
+    if (group.includes(k) ? moved : changed(k)) out[k] = m[k];
+  }
+  // A new time for something that has been finished since means it isn't finished.
+  if (moved && "completedAt" in m) out.completedAt = m.completedAt;
+  return { ...out, deletedAt: null, updatedAt: current.updatedAt } as unknown as T;
+}
+
+/** Swap everything for a backup. What it doesn't have goes to the trash, and all of it counts as changed now. */
+export function replaceDoc(cur: Doc, next: Doc, now: number): Doc {
+  const out: Doc = { ...next };
+  const gone = { ...next.gone, ...cur.gone };
+  for (const where of COLLECTIONS) {
+    const mine = new Map((cur[where] as Stamped[]).map((x) => [x.id, x]));
+    const theirs = next[where] as Stamped[];
+    const back = theirs.map((x) => ({ ...x, updatedAt: stampAfter(now, mine.get(x.id)?.updatedAt ?? gone[x.id]) }));
+    const has = new Set(theirs.map((x) => x.id));
+    const rest = [...mine.values()].filter((x) => !has.has(x.id)).map((x) => (x.deletedAt ? x : { ...x, deletedAt: iso(now), updatedAt: stampAfter(now, x.updatedAt) }));
+    (out as unknown as Record<string, unknown>)[where] = [...back, ...rest];
+  }
+  // What's only about this device, like where its home server is, stays as it is here.
+  const local = (k: string) => k in REGISTRY && "local" in REGISTRY[k as keyof typeof REGISTRY];
+  const values = {
+    ...Object.fromEntries(Object.entries(next.settings.values).filter(([k]) => !local(k) || !(k in cur.settings.at || k in cur.settings.values))),
+    ...Object.fromEntries(Object.entries(cur.settings.values).filter(([k]) => local(k))),
+  };
+  const at = { ...cur.settings.at };
+  for (const k of new Set([...Object.keys(cur.settings.values), ...Object.keys(values)])) if (!same(values[k], cur.settings.values[k])) at[k] = stampAfter(now, at[k]);
+  return { ...out, settings: { values, at }, ...(Object.keys(gone).length ? { gone } : {}) };
+}
+
 /** Things that happen by themselves: auto-finishing, emptying the trash, clearing old done ones. */
 export function tidy(doc: Doc, s: Settings, now: number): Doc {
   let out = doc;
   for (const r of doc.reminders) {
-    const next = catchUp(r, now, s);
-    if (next !== r) out = put(out, "reminders", next, now);
+    const { row, at } = catchUp(r, now, s);
+    // Stamped with when it rang, not when we noticed: something you changed on another device since then still wins.
+    if (row !== r) out = put(out, "reminders", row, at);
   }
   const keepDone = s["keep.done"];
   if (keepDone > 0) {
@@ -263,11 +324,11 @@ export function tidy(doc: Doc, s: Settings, now: number): Doc {
     }
   }
   const cutoff = now - s["keep.trash"] * DAY;
+  const old = (x: Stamped) => x.deletedAt !== null && (ms(x.deletedAt) ?? now) < cutoff;
   for (const where of COLLECTIONS) {
     const list = out[where] as Stamped[];
-    if (list.some((x) => x.deletedAt && (ms(x.deletedAt) ?? now) < cutoff)) {
-      out = { ...out, [where]: list.filter((x) => !(x.deletedAt && (ms(x.deletedAt) ?? now) < cutoff)) };
-    }
+    const rid = list.filter(old);
+    if (rid.length) out = { ...out, [where]: list.filter((x) => !old(x)), gone: { ...out.gone, ...Object.fromEntries(rid.map((x) => [x.id, x.updatedAt])) } };
   }
   return out;
 }
@@ -297,10 +358,15 @@ function newer(a: Stamped, b: Stamped): boolean {
 /** Same answer whichever way round, and merging twice changes nothing. */
 export function mergeDocs(a: Doc, b: Doc): Doc {
   const out: Doc = { ...a };
+  const news = Object.entries(b.gone ?? {}).filter(([id, t]) => !((a.gone?.[id] ?? "") >= t));
+  if (news.length) out.gone = { ...a.gone, ...Object.fromEntries(news) };
+  const { gone } = out;
   for (const where of COLLECTIONS) {
     const rows = new Map((a[where] as Stamped[]).map((x) => [x.id, x]));
     let changed = false;
+    if (news.length) for (const x of a[where] as Stamped[]) if (isGone(x, gone)) changed = rows.delete(x.id);
     for (const x of b[where] as Stamped[]) {
+      if (isGone(x, gone)) continue;
       const mine = rows.get(x.id);
       if (!mine || (mine !== x && newer(x, mine))) {
         rows.set(x.id, x);
@@ -323,7 +389,7 @@ export function mergeDocs(a: Doc, b: Doc): Doc {
     }
   }
   if (changed) out.settings = { values, at };
-  return changed || COLLECTIONS.some((w) => out[w] !== a[w]) ? out : a;
+  return changed || news.length || COLLECTIONS.some((w) => out[w] !== a[w]) ? out : a;
 }
 
 /** What leaves this device: everything but the settings that are only about it. */

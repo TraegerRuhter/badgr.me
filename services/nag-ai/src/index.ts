@@ -18,6 +18,7 @@ const server = createServer({
   llmClient,
   model: process.env.GROQ_MODEL ?? DEFAULT_MODEL,
   sharedSecret: process.env.NAG_AI_SHARED_SECRET ?? null,
+  origins: (process.env.NAG_AI_ORIGINS ?? "").split(",").map((x) => x.trim()).filter(Boolean),
 });
 
 server.on("error", (err) => {

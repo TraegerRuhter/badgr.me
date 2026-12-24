@@ -1,13 +1,17 @@
 /** Something open over the page: a sheet on a phone, a panel beside the list on anything wide. */
-import { useEffect, useRef, type ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type HostInstance } from 'react-native';
+import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type HostInstance, type ScrollViewInstance } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
-import { useKeyboard, useModal } from '../device/modal';
+import { refocus, useKeyboard, useModal } from '../device/modal';
+import { onLeave } from '../state/ui';
 import { IconKey } from './kit';
 import { T, useTheme, useWide } from './theme';
+
+/** Which open thing this is, so the browser's Back leaves it the way its own × does. */
+export const OverlayKey = createContext<number | null>(null);
 
 export interface SheetProps {
   title: string;
@@ -30,6 +34,12 @@ export function Sheet({ title, onClose, children, footer, extra, short, under, b
   const { height } = useWindowDimensions();
   const keyboard = useKeyboard();
   const box = useRef<HostInstance>(null);
+  const me = useContext(OverlayKey);
+  const leave = useRef(onClose);
+  useEffect(() => {
+    leave.current = onClose;
+  });
+  useEffect(() => (me === null ? undefined : onLeave(me, () => leave.current())), [me]);
   const y = useSharedValue(1);
   const ms = t.motion.ms(240);
   useEffect(() => {
@@ -46,12 +56,21 @@ export function Sheet({ title, onClose, children, footer, extra, short, under, b
     onDeactivate: (e) => {
       'worklet';
       if (e.translationY > 120 || e.velocityY > 900) scheduleOnRN(onClose);
-      else y.set(withTiming(0, { duration: 160 }));
+      // Closing may only mean "one step back", and then the sheet belongs where it was.
+      y.set(withTiming(0, { duration: 160 }));
     },
   });
   const slide = useAnimatedStyle(() => ({ transform: [{ translateY: y.get() * height }] }));
   const dim = useAnimatedStyle(() => ({ opacity: 1 - y.get() }));
   useModal(box, !under, onClose);
+  const page = useRef<ScrollViewInstance>(null);
+  const first = useRef(title);
+  useEffect(() => {
+    if (first.current === title) return;
+    first.current = title;
+    page.current?.scrollTo({ y: 0, animated: false });
+    refocus(box);
+  }, [title]);
 
   const head = (
     <View style={[styles.head, { borderBottomColor: t.color.line }]}>
@@ -65,6 +84,7 @@ export function Sheet({ title, onClose, children, footer, extra, short, under, b
     <>
       {wide || Platform.OS === 'web' ? <GestureDetector gesture={drag} touchAction="pan-x"><View>{head}</View></GestureDetector> : <GestureDetector gesture={drag}><View>{head}</View></GestureDetector>}
       <ScrollView
+        ref={page}
         style={short ? styles.shrink : styles.fill}
         contentContainerStyle={[styles.body, { paddingBottom: footer ? 20 : 28 + inset.bottom }]}
         keyboardShouldPersistTaps="handled"

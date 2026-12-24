@@ -1,5 +1,5 @@
 import type { SettingsBag } from "../model";
-import { isTimeZone } from "../time";
+import { isTimeZone, ms, stampAfter } from "../time";
 import type { Clock, Def, Depth, Lines, Melody, Num, Numbers, Pick, Text, Toggle, Zone } from "./kinds";
 import { KEYS, REGISTRY, type Key, type Registry } from "./registry";
 import { isMelody } from "../melodies";
@@ -85,7 +85,7 @@ export function change<K extends Key>(bag: SettingsBag, key: K, value: Settings[
   const values = { ...bag.values };
   if (same(clean, REGISTRY[key].default)) delete values[key];
   else values[key] = clean;
-  return { values, at: { ...bag.at, [key]: at } };
+  return { values, at: { ...bag.at, [key]: stampAfter(ms(at) ?? 0, bag.at[key]) } };
 }
 
 export const isChanged = (bag: SettingsBag, key: Key): boolean => key in bag.values;

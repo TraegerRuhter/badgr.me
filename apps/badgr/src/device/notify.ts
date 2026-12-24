@@ -3,7 +3,7 @@ import * as Notifications from 'expo-notifications';
 import { IosAuthorizationStatus } from 'expo-notifications';
 import { AppState, Linking } from 'react-native';
 import {
-  type Alert, type Doc, type FreshLine, type Settings, IOS_LIMIT, alertMelody, alertText, createCoalescedRunner, phoneAlert, phoneSound, planAlerts, sayDuration, snoozeMinutes, words,
+  type Alert, type Doc, type FreshLine, type Settings, IOS_LIMIT, alertMelody, alertText, brief, createCoalescedRunner, phoneAlert, phoneSound, planAlerts, sayDuration, snoozeMinutes, words,
 } from '@alarmed/core';
 import { kv } from './disk';
 import { armReal } from './realAlarm';
@@ -61,7 +61,7 @@ async function categoryFor(a: Alert, doc: Doc, s: Settings): Promise<string | un
 }
 
 async function content(a: Alert, doc: Doc, s: Settings, fresh: Record<string, FreshLine>, rung = false): Promise<Notifications.NotificationContentInput> {
-  const text = alertText(a, doc, s, fresh);
+  const text = brief(alertText(a, doc, s, fresh));
   const how = phoneAlert(a, s);
   const tune = alertMelody(a, doc, s);
   return {
@@ -131,6 +131,14 @@ export async function showNow(a: Alert, _text: { title: string; body: string }, 
   await Notifications.scheduleNotificationAsync({ identifier: a.key, content: await content(a, want.doc, s, want.fresh), trigger: null });
 }
 
+/** Clear away the ones that no longer say anything true. iOS keeps every nag until someone does. */
+export async function sweep(stands: (t: Tap) => boolean): Promise<void> {
+  for (const n of await Notifications.getPresentedNotificationsAsync()) {
+    const t = n.request.content.data as Partial<Tap> | null;
+    if (typeof t?.itemId === 'string' && !stands(t as Tap)) await Notifications.dismissNotificationAsync(n.request.identifier);
+  }
+}
+
 export async function setBadge(n: number): Promise<void> {
   await Notifications.setBadgeCountAsync(n).catch(() => false);
 }
@@ -151,4 +159,5 @@ export function onAlertTap(f: (t: Tap) => void): void {
   Notifications.addNotificationResponseReceivedListener(take);
   take(Notifications.getLastNotificationResponse());
 }
+export const armOverdue = (_now: number): boolean => false;
 export const pushState = async (): Promise<'on' | 'off' | 'install' | 'unsupported' | 'noserver'> => 'unsupported';

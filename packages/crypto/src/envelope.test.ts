@@ -7,7 +7,7 @@ import {
   seal,
   unlockVault,
 } from "./envelope";
-import { DEFAULT_KDF, HEADER_BYTES, OFF, PAD_BLOCK, SUITE_ARGON2ID } from "./suite";
+import { DEFAULT_KDF, HEADER_BYTES, OFF, PAD_BLOCK, SUITE_ARGON2ID, SUITE_SCRYPT } from "./suite";
 import { fakeRandom, makeTask, TEST_KDF } from "./testing";
 
 const PASS = "correct horse battery staple";
@@ -168,5 +168,15 @@ describe("rollback support (I4)", () => {
 describe("production parameters", () => {
   it("defaults to Argon2id at OWASP's minimum, and says so loudly if changed", () => {
     expect(DEFAULT_KDF).toEqual({ suite: SUITE_ARGON2ID, m: 19456, t: 2, p: 1 });
+  });
+});
+
+describe("a header from somewhere unfriendly", () => {
+  it("can't make a phone spend terabytes finding out the passphrase is wrong", () => {
+    const blob = new Uint8Array(200);
+    blob.set([0x42, 0x44, 0x47, 0x52, 1, SUITE_ARGON2ID, 0xff, 0xff, 0xff, 0xff, 2, 1]);
+    expect(() => decodeHeader(blob)).toThrow("more work");
+    blob.set([SUITE_SCRYPT, 40, 8, 1], 5);
+    expect(() => decodeHeader(blob)).toThrow("more work");
   });
 });

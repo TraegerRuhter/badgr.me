@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { canStart, isLive, iso, melodyName, ms, notesMode, ownColor, parseTimer, put, sayClock, sayDuration, sayTimer, startNotes, startOfDay, tidyTitle, uid, viewTimer, words, type Step, type Timer } from '@alarmed/core';
+import { addItems, canStart, isLive, iso, melodyName, ms, notesMode, ownColor, parseTimer, put, rebase, sayClock, sayDuration, sayTimer, startNotes, startOfDay, tidyTitle, uid, viewTimer, words, type Step, type Timer } from '@alarmed/core';
 import { copyTimer, drop, runNow } from '../state/do';
 import { useNow } from '../state/clock';
 import { askMay } from '../state/may';
@@ -54,7 +54,7 @@ export function DigitPad({ seconds, onChange }: { seconds: number; onChange: (s:
   );
 }
 
-export function TimerEditor({ draft: from, isNew, onClose, under }: { draft: Timer; isNew: boolean; onClose: () => void; under: boolean }) {
+export function TimerEditor({ draft: from, base = from, isNew, onClose, under }: { draft: Timer; base?: Timer; isNew: boolean; onClose: () => void; under: boolean }) {
   const t = useTheme();
   const s = useSettings();
   const now = useNow();
@@ -65,35 +65,40 @@ export function TimerEditor({ draft: from, isNew, onClose, under }: { draft: Tim
   const [part, setPart] = useState<string | null>(null);
   const [step, setStep] = useState<string | null>(null);
   const [mode, setMode] = useState(notesMode(from.notes, s));
+  /** Typed in the box for the next item, but not added yet. */
+  const [loose, setLoose] = useState('');
   const cats = use((d) => d.doc.categories).filter((c) => isLive(c) && c.scope === 'timer');
   const set = (p: Partial<Timer>) => setX((o) => ({ ...o, ...p }));
   const toggle = (p: string) => () => setPart(part === p ? null : p);
   const read = byHand || !s['add.parse'] || x.kind !== 'down' ? null : parseTimer(text);
   const seconds = read?.seconds ?? x.seconds;
   const title = tidyTitle(read ? read.title : text, s);
-  const running = x.run.startedAt !== null && viewTimer(x, now).state !== 'finished';
+  /** As it is this minute. It may have been started or stopped since this was opened. */
+  const live = use((d) => d.doc.timers.find((y) => y.id === from.id)) ?? x;
+  const running = live.run.startedAt !== null && viewTimer(live, now).state !== 'finished';
 
   const steps = (f: (l: Step[]) => Step[]) => setX((o) => ({ ...o, steps: f(o.steps) }));
   const build = (): Timer => {
-    const same = from.kind === x.kind && from.seconds === seconds && from.loops === x.loops && from.handsFree === x.handsFree && from.since === x.since && JSON.stringify(from.steps) === JSON.stringify(x.steps);
+    const same = base.kind === x.kind && base.seconds === seconds && base.loops === x.loops && base.handsFree === x.handsFree && base.since === x.since && JSON.stringify(base.steps) === JSON.stringify(x.steps);
+    const notes = loose.trim() ? addItems(x.notes, loose) : x.notes;
     // Changing how long it is while it runs would make nonsense of where it's got to, so it goes back to the start.
-    return { ...x, title, seconds, notes: mode === 'checklist' && x.notes.trim() ? startNotes(x.notes, { ...s, 'add.checklist': 'checklist' }) : x.notes, run: same || isNew ? x.run : { startedAt: null, bankedMs: 0, addedMs: 0, gate: null, ackAt: null } };
+    return { ...x, title, seconds, notes: mode === 'checklist' && notes.trim() ? startNotes(notes, { ...s, 'add.checklist': 'checklist' }) : notes, run: same || isNew ? x.run : { startedAt: null, bankedMs: 0, addedMs: 0, gate: null, ackAt: null } };
   };
   const final = build();
   const ok = canStart(final);
   const save = () => {
-    act(isNew ? `${title || sayTimer(final, s)} added` : `${title || 'Timer'} saved`, (d, n) => put(d, 'timers', final, n));
+    act(isNew ? `${title || sayTimer(final, s)} added` : `${title || 'Timer'} saved`, (d, n) => put(d, 'timers', rebase(base, final, d.timers.find((y) => y.id === final.id)), n));
     onClose();
   };
   const go = () => {
-    runNow(final);
+    runNow(final, base);
     onClose();
     void askMay();
   };
   const leave = () => {
-    const changed = !isNew || text.trim() || x.steps.length ? JSON.stringify(final) !== JSON.stringify(from) : false;
+    const changed = !isNew || text.trim() || x.steps.length ? JSON.stringify(final) !== JSON.stringify(base) : false;
     onClose();
-    if (changed) say(isNew ? 'Thrown away.' : 'Changes thrown away.', { action: { label: 'Bring it back', run: () => open({ kind: 'timer', isNew, draft: final }) } });
+    if (changed) say(isNew ? 'Thrown away.' : 'Changes thrown away.', { action: { label: 'Bring it back', run: () => open({ kind: 'timer', isNew, base, draft: final }) } });
   };
   return (
     <Sheet
@@ -117,7 +122,7 @@ export function TimerEditor({ draft: from, isNew, onClose, under }: { draft: Tim
         {x.kind === 'up' && (
           <>
             <Line label="Start from a date" help="Days since you quit, moved in, last watered it."><Switch label="Start from a date" value={x.since !== null} onChange={(on) => set({ since: on ? iso(startOfDay(now)) : null })} /></Line>
-            {x.since !== null && <WhenPicker at={ms(x.since)} onChange={(at) => set({ since: iso(Math.min(at, Date.now())) })} />}
+            {x.since !== null && <WhenPicker past at={ms(x.since)} onChange={(at) => set({ since: iso(Math.min(at, Date.now())) })} />}
           </>
         )}
 
@@ -160,12 +165,12 @@ export function TimerEditor({ draft: from, isNew, onClose, under }: { draft: Tim
           <Key label="Edit categories" icon="pencil" tone="plain" size="small" onPress={() => open({ kind: 'categories' })} style={{ alignSelf: 'flex-start', marginLeft: -12 }} />
         </Rule>
         <Rule label="Notes" value={x.notes.trim() ? x.notes.replace(/- \[[ x]\] /g, '').split('\n').filter(Boolean).join(', ') : 'None'} open={part === 'notes'} onToggle={toggle('notes')}>
-          <NotesBox value={x.notes} onChange={(notes) => set({ notes })} mode={mode} onMode={setMode} />
+          <NotesBox value={x.notes} onChange={(notes) => set({ notes })} mode={mode} onMode={setMode} onLoose={setLoose} />
         </Rule>
       </View>
       {!isNew && (
         <View style={[styles.step, { marginTop: 18 }]}>
-          <Key label="Copy" icon="copy" onPress={() => { onClose(); copyTimer(x.id); }} style={{ flex: 1 }} />
+          <Key label="Copy" icon="copy" onPress={() => { onClose(); copyTimer(final); }} style={{ flex: 1 }} />
           <Key label="Delete" icon="trash" tone="late" onPress={() => { drop('timers', [x.id]); onClose(); }} style={{ flex: 1, backgroundColor: t.color.key }} />
         </View>
       )}

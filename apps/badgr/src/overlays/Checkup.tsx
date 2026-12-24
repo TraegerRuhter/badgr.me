@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { DAY, REGISTRY, SEC, glance, iso, isLive, newReminder, put, sayThen } from '@alarmed/core';
 import { heldByPhone, openPhoneSettings, pushState } from '../device/notify';
 import { askWhere, wherePermission, type WherePermission } from '../device/position';
-import { keepForever } from '../device/disk';
+import { isKept, keepForever } from '../device/disk';
 import { canHear, wakeSound } from '../device/sound';
 import { askRealAlarms, hasRealAlarms } from '../device/realAlarm';
 import { useNow } from '../state/clock';
@@ -46,7 +46,7 @@ export function Checkup({ onClose, under }: { onClose: () => void; under: boolea
     setWhere(await wherePermission());
     setPush(await pushState());
     setHeld(await heldByPhone());
-    setKept(await keepForever());
+    setKept(await isKept());
   }, []);
   useEffect(() => {
     clearTest();
@@ -99,7 +99,7 @@ export function Checkup({ onClose, under }: { onClose: () => void; under: boolea
     });
   }
   if (lost.length) list.push({ id: 'pin', ok: false, title: `${lost.length === 1 ? `${lost[0].name} has` : `${lost.length} places have`} no pin`, text: 'They came in with a name but no spot on the map, so they can’t ring.', fix: { label: 'Put it in', run: () => open({ kind: 'place', draft: lost[0], isNew: false }) } });
-  if (kept === false) list.push({ id: 'keep', ok: null, title: 'The browser might clear this out', text: 'If it runs low on space, or you don’t visit for a while. Installing badgr.me, or syncing, prevents that.' });
+  if (kept === false) list.push({ id: 'keep', ok: null, title: 'The browser might clear this out', text: 'If it runs low on space, or you don’t visit for a while. Installing badgr.me, or syncing, prevents that.', fix: { label: 'Ask it not to', run: () => void keepForever().then((ok) => { say(ok ? 'It promised.' : 'It wouldn’t promise. Install badgr.me, or sync.'); void look(); }) } });
   if (sync.vault) list.push({ id: 'sync', ok: sync.trouble === null, title: sync.trouble ? 'Sync is stuck' : 'Sync is working', text: sync.trouble ?? (sync.lastAt ? `Last at ${sayThen(sync.lastAt, now, s)}.` : 'About to go.'), fix: sync.trouble ? { label: 'Look', run: () => open({ kind: 'sync' }) } : undefined });
 
   const bad = list.filter((x) => x.ok === false).length;

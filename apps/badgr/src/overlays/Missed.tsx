@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { clockParts, isOpen, minuteOfDay, sayAway, sayDay } from '@alarmed/core';
+import { type Alert, clockParts, isWaiting, minuteOfDay, sayAway, sayDay } from '@alarmed/core';
 import { useNow } from '../state/clock';
 import { done } from '../state/do';
 import { use, useSettings } from '../state/store';
@@ -21,7 +21,9 @@ export function Missed({ onClose, under }: { onClose: () => void; under: boolean
     onClose();
     setUi({ missed: [] });
   };
-  const open = missed.filter((a) => doc.reminders.some((r) => r.id === a.itemId && isOpen(r)));
+  // Still waiting on you, not just still on the list: a daily one that's been done is there again for tomorrow.
+  const waits = (a: Alert) => a.type === 'reminder' && isWaiting(a, doc, Math.max(now, a.at));
+  const open = missed.filter(waits);
   return (
     <Sheet title="While you were away" onClose={end} under={under} short footer={<>
       {open.length > 1 && <Key label="All done" icon="check" onPress={() => { done(open.map((a) => a.itemId)); end(); }} style={{ flex: 1 }} />}
@@ -31,7 +33,7 @@ export function Missed({ onClose, under }: { onClose: () => void; under: boolean
         {missed.map((a) => {
           const r = doc.reminders.find((x) => x.id === a.itemId);
           const c = clockParts(minuteOfDay(a.at), s);
-          const still = r ? isOpen(r) : false;
+          const still = waits(a);
           const name = (r ?? doc.timers.find((x) => x.id === a.itemId))?.title || (a.type === 'timer' ? 'Timer' : 'Something you deleted');
           return (
             <View key={a.key} style={{ flexDirection: 'row', minHeight: 56, alignItems: 'center' }}>

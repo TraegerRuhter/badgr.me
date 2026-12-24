@@ -139,7 +139,7 @@ export function useHold(act: () => void): { onPressIn: () => void; onPressOut: (
 }
 
 /** − value +. Hold to repeat; tap the value to type one. */
-export function Stepper({ label, value, onStep, atMin, atMax, typed, onType, hint, wide }: {
+export function Stepper({ label, value, onStep, atMin, atMax, typed, onType, live, hint, wide }: {
   label: string;
   value: string;
   onStep: (dir: 1 | -1) => void;
@@ -148,6 +148,8 @@ export function Stepper({ label, value, onStep, atMin, atMax, typed, onType, hin
   /** What to put in the box when the value is tapped. Absent = can't be typed. */
   typed?: string;
   onType?: (text: string) => void;
+  /** Counts as you type. In an editor on a phone, pressing Save doesn't leave the box first. */
+  live?: boolean;
   hint?: string;
   wide?: boolean;
 }) {
@@ -156,7 +158,7 @@ export function Stepper({ label, value, onStep, atMin, atMax, typed, onType, hin
   const less = useHold(() => !atMin && onStep(-1));
   const more = useHold(() => !atMax && onStep(1));
   const finish = () => {
-    if (text !== null && text.trim() && text !== typed) onType?.(text);
+    if (text !== null && text.trim() && (live || text !== typed)) onType?.(text);
     setText(null);
   };
   return (
@@ -169,7 +171,10 @@ export function Stepper({ label, value, onStep, atMin, atMax, typed, onType, hin
           autoFocus
           selectTextOnFocus
           value={text}
-          onChangeText={setText}
+          onChangeText={(x) => {
+            setText(x);
+            if (live && x.trim()) onType?.(x);
+          }}
           onBlur={finish}
           onSubmitEditing={finish}
           keyboardType="numbers-and-punctuation"
@@ -336,7 +341,7 @@ export function Fold({ open, children }: { open: boolean; children: ReactNode })
   useEffect(() => {
     if (!open || !tall || !ms || h.get() === -1) return;
     h.set(withTiming(tall, { duration: ms }));
-    const id = setTimeout(() => (h.set(-1), ms + 40));
+    const id = setTimeout(() => h.set(-1), ms + 40);
     return () => clearTimeout(id);
   }, [open, tall, ms, h]);
   const style = useAnimatedStyle(() => (h.get() === -1 ? { height: 'auto', overflow: 'visible' } : { height: h.get(), overflow: 'hidden' }));

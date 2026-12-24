@@ -19,7 +19,7 @@ export function SnoozeGrid({ r, onPick, columns = 3 }: { r: Reminder; onPick: (a
         const usual = c.name === 'usual';
         return (
           <View key={c.id} style={{ width: `${100 / columns}%`, padding: 3 }}>
-            <Key label={`${name} ${when}, snooze`} onPress={() => onPick(c.at, usual)} on={usual ? true : undefined} role="button" style={styles.key}>
+            <Key label={`${name} ${when}, snooze`} onPress={() => onPick(snoozeChoices(r, Date.now(), s).find((x) => x.id === c.id)?.at ?? c.at, usual)} on={usual ? true : undefined} role="button" style={styles.key}>
               <T weight="strong" numberOfLines={1} color={usual ? t.color.ground : undefined}>{name}</T>
               <T size="small" numberOfLines={1} color={usual ? t.color.ground : t.color.quiet}>{when}</T>
             </Key>

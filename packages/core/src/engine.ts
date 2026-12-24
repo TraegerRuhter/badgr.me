@@ -9,8 +9,8 @@ import { finish, fireTime, isAuto } from "./actions";
 import type { Doc, Nag, Reminder, Timer } from "./model";
 import { isLive, isOpen } from "./model";
 import type { Settings } from "./settings";
-import { DAY, HOUR, MIN, SEC, addDays, atMinute, minuteOfDay, ms } from "./time";
-import { timerEvents } from "./timers";
+import { DAY, HOUR, MIN, SEC, addDays, atMinute, endOfDay, minuteOfDay, ms } from "./time";
+import { timerEvents, viewTimer } from "./timers";
 
 export type AlertKind = "heads" | "main" | "round" | "nag" | "place" | "timer" | "timerNag" | "step" | "refill";
 
@@ -106,20 +106,38 @@ export function headsUpAt(r: Reminder): number | null {
   return due - amount * LEAD[unit];
 }
 
-/** The occurrences ahead: the one in hand, then whatever would ring without anyone touching it. */
-function* occurrences(r: Reminder, s: Settings): Generator<Reminder> {
+/** No two rings of a series are ever further apart than this. */
+function stride(r: Reminder): number {
+  const n = Math.max(1, r.repeat.every);
+  const step = { none: Infinity, hour: n * HOUR, day: n * DAY, week: n * 7 * DAY, month: (n * 31 + 7) * DAY, year: n * 366 * DAY }[r.repeat.unit];
+  const run = !r.rounds.on || r.rounds.end === "day" ? 0 : r.rounds.end === "duration" ? r.rounds.durationMin * MIN : r.rounds.count * r.rounds.everyMin * MIN;
+  return step + run + 2 * DAY;
+}
+
+/**
+ * The occurrences ahead: the one in hand, then whatever would ring without anyone touching it.
+ * One that has been ignored for months goes straight to the last ring or two before `from`,
+ * instead of stepping through every one of them each time anybody asks.
+ */
+function* occurrences(r: Reminder, s: Settings, from: number): Generator<Reminder> {
   let cur = r;
-  for (let i = 0; i < 2_000; i++) {
+  let ahead = 0;
+  const { end, endDate } = r.repeat;
+  const jumps = r.repeat.unit !== "none" && r.repeat.from === "schedule" && end !== "count";
+  const near = jumps ? Math.min(from, end === "date" && endDate ? endOfDay(ms(endDate) ?? 0) : Infinity) - stride(r) : -Infinity;
+  const skipping: Settings = { ...s, "repeat.late": "skip", "repeat.lateRounds": "skip" };
+  for (let i = 0; i < 60_000; i++) {
     yield cur;
     if (cur.place || cur.repeat.end === "now" && !cur.rounds.on) return;
     const at = fireTime(cur);
-    if (at === null) return;
+    if (at === null || (at >= from && ++ahead > 2_000)) return;
     // "After I finish" can't be known in advance.
     if (!isAuto(cur)) {
       if (cur.rounds.on && cur.rounds.mode === "after") return;
       if (cur.repeat.unit !== "none" && cur.repeat.from === "done" && !cur.rounds.on) return;
     }
-    let next = finish(cur, at, s, true);
+    const far = at < near ? finish(cur, near, skipping) : null;
+    let next = far && !far.completedAt ? far : finish(cur, at, s, true);
     // Snoozed past the next one or two: those are behind us by the time it rings.
     while (!next.completedAt && (fireTime(next) ?? Infinity) <= at) next = finish(next, at, s, true);
     if (next.completedAt) return;
@@ -150,7 +168,7 @@ const alertKey = (id: string, tag: string, at: number): string => `${id}|${tag}|
 function* rawHeads(r: Reminder, s: Settings, from: number): Generator<Alert> {
   if (!r.headsUp.on || !r.headsUp.show) return;
   let first = true;
-  for (const cur of occurrences(r, s)) {
+  for (const cur of occurrences(r, s, from)) {
     const at = headsUpAt(cur);
     if (at !== null && at >= from && cur.roundIndex === 0 && !(first && r.snoozedUntil)) {
       yield { key: alertKey(r.id, "heads", at), at, kind: "heads", type: "reminder", itemId: r.id, nag: 0, level: 0, round: 0, due: ms(cur.dueAt) ?? at, hushed: false };
@@ -164,7 +182,7 @@ function* rawAlarms(r: Reminder, s: Settings, from: number, plan: NagPlan | null
   const used = s["nag.snoozeCounts"] ? r.snoozes : 0;
   const offset = { gentle: -2, standard: 0, savage: 3 }[s["voice.tone"]];
   let first = true;
-  const list = occurrences(r, s);
+  const list = occurrences(r, s, from);
   let step = list.next();
   while (!step.done) {
     const cur = step.value;
@@ -218,19 +236,24 @@ function* rawTimer(t: Timer, s: Settings, from: number): Generator<Alert> {
 
 /** Quiet hours, applied once, here, so previews and phones agree about them. Timers always ring. */
 function* hush(source: Generator<Alert>, r: Reminder, s: Settings): Generator<Alert> {
-  if (!s["quiet.on"] || (r.priority === 3 && s["quiet.urgent"])) {
+  // The practice alarm says "in 10 seconds", at two in the morning too.
+  if (!s["quiet.on"] || (r.priority === 3 && s["quiet.urgent"]) || r.source === "test") {
     yield* source;
     return;
   }
   const hold = s["quiet.how"] === "hold";
   let waiting: Alert | null = null;
   let held = 0;
+  let letOut = -Infinity;
   for (const a of source) {
     const end = quietEnd(a.at, s);
     if (waiting && a.at >= waiting.at) {
       yield waiting;
+      letOut = waiting.at;
       waiting = null;
     }
+    // The one that was held has only just rung. Nagging about it in the same breath is two alarms for one thing.
+    if (a.kind === "nag" && a.at - letOut < MIN) continue;
     if (end === null) {
       yield a;
     } else if (!hold) {
@@ -293,13 +316,39 @@ export function nagsSoFar(r: Reminder, s: Settings, now: number): number {
   if (!plan) return 0;
   // Nags swallowed by quiet hours never happened, so then they have to be counted one by one.
   const held = s["quiet.on"] && s["quiet.how"] === "hold" && !(r.priority === 3 && s["quiet.urgent"]);
+  const letOut = held ? quietEnd(at, s) : null;
+  const heard = (t: number) => quietEnd(t, s) === null && !(letOut !== null && t >= letOut && t - letOut < MIN);
   let n = 0;
   let looked = 0;
   for (const t of nagTimes(at, plan, s, held ? undefined : now - plan.everyMs - 1)) {
     if (t.at > now || ++looked > 3_000) break;
-    n = held ? n + (quietEnd(t.at, s) === null ? 1 : 0) : t.n;
+    n = held ? n + (heard(t.at) ? 1 : 0) : t.n;
   }
   return n;
+}
+
+/** Whether what rang is still waiting on you. */
+export function isWaiting(a: Pick<Alert, "type" | "itemId">, doc: Doc, now: number): boolean {
+  if (a.type === "timer") {
+    const t = doc.timers.find((x) => x.id === a.itemId && isLive(x));
+    return !!t && t.run.ackAt === null && t.run.startedAt !== null && viewTimer(t, now).state === "finished";
+  }
+  const r = doc.reminders.find((x) => x.id === a.itemId);
+  const at = r && isOpen(r) && !r.pausedAt ? fireTime(r) : null;
+  return at !== null && at <= now;
+}
+
+/**
+ * Whether a notification still says something true. One about Tuesday's pills, found in the pile on
+ * Wednesday, must not finish Wednesday's when its Done is pressed.
+ */
+export function stillStands(a: Pick<Alert, "type" | "itemId" | "due">, doc: Doc, now: number): boolean {
+  if (a.type === "app") return false;
+  if (isWaiting(a, doc, now)) return true;
+  if (a.type === "timer") return false;
+  const r = doc.reminders.find((x) => x.id === a.itemId);
+  // A heads-up, before the time itself.
+  return !!r && isOpen(r) && !r.pausedAt && !r.snoozedUntil && ms(r.dueAt) === a.due && now < a.due;
 }
 
 /** iOS drops anything past this many pending notifications, silently. */
@@ -329,25 +378,35 @@ export function planAlerts(doc: Doc, s: Settings, now: number, limit = IOS_LIMIT
   };
   // Past this there are already enough sooner ones, so there's no need to look.
   let horizon = Infinity;
+  const soft = (a: Alert) => a.kind === "nag" || a.kind === "timerNag" || a.kind === "heads";
+  const calm: Settings = { ...s, "alerts.remindersNag": false, "alerts.placesNag": false, "alerts.timersNag": false };
 
   for (const item of [...doc.reminders, ...doc.timers]) {
     let nags = 0;
     let mains = 0;
-    for (const a of itemAlerts(item, s, now + 1)) {
+    /** Where its share of nags ran out. */
+    let spent: number | null = null;
+    /** False when there's no point looking any further. */
+    const real = (a: Alert): boolean => {
       if (mains && a.at > horizon) {
         leave(a);
+        return false;
+      }
+      (mains++ ? nice : must).push(a);
+      return mains <= slots;
+    };
+    for (const a of itemAlerts(item, s, now + 1)) {
+      if (!soft(a)) {
+        if (!real(a)) break;
+      } else if (++nags <= perItem && a.at <= horizon) nice.push(a);
+      else {
+        leave(a);
+        spent = a.at;
         break;
       }
-      if (a.kind === "nag" || a.kind === "timerNag" || a.kind === "heads") {
-        if (++nags <= perItem && a.at <= horizon) nice.push(a);
-        else leave(a);
-        // Relentless nags never end by themselves; look a little further for a real alarm, then stop.
-        if (nags > perItem + 500) break;
-      } else {
-        (mains++ ? nice : must).push(a);
-        if (mains > slots) break;
-      }
     }
+    // A nag every minute until it's done is 1,440 of them before tomorrow's alarm. Look past them all.
+    if (spent !== null) for (const a of itemAlerts(item, calm, spent)) if (!soft(a) && !real(a)) break;
     if (nice.length > slots * 4) {
       leave(nice.sort(soonest).splice(slots)[0]);
       horizon = nice[slots - 1].at;

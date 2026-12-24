@@ -4,8 +4,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { paint, useKeys } from './device/modal';
 import { get, useSettings } from './state/store';
-import { act, addReminder, addTimer, getUi, goTab, open, setUi, undoNow, useUi, type Tab } from './state/ui';
-import { edit as editRow, isOpen } from '@alarmed/core';
+import { act, addReminder, addTimer, getUi, goTab, open, setUi, undoNow, useFolded, useUi, type Tab } from './state/ui';
+import { edit as editRow, sections } from '@alarmed/core';
+import { useNow } from './state/clock';
 import { done, drop, pauseReminder, shift, snooze } from './state/do';
 import { Badger } from './ui/Badger';
 import type { IconName } from './ui/icons';
@@ -140,7 +141,11 @@ function Bulk({ ids }: { ids: readonly string[] }) {
   const t = useTheme();
   const { doc } = get();
   const [cat, setCat] = useState(false);
-  const all = doc.reminders.filter((r) => isOpen(r) && !r.place);
+  // Only what's on the page: "All" of a search for milk mustn't throw out the rest.
+  const query = useUi((u) => u.query) ?? '';
+  const folded = useFolded();
+  const now = useNow();
+  const all = sections(doc, get().s, now, query).filter((x) => query || !folded.includes(x.id)).flatMap((x) => x.items);
   const end = () => setUi({ picked: null });
   const run = (f: () => void) => () => {
     f();

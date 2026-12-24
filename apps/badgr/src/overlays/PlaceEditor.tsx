@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { REGISTRY, isLive, put, sayDistance, step, type Place } from '@alarmed/core';
+import { REGISTRY, isLive, put, readDistance, sayDistance, step, type Place } from '@alarmed/core';
 import { nameOf, searchPlaces, whereAmI, type Found } from '../device/position';
 import { usesMiles } from '../device/locale';
 import { drop } from '../state/do';
 import { use, useSettings } from '../state/store';
-import { act } from '../state/ui';
+import { act, open, say } from '../state/ui';
 import { Field, Key, Stepper } from '../ui/kit';
 import { Line } from '../ui/parts';
 import { Map } from '../ui/Map';
@@ -14,7 +14,7 @@ import { T, useTheme } from '../ui/theme';
 
 const RADIUS = REGISTRY['places.radius'];
 
-export function PlaceEditor({ draft: from, isNew, then, onClose, under }: { draft: Place; isNew: boolean; then?: (id: string) => void; onClose: () => void; under: boolean }) {
+export function PlaceEditor({ draft: from, base = from, isNew, then, onClose, under }: { draft: Place; base?: Place; isNew: boolean; then?: (id: string) => void; onClose: () => void; under: boolean }) {
   const t = useTheme();
   const s = useSettings();
   const [p, setP] = useState(from);
@@ -60,8 +60,13 @@ export function PlaceEditor({ draft: from, isNew, then, onClose, under }: { draf
     onClose();
     then?.(p.id);
   };
+  const leave = () => {
+    onClose();
+    if (JSON.stringify(p) === JSON.stringify(base)) return;
+    say(isNew ? 'Thrown away.' : 'Changes thrown away.', { action: { label: 'Bring it back', run: () => open({ kind: 'place', isNew, base, then, draft: p }) } });
+  };
   return (
-    <Sheet title={isNew ? 'New place' : 'Edit place'} onClose={onClose} under={under} footer={<Key label="Save" tone="accent" size="head" weight="heavy" disabled={p.unplaced} onPress={save} style={{ flex: 1, minHeight: 52 }} testID="save" />}>
+    <Sheet title={isNew ? 'New place' : 'Edit place'} onClose={leave} under={under} footer={<Key label="Save" tone="accent" size="head" weight="heavy" disabled={p.unplaced} onPress={save} style={{ flex: 1, minHeight: 52 }} testID="save" />}>
       <Field big label="Name" value={p.name} onChangeText={(name) => setP({ ...p, name })} placeholder="Name it" maxLength={200} />
       <View style={{ gap: 12, marginTop: 6 }}>
         <View style={styles.row}>
@@ -79,7 +84,16 @@ export function PlaceEditor({ draft: from, isNew, then, onClose, under }: { draf
         <Map places={[p]} fit={`${fit}`} onPlace={(at) => void pinTo(at)} style={[styles.map, { borderRadius: t.radius.medium }]} />
         <T size="small" ink={p.unplaced ? 'late' : 'quiet'}>{p.unplaced ? 'Tap the map to put the pin in.' : p.address || `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`}</T>
         <Line label="Reaches" help={p.radius < 100 ? 'Under 100 m, phones often miss it.' : undefined}>
-          <Stepper label="Reaches" value={sayDistance(p.radius, s, usesMiles)} atMin={p.radius <= RADIUS.min} atMax={p.radius >= RADIUS.max} onStep={(d) => setP({ ...p, radius: step(RADIUS, p.radius, d) })} />
+          <Stepper
+            label="Reaches"
+            value={sayDistance(p.radius, s, usesMiles)}
+            atMin={p.radius <= RADIUS.min}
+            atMax={p.radius >= RADIUS.max}
+            onStep={(d) => setP({ ...p, radius: step(RADIUS, p.radius, d) })}
+            live
+            typed={sayDistance(p.radius, s, usesMiles)}
+            onType={(x) => { const m = readDistance(x, s, usesMiles); if (m !== null) setP({ ...p, radius: Math.round(Math.min(RADIUS.max, Math.max(RADIUS.min, m))) }); }}
+          />
         </Line>
         {!isNew && (
           <Key label={waiting ? `Delete, and leave ${waiting} without a place` : 'Delete this place'} icon="trash" tone="late" style={{ backgroundColor: t.color.key }} onPress={() => { drop('places', [p.id]); onClose(); }} />

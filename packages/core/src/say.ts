@@ -122,7 +122,7 @@ export function sayAway(t: number, now: number, exact = false): string {
   }
   if (size < MIN) return gap > 0 ? "in under a minute" : "just now";
   const mins = gap > 0 ? Math.ceil(size / MIN) : Math.floor(size / MIN);
-  const rough = mins < 60 ? mins : mins < 1440 ? (mins < 600 ? mins : Math.round(mins / 60) * 60) : Math.floor(mins / 1440) * 1440;
+  const rough = mins < 60 ? mins : mins < 1440 ? (mins < 600 ? mins : Math.round(mins / 60) * 60) : (gap > 0 ? Math.round(mins / 1440) : Math.floor(mins / 1440)) * 1440;
   return gap > 0 ? `in ${sayDuration(rough)}` : `${sayDuration(rough)} late`;
 }
 
@@ -249,13 +249,25 @@ export function sayTimer(t: Timer, s: Settings): string {
   return t.since ? `since ${sayWhen(ms(t.since) ?? 0, Date.now(), s)}` : "stopwatch";
 }
 
+const usesFeet = (s: Pick<Settings, "places.units">, deviceIsUS: boolean): boolean => s["places.units"] === "us" || (s["places.units"] === "auto" && deviceIsUS);
 export const sayDistance = (meters: number, s: Pick<Settings, "places.units">, deviceIsUS = true): string => {
-  const us = s["places.units"] === "us" || (s["places.units"] === "auto" && deviceIsUS);
-  if (us) {
+  if (usesFeet(s, deviceIsUS)) {
     const feet = meters * 3.28084;
     return feet < 1000 ? `${Math.round(feet / 10) * 10} ft` : `${(meters / 1609.344).toFixed(meters < 16093 ? 1 : 0)} mi`;
   }
   return meters < 1000 ? `${Math.round(meters)} m` : `${(meters / 1000).toFixed(meters < 10000 ? 1 : 0)} km`;
 };
+/** What someone typed, back into metres. A bare number is in feet or metres, whichever they're shown. */
+export function readDistance(text: string, s: Pick<Settings, "places.units">, deviceIsUS = true): number | null {
+  const m = /^\s*(\d+(?:[.,]\d+)?|[.,]\d+)\s*([a-z']*)/i.exec(text.replace(/(\d),(?=\d{3}\b)/g, "$1"));
+  if (!m) return null;
+  const n = Number(m[1].replace(",", "."));
+  const unit = m[2].toLowerCase();
+  if (/^mi/.test(unit)) return n * 1609.344;
+  if (/^k/.test(unit)) return n * 1000;
+  if (/^(f|')/.test(unit)) return n / 3.28084;
+  if (/^m/.test(unit)) return n;
+  return usesFeet(s, deviceIsUS) ? n / 3.28084 : n;
+}
 
 

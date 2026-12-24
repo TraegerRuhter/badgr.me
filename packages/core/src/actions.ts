@@ -16,23 +16,24 @@ export function fireTime(r: Reminder): number | null {
  * stop at midnight, so a 23:30 start gives one round, not a run into tomorrow.
  */
 export function roundTimes(base: number, r: Reminder["rounds"], cap = 500): number[] {
-  const gap = Math.max(1, r.everyMin) * MIN;
-  const last =
-    r.end === "day" ? endOfDay(base) : r.end === "duration" ? base + Math.max(0, r.durationMin) * MIN : Infinity;
-  const most = r.end === "count" ? Math.max(1, Math.floor(r.count)) : cap;
-  const out: number[] = [];
-  for (let t = base; t <= last && out.length < Math.min(most, cap); t += gap) out.push(t);
-  return out;
+  const gap = roundGap(r);
+  return Array.from({ length: Math.min(cap, roundCount(base, r)) }, (_, i) => base + i * gap);
+}
+const roundGap = (r: Reminder["rounds"]): number => Math.round(Math.max(1, r.everyMin) * MIN);
+/** How many a run holds. Worked out, not counted: every minute for a day is 1,440 of them. */
+function roundCount(base: number, r: Reminder["rounds"]): number {
+  if (r.end === "count") return Math.max(1, Math.floor(r.count));
+  const last = r.end === "day" ? endOfDay(base) : base + Math.max(0, r.durationMin) * MIN;
+  return Math.floor((last - base) / roundGap(r)) + 1;
 }
 
 function nextRound(r: Reminder, due: number, now: number, s: Settings): { at: number; index: number } | null {
   if (!r.rounds.on) return null;
   const base = ms(r.roundBase) ?? due;
   if (r.rounds.mode === "clock") {
-    const times = roundTimes(base, r.rounds);
     const after = s["repeat.lateRounds"] === "skip" ? Math.max(due, now) : due;
-    const index = times.findIndex((t) => t > after);
-    return index < 0 ? null : { at: times[index], index };
+    const index = Math.max(0, Math.floor((after - base) / roundGap(r.rounds)) + 1);
+    return index < roundCount(base, r.rounds) ? { at: base + index * roundGap(r.rounds), index } : null;
   }
   const index = r.roundIndex + 1;
   const at = Math.max(now, due) + Math.max(1, r.rounds.everyMin) * MIN;
@@ -133,22 +134,23 @@ export interface SnoozeChoice {
   name: "usual" | "for" | "hour" | "tonight" | "tomorrow";
 }
 
-/** What the snooze buttons offer right now. Choices that would land on each other are dropped. */
+export const tomorrowMorning = (now: number, s: Settings): number => atMinute(addDays(now, 1), s["snooze.morning"]);
+
+/** What the snooze buttons offer right now. Two that would land on the same minute are one. */
 export function snoozeChoices(r: Reminder, now: number, s: Settings): SnoozeChoice[] {
   const usual = snoozeMinutes(r, s);
-  const out: SnoozeChoice[] = [{ id: "usual", name: "usual", minutes: usual, at: now + usual * MIN }];
-  for (const m of s["snooze.choices"]) {
-    if (!out.some((c) => c.minutes === m)) out.push({ id: `m${m}`, name: "for", minutes: m, at: now + m * MIN });
-  }
+  const all: SnoozeChoice[] = [{ id: "usual", name: "usual", minutes: usual, at: now + usual * MIN }];
+  for (const m of s["snooze.choices"]) all.push({ id: `m${m}`, name: "for", minutes: m, at: now + m * MIN });
   if (s["snooze.hour"]) {
     let at = nextWholeHour(now);
     if (at - now < 5 * MIN) at += HOUR;
-    out.push({ id: "hour", name: "hour", minutes: null, at });
+    all.push({ id: "hour", name: "hour", minutes: null, at });
   }
   const tonight = atMinute(now, s["snooze.evening"]);
-  if (tonight - now > 15 * MIN) out.push({ id: "tonight", name: "tonight", minutes: null, at: tonight });
-  out.push({ id: "tomorrow", name: "tomorrow", minutes: null, at: atMinute(addDays(now, 1), s["snooze.morning"]) });
-  return out;
+  if (tonight - now > 15 * MIN) all.push({ id: "tonight", name: "tonight", minutes: null, at: tonight });
+  all.push({ id: "tomorrow", name: "tomorrow", minutes: null, at: tomorrowMorning(now, s) });
+  const taken = new Set<number>();
+  return all.filter((c) => !taken.has(floorMinute(c.at)) && taken.add(floorMinute(c.at)));
 }
 
 /**
@@ -190,15 +192,18 @@ export function crossed(r: Reminder, now: number): Reminder {
   return r.place ? { ...r, place: { ...r.place, firedAt: iso(now) }, ...settled } : r;
 }
 
-/** Everything that finishes itself and has already rung, brought up to date. */
-export function catchUp(r: Reminder, now: number, s: Settings): Reminder {
+/** Everything that finishes itself and has already rung, brought up to date. `at` is when it last did. */
+export function catchUp(r: Reminder, now: number, s: Settings): { row: Reminder; at: number } {
   let cur = r;
+  let last = now;
   for (let i = 0; i < 10_000; i++) {
     const at = fireTime(cur);
-    if (cur.completedAt || cur.deletedAt || cur.pausedAt || !isAuto(cur) || at === null || at > now) return cur;
+    if (cur.completedAt || cur.deletedAt || cur.pausedAt || !isAuto(cur) || at === null || at > now) break;
     const next = finish(cur, at, s, true);
     // A long absence: once we know it repeats, jump rather than step through years of it.
-    cur = next.completedAt || now - at < 30 * DAY ? next : finish(cur, now, { ...s, "repeat.late": "skip", "repeat.lateRounds": "skip" });
+    const far = !next.completedAt && now - at >= 30 * DAY;
+    cur = far ? finish(cur, now, { ...s, "repeat.late": "skip", "repeat.lateRounds": "skip" }) : next;
+    last = far ? now : at;
   }
-  return cur;
+  return { row: cur, at: last };
 }

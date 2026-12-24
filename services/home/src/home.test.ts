@@ -117,14 +117,59 @@ describe("alarms", () => {
     expect(two.sent).toEqual(["x"]);
   });
   it("tries again when the line is down, and gives up when it's too late to matter", async () => {
-    const { a, sent } = await make(await temp(), ["retry", "retry", "ok"]);
+    const { a, sent } = await make(await temp(), ["retry", "retry", "retry"]);
     await a.set({ sub: phone().sub, alarms: [{ at: T, data: "x" }, { at: T + 1, data: "y" }] });
     await a.ring(T);
-    await a.ring(T);
+    // A push service that's struggling isn't asked again at once, but five seconds on it is.
+    await a.ring(T + 1);
+    expect(sent).toEqual(["x"]);
+    await a.ring(T + 5_000);
     expect(a.waiting).toBe(2);
     await a.ring(T + 11 * 60_000);
-    expect(sent).toEqual(["x", "x"]);
+    expect(sent).toEqual(["x", "x", "y"]);
     expect(a.waiting).toBe(0);
+  });
+  it("one that's too long costs nobody else their alarm", async () => {
+    const { a, sent } = await make(await temp());
+    expect(await a.set({ sub: phone().sub, alarms: [{ at: T, data: "x".repeat(5_000) }, { at: T + 1, data: "pills" }] })).toBe(1);
+    await a.ring(T + 1);
+    expect(sent).toEqual(["pills"]);
+  });
+  it("a phone whose push service hangs doesn't hold up the others, or ring twice", async () => {
+    const slow = phone().sub;
+    const sent: string[] = [];
+    let letGo: (s: Sent) => void = () => {};
+    const a = await new Alarms(await temp(), "x", (s, data) => {
+      sent.push(data);
+      return s.endpoint === slow.endpoint ? new Promise((ok) => (letGo = ok)) : Promise.resolve("ok");
+    }).open();
+    stops.push(() => a.close());
+    await a.set({ sub: slow, alarms: [{ at: T, data: "slow" }] });
+    await a.set({ sub: phone().sub, alarms: [{ at: T + 1_000, data: "quick" }] });
+    const first = a.ring(T);
+    await a.ring(T + 1_000);
+    expect(sent).toEqual(["slow", "quick"]);
+    letGo("ok");
+    await first;
+    await a.ring(T + 2_000);
+    expect(sent).toEqual(["slow", "quick"]);
+    expect(a.waiting).toBe(0);
+  });
+  it("rings by itself, on time", async () => {
+    const { a, sent } = await make(await temp());
+    const at = Date.now() + 300;
+    await a.set({ sub: phone().sub, alarms: [{ at, data: "now" }] });
+    await new Promise((ok) => setTimeout(ok, 200));
+    expect(sent).toEqual([]);
+    await new Promise((ok) => setTimeout(ok, 250));
+    expect(sent).toEqual(["now"]);
+  });
+  it("makes room for a new phone by forgetting the one that's been silent longest", async () => {
+    const { a } = await make(await temp());
+    for (let i = 0; i < 50; i++) await a.set({ sub: phone().sub, alarms: i ? [{ at: T, data: `${i}` }] : [] });
+    await a.set({ sub: phone().sub, alarms: [{ at: T, data: "new" }] });
+    expect(a.waiting).toBe(50);
+    await expect(a.set({ sub: phone().sub, alarms: [] })).rejects.toThrow("too many");
   });
   it("forgets a phone that has gone, and only that one", async () => {
     const { a } = await make(await temp(), ["gone"]);

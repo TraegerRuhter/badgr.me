@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { CATEGORY_COLORS, isLive, isOpen, put, stamp, uid, type Category } from '@alarmed/core';
+import { CATEGORY_COLORS, isLive, iso, isOpen, put, stamp, uid, type Category } from '@alarmed/core';
 import { drop } from '../state/do';
 import { commit, use } from '../state/store';
 import { Icon } from '../ui/Icon';
@@ -27,7 +27,7 @@ export function Categories({ onClose, under }: { onClose: () => void; under: boo
   };
   const end = () => {
     // A new one nobody named was never really made.
-    for (const c of doc.categories) if (isLive(c) && !c.name.trim()) commit(null, (d, n) => put(d, 'categories', { ...c, deletedAt: new Date(n).toISOString() }, n));
+    for (const c of doc.categories) if (isLive(c) && !c.name.trim()) commit(null, (d, n) => put(d, 'categories', { ...c, deletedAt: iso(n) }, n));
     onClose();
   };
   return (

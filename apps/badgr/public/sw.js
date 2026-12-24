@@ -84,7 +84,9 @@ self.addEventListener('push', (e) => {
     const pages = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     // It's on screen and already ringing. iPhones insist on a notification anyway, so there it's a quiet one.
     const watching = pages.some((p) => p.visibilityState === 'visible');
-    if (watching && !/iP(hone|ad|od)|Macintosh.*Safari/.test(self.navigator.userAgent)) return;
+    const ua = self.navigator.userAgent;
+    // Chrome on a Mac calls itself Safari as well.
+    if (watching && !(/iP(hone|ad|od)/.test(ua) || (/Macintosh.*Safari/.test(ua) && !/Chrom|Edg|OPR|Firefox/.test(ua)))) return;
     await self.registration.showNotification(m.title, {
       body: m.body,
       tag: m.tag,

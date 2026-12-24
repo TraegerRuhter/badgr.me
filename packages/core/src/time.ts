@@ -170,6 +170,13 @@ export function monthGrid(year: number, month: number, weekStart: number): (numb
 }
 
 export const iso = (ms: number): string => new Date(ms).toISOString();
+/** The day, for the name of a file: 2026-12-23, by the clock on the wall and not the one in Greenwich. */
+export const fileDay = (now: number): string => {
+  const p = parts(now);
+  return `${p.y}-${String(p.mo + 1).padStart(2, "0")}-${String(p.d).padStart(2, "0")}`;
+};
+/** A stamp for a change made now. Always later than the last one, even on a phone whose clock was set back: the newest stamp wins. */
+export const stampAfter = (now: number, before: string | null | undefined): string => iso(Math.max(now, (ms(before) ?? 0) + 1));
 
 export function ms(value: string | null | undefined): number | null {
   if (!value) return null;

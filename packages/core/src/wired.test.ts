@@ -98,7 +98,7 @@ const PROBES: Record<Key, (s: Settings) => unknown> = {
   "keep.undo": (s) => B.appRules(s).undoMs,
 
   "snooze.choices": (s) => snoozeChoices(late, NOW, s).map((c) => c.at),
-  "snooze.hour": (s) => snoozeChoices(late, NOW, s).length,
+  "snooze.hour": (s) => snoozeChoices(late, NOW + 7 * 60_000, s).length,
   "snooze.evening": (s) => snoozeChoices(late, NOW, s).find((c) => c.name === "tonight")?.at,
   "snooze.morning": (s) => snoozeChoices(late, NOW, s).find((c) => c.name === "tomorrow")?.at,
   "add.times": (s) => B.appRules(s).quickTimes,

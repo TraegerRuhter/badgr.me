@@ -71,7 +71,7 @@ describe("quiet hours", () => {
   });
   it("holds an alarm until the morning, once, however much it nagged", () => {
     const r = rem(at(14, 23), { nag: nag(5, null) });
-    expect(list(r, S({ "quiet.on": true }), 3)).toEqual(["main 15 07:00", "nag 15 07:00", "nag 15 07:05"]);
+    expect(list(r, S({ "quiet.on": true }), 3)).toEqual(["main 15 07:00", "nag 15 07:05", "nag 15 07:10"]);
   });
   it("still finds a held alarm when asked in the middle of the night", () => {
     expect(list(rem(at(14, 23)), s, 3, at(15, 2))).toEqual(["main 15 07:00"]);
@@ -212,7 +212,7 @@ describe("laws that hold for 3,000 random reminders", () => {
   });
   it("one that finishes itself is never left behind the clock", () => {
     all.forEach((x) => {
-      const c = catchUp({ ...x, repeat: { ...x.repeat, auto: true } }, NOW, S());
+      const c = catchUp({ ...x, repeat: { ...x.repeat, auto: true } }, NOW, S()).row;
       if (c.repeat.unit === "none" || c.completedAt) return;
       expect(fireTime(c)!, JSON.stringify(x)).toBeGreaterThan(NOW);
     });
@@ -255,7 +255,7 @@ describe("doing things to it", () => {
   it("claw marks are nags that really happened", () => {
     const r = rem(at(14, 7), { nag: nag(10, 4) });
     expect([at(14, 6), at(14, 7, 5), at(14, 7, 25), at(14, 12)].map((t) => nagsSoFar(r, S(), t))).toEqual([0, 0, 2, 4]);
-    expect(nagsSoFar(rem(at(13, 23), { nag: nag(60, null) }), S({ "quiet.on": true }), at(14, 9, 30))).toBe(3);
+    expect(nagsSoFar(rem(at(13, 23), { nag: nag(60, null) }), S({ "quiet.on": true }), at(14, 9, 30))).toBe(2);
   });
   it("a relentless one ignored for ten years doesn't hang", () => {
     const r = rem(at(14, 7, 0, 11, 2016), { nag: nag(1, null, "both") });

@@ -23,6 +23,13 @@ export const kv = {
       /* nothing to remove */
     }
   },
+  keys(): string[] {
+    try {
+      return Object.keys(localStorage);
+    } catch {
+      return [];
+    }
+  },
 };
 
 let db: Promise<IDBDatabase> | null = null;
@@ -56,17 +63,24 @@ export const big = {
   del: (key: string) => run('readwrite', (s) => s.delete(key)).then(() => undefined),
 };
 
-/** Another tab wrote something. */
-export function onOutside(f: (key: string) => void): () => void {
-  const h = (e: StorageEvent) => e.key && f(e.key);
-  addEventListener('storage', h);
-  return () => removeEventListener('storage', h);
+/** Another tab wrote something. With no key: this one has been asleep and may have missed it. */
+export function onOutside(f: (key: string | null, value: string | null) => void): void {
+  addEventListener('storage', (e) => e.key && f(e.key, e.newValue));
+  addEventListener('pageshow', (e) => e.persisted && f(null, null));
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && f(null, null));
 }
 
-/** Ask the browser not to throw this away when space runs low. */
+/** Whether the browser has promised not to throw this away when space runs low. Null when it won't say. */
+export async function isKept(): Promise<boolean | null> {
+  try {
+    return (await navigator.storage?.persisted?.()) ?? null;
+  } catch {
+    return null;
+  }
+}
+/** Ask it to. Firefox asks you in turn, so this waits to be pressed. */
 export async function keepForever(): Promise<boolean | null> {
   try {
-    if (await navigator.storage?.persisted?.()) return true;
     return (await navigator.storage?.persist?.()) ?? null;
   } catch {
     return null;

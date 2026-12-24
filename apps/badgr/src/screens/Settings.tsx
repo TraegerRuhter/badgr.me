@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type HostInstance, type ScrollViewInstance } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import {
-  DEPTHS, GROUPS, KEYS, REGISTRY, addDays, appRules, atMinute, isChanged, line as voiceLine, iso, newReminder, preview, searchSettings, trash, underground,
+  DEPTHS, GROUPS, KEYS, REGISTRY, addDays, appRules, atMinute, isChanged, line as voiceLine, iso, newReminder, preview, searchSettings, stampAfter, trash, underground,
   type Def, type Depth, type Group, type Key as SettingKey,
 } from '@alarmed/core';
 import { useNow } from '../state/clock';
@@ -95,7 +95,7 @@ export function resetAll(keys: readonly SettingKey[]): void {
     const at = { ...d.settings.at };
     for (const k of keys) {
       delete values[k];
-      at[k] = iso(now);
+      at[k] = stampAfter(now, at[k]);
     }
     return { ...d, settings: { values, at } };
   });

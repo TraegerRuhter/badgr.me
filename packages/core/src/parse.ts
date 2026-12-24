@@ -144,7 +144,7 @@ export function parseEntry(input: string, now: number, s: Settings, doc: Pick<Do
       const p = parts(now);
       day = make(p.y, p.mo, daysInMonth(p.y, p.mo), 12);
     }) ||
-    grab(`every (?:${NUM} )?(hours?|days?|weeks?|months?|years?)`, "repeat", (m) => {
+    grab(`every (?:${NUM} (?:of )?)?(hours?|days?|weeks?|months?|years?)`, "repeat", (m) => {
       out.repeat = rep({ unit: unit(m[2]) as Repeat["unit"], every: Math.max(1, Math.round(m[1] ? num(m[1]) : 1)) });
     }) ||
     grab("(hourly|daily|weekly|fortnightly|biweekly|monthly|yearly|annually)", "repeat", (m) => {
@@ -180,7 +180,8 @@ export function parseEntry(input: string, now: number, s: Settings, doc: Pick<Do
     return true;
   };
   if (exact === null) {
-    grab("(?:at |by |@ ?)?(\\d{1,2})(?::|\\.)?(\\d{2})? ?(am|pm|a\\.m\\.?|p\\.m\\.?|a|p)", "time", (m) => setTime(Number(m[1]), Number(m[2] ?? 0), m[3])) ||
+    // "7p" is a time. "2 a day" is a dose.
+    grab("(?:at |by |@ ?)?(\\d{1,2})(?::|\\.)?(\\d{2})?(?: ?(am|pm|a\\.m\\.?|p\\.m\\.?)|(a|p))", "time", (m) => setTime(Number(m[1]), Number(m[2] ?? 0), m[3] ?? m[4])) ||
       grab("(?:at |by |@ ?)?(\\d{1,2}):(\\d{2})", "time", (m) => {
         const h = Number(m[1]);
         // 07:30 and 19:30 are 24-hour as written; 7:30 is anyone's guess.
@@ -215,8 +216,9 @@ export function parseEntry(input: string, now: number, s: Settings, doc: Pick<Do
     }) ||
     grab(`(?:on |this |next )?(${DAY})(?: (morning|afternoon|evening|night))?`, "date", (m) => {
       const word = m[1];
-      // "Sat" and "Sun" as plain words only count with a capital or a lead-in: "sun cream".
-      if (word.length === 3 && !/^(on|this|next) /i.test(m[0]) && word[0] === word[0].toLowerCase()) return false;
+      // "Sat", "sun" and "wed" are words too. Those need a capital, a lead-in, or the end of the line: "sun cream".
+      const last = !/[\p{L}\p{N}]/u.test(rest.slice(m.index + m[0].length));
+      if (/^(?:sat|sun|wed)$/.test(word) && !last && !/^(on|this|next) /i.test(m[0])) return false;
       const want = dayIndex(word);
       let gap = (want - parts(now).dow + 7) % 7;
       if (gap === 0) gap = 7;
@@ -231,12 +233,16 @@ export function parseEntry(input: string, now: number, s: Settings, doc: Pick<Do
     }) ||
     grab("(?:on )?(\\d{1,2})/(\\d{1,2})(?:/(\\d{2}|\\d{4}))?", "date", (m) => {
       const [a, b] = [Number(m[1]), Number(m[2])];
+      // "1/2 cup" is a measure. "on 1/2", or 1/2 with nothing after it, is a day.
+      if (!m[3] && !/^on /i.test(m[0]) && /^(?:1\/[2348]|2\/3|3\/[48]|5\/8|7\/8)$/.test(`${a}/${b}`) && /^\s*[\p{L}]/u.test(rest.slice(m.index + m[0].length))) return false;
       const [mo, d] = s["time.order"] === "dm" && b <= 12 ? [b, a] : [a, b];
       return onDate(m[3] ? Number(m[3].length === 2 ? `20${m[3]}` : m[3]) : null, mo - 1, d);
     }) ||
     grab("(?:on )?the (\\d{1,2})(?:st|nd|rd|th)", "date", (m) => {
       const d = Number(m[1]);
       if (d < 1 || d > 31) return false;
+      // "Fix the 2nd shelf" isn't about the 2nd.
+      if (!/^on /i.test(m[0]) && /^\s*[\p{L}]/u.test(rest.slice(m.index + m[0].length))) return false;
       const p = parts(now);
       for (let k = 0; k < 12; k++) {
         const y = p.y + Math.floor((p.mo + k) / 12);

@@ -1,0 +1,271 @@
+/** The ways people really use things: twice, in a hurry, in two tabs, half way through something else. */
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { add, arrived, button, home, saved, serve, start, tab, until } from './kit.mjs';
+
+const now = new Date('2026-12-14T19:05:00-08:00').getTime();
+const M = 60_000;
+const H = 60 * M;
+const D = 24 * H;
+const iso = (t) => new Date(t).toISOString();
+const row = (id, title, at, more = {}) => ({ id, title, createdAt: iso(now), updatedAt: iso(now), dueAt: at === null ? null : iso(at), ...more });
+const doc = (reminders, more = {}) => ({ v: 2, reminders, timers: [], places: [], settings: { values: { 'nag.on': false }, at: {} }, ...more });
+const get = async (page, id) => (await saved(page)).reminders.find((r) => r.id === id);
+const dialog = (page, name) => page.getByRole('dialog', name ? { name } : {});
+const edit = async (page, title) => {
+  await button(page, new RegExp(`^${title}`)).click();
+  await button(page, 'Edit', { exact: true }).click();
+  await arrived(page);
+};
+/** Another tab, or another device, says something new. */
+const elsewhere = (page, change) => page.evaluate((src) => {
+  const h = localStorage.getItem('badgr.head');
+  const d = JSON.parse(localStorage.getItem(`badgr.doc.${h}`));
+  new Function('d', 'stamp', src)(d, new Date().toISOString());
+  const o = h === 'a' ? 'b' : 'a';
+  const v = JSON.stringify(d);
+  localStorage.setItem(`badgr.doc.${o}`, v);
+  localStorage.setItem('badgr.head', o);
+  dispatchEvent(new StorageEvent('storage', { key: `badgr.doc.${o}`, newValue: v }));
+}, change);
+
+test('one sheet can lead to another, and Back still closes them one at a time', async ({ engine, assert, onEnd }) => {
+  const { page, errors } = await start({ engine, now, onEnd, fakeClock: false, doc: doc([row('a', 'Milk', now + D, { notes: 'two' })]) });
+  await button(page, /^Milk/).click();
+  await button(page, 'Notes', { exact: true }).click();
+  await arrived(page);
+  await button(page, 'Edit all of it').click();
+  await dialog(page, 'Edit reminder').waitFor();
+  await page.waitForTimeout(500);
+  assert.equal(await dialog(page, 'Edit reminder').count(), 1, 'it closed again by itself');
+  await button(page, 'Copy', { exact: true }).last().click();
+  await dialog(page, 'New reminder').waitFor();
+  await page.waitForTimeout(500);
+  assert.equal(await dialog(page).count(), 1);
+  await page.goBack();
+  await until('closed', async () => (await dialog(page).count()) === 0);
+  assert.equal(new URL(page.url()).hash, '');
+  // The tab changed while a sheet was up. The address has to say so once it's down.
+  await tab(page, 'Timers');
+  await until('address', () => new URL(page.url()).hash === '#timers');
+  assert.deepEqual(errors, []);
+});
+
+test('leaving an editor by Back offers your changes back, as the cross does', async ({ engine, assert, onEnd }) => {
+  const { page } = await start({ engine, now, onEnd, fakeClock: false, doc: doc([row('a', 'Milk', now + D)]) });
+  await edit(page, 'Milk');
+  await page.getByLabel('Title').fill('Oat milk');
+  await page.goBack();
+  await button(page, 'Bring it back').click();
+  await arrived(page);
+  assert.equal(await page.getByLabel('Title').inputValue(), 'Oat milk');
+  // And thrown away a second time, it still can be.
+  await page.getByTestId('close').click();
+  await button(page, 'Bring it back').click();
+  await arrived(page);
+  await page.getByTestId('save').click();
+  await until('saved', async () => (await get(page, 'a')).title === 'Oat milk');
+});
+
+test('Back from the second step of a sheet goes to the first', async ({ engine, assert, onEnd }) => {
+  const { page } = await start({ engine, now, onEnd, fakeClock: false, doc: doc([]) });
+  await tab(page, 'Settings');
+  await button(page, 'Sync', { exact: true }).click();
+  await page.getByTestId('have-vault').click();
+  await dialog(page, 'Join a vault').waitFor();
+  await page.goBack();
+  await dialog(page, 'Sync').waitFor();
+  await page.goBack();
+  await until('closed', async () => (await dialog(page).count()) === 0);
+  assert.equal(new URL(page.url()).hash, '#settings');
+});
+
+test('two quick taps on the tick finish it once', async ({ engine, assert, onEnd }) => {
+  const daily = { repeat: { unit: 'day' } };
+  const { page } = await start({ engine, now, onEnd, fakeClock: false, doc: doc([row('a', 'Pills', now - H, daily), row('b', 'Plants', now - H, daily), row('c', 'Cat', now - H, daily)]) });
+  const at = await page.getByRole('checkbox', { name: 'Finish Plants' }).boundingBox();
+  for (let i = 0; i < 4; i++) {
+    await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+    await page.waitForTimeout(70);
+  }
+  await page.waitForTimeout(400);
+  assert.equal((await get(page, 'b')).doneCount, 1);
+});
+
+test('the list of what was missed finishes each thing once', async ({ engine, assert, onEnd }) => {
+  const due = now - 3 * H;
+  const { page } = await start({ engine, now, onEnd, doc: doc([row('a', 'Pills', due, { repeat: { unit: 'day' } }), row('b', 'Bins', due), row('c', 'Drink water', due, { repeat: { unit: 'day', auto: true } })]), storage: { 'badgr.head': 'a', 'badgr.seen': String(due - M), 'badgr.doc.a': JSON.stringify(doc([row('a', 'Pills', due, { repeat: { unit: 'day' } }), row('b', 'Bins', due), row('c', 'Drink water', due, { repeat: { unit: 'day', auto: true } })])) } });
+  await button(page, 'See').click();
+  await arrived(page);
+  // One that ticks itself off rang too, and it says so.
+  await dialog(page).getByText('Drink water').waitFor();
+  await dialog(page).getByText(/Taken care of/).waitFor();
+  await button(dialog(page), 'Done', { exact: true }).first().click();
+  await button(dialog(page), 'Done', { exact: true }).first().click();
+  await until('both done', async () => (await get(page, 'a')).doneCount === 1 && (await get(page, 'b')).completedAt);
+  assert.equal((await get(page, 'a')).dueAt, iso(due + D));
+  assert.equal(await dialog(page).getByText(/late/).count(), 0);
+});
+
+test('saving a new name keeps what happened while you were typing', async ({ engine, assert, onEnd }) => {
+  const { page } = await start({ engine, now, onEnd, doc: doc([row('a', 'Pills', now - M, { repeat: { unit: 'day' } })]) });
+  await edit(page, 'Pills');
+  await elsewhere(page, `Object.assign(d.reminders[0], { dueAt: '${iso(now - M + D)}', slotAt: '${iso(now - M + D)}', doneCount: 1, updatedAt: '${iso(now + 1)}' })`);
+  await page.getByLabel('Title').fill('Pills with food');
+  await page.getByTestId('save').click();
+  const r = await until('saved', async () => { const x = await get(page, 'a'); return x.title === 'Pills with food' && x; });
+  assert.equal(r.dueAt, iso(now - M + D), 'it was put back to today');
+  assert.equal(r.doneCount, 1);
+});
+
+test('Done in the editor takes what you changed with it', async ({ engine, assert, onEnd }) => {
+  const { page } = await start({ engine, now, onEnd, doc: doc([row('a', 'Pills', now - M, { repeat: { unit: 'day' } })]) });
+  await edit(page, 'Pills');
+  await page.getByLabel('Title').fill('Vitamins');
+  await button(dialog(page), 'Done', { exact: true }).click();
+  const r = await until('done', async () => { const x = await get(page, 'a'); return x.doneCount === 1 && x; });
+  assert.equal(r.title, 'Vitamins');
+});
+
+test('something thrown out elsewhere closes the notes that were open on it', async ({ engine, onEnd }) => {
+  const { page } = await start({ engine, now, onEnd, fakeClock: false, doc: doc([row('a', 'Milk', now + D, { notes: 'two' }), row('b', 'Eggs', now + D)]) });
+  await button(page, /^Milk/).click();
+  await button(page, 'Notes', { exact: true }).click();
+  await arrived(page);
+  await elsewhere(page, 'Object.assign(d.reminders[0], { deletedAt: stamp, updatedAt: stamp })');
+  await until('closed', async () => (await dialog(page).count()) === 0);
+  await button(page, /^Eggs/).click();
+  await button(page, 'Edit', { exact: true }).waitFor();
+});
+
+test('"All" means all of what the search shows', async ({ engine, assert, onEnd }) => {
+  const { page } = await start({ engine, now, onEnd, fakeClock: false, doc: doc([row('a', 'Milk', now + D), row('b', 'Eggs', now + D), row('c', 'Oat milk', now + 2 * D)]) });
+  await button(page, 'Search', { exact: true }).click();
+  await page.getByRole('textbox', { name: 'Search' }).fill('milk');
+  await until('found', async () => (await button(page, /^Eggs/).count()) === 0);
+  await button(page, /^Milk/).click({ delay: 600 });
+  await button(page, 'All', { exact: true }).click();
+  await page.getByText('2 picked').waitFor();
+  await button(page, 'Delete', { exact: true }).click();
+  await until('deleted', async () => (await get(page, 'a')).deletedAt && (await get(page, 'c')).deletedAt);
+  assert.equal((await get(page, 'b')).deletedAt, null, 'it took one you could not see');
+});
+
+test('+ on a queue lengthens the step you are on', async ({ engine, onEnd }) => {
+  const steps = [{ id: 'x', title: 'Plank', seconds: 60 }, { id: 'y', title: 'Rest', seconds: 60 }];
+  const { page } = await start({ engine, now, onEnd, doc: { ...doc([]), timers: [{ id: 't', title: 'Workout', kind: 'queue', steps, createdAt: iso(now), updatedAt: iso(now), run: { startedAt: now - 10_000, bankedMs: 0, addedMs: 0 } }] } });
+  await tab(page, 'Timers');
+  await page.getByText('Workout: Plank').click();
+  await button(page, '+1 min', { exact: true }).click();
+  await until('longer', async () => (await page.getByRole('timer').first().innerText()).startsWith('1:5'));
+  await page.clock.runFor(100_000);
+  await page.getByText('Workout: Plank').waitFor();
+  await page.clock.runFor(12_000);
+  await page.getByText('Workout: Rest').waitFor();
+  await until('its own minute', async () => /^0:5/.test(await page.getByRole('timer').first().innerText()));
+});
+
+test('half a list item, half a number, and Save', async ({ engine, assert, onEnd }) => {
+  const { page } = await start({ engine, now, onEnd, fakeClock: false, doc: doc([row('a', 'Shop', now + D, { notes: '- [ ] eggs' })]) });
+  await edit(page, 'Shop');
+  await button(dialog(page), /^Notes/).click();
+  await page.getByLabel('Add an item').fill('milk');
+  // By the keyboard, so the box is never left.
+  await page.evaluate(() => document.querySelector('[data-testid="save"]').click());
+  await until('both', async () => (await get(page, 'a')).notes === '- [ ] eggs\n- [ ] milk');
+  assert.ok(true);
+});
+
+test('two tabs, writing at once, lose nothing', async ({ engine, assert, onEnd }) => {
+  const { page, open } = await start({ engine, now, onEnd, fakeClock: false, doc: doc([]) });
+  const other = await open();
+  const type = async (p, title) => {
+    await add(p);
+    await p.getByLabel('Title').fill(title);
+    await p.getByTestId('save').click();
+    await until('closed', async () => (await dialog(p).count()) === 0);
+  };
+  for (let i = 0; i < 4; i++) await Promise.all([type(page, `Left ${i} tomorrow`), type(other, `Right ${i} tomorrow`)]);
+  await until('all eight, in both', async () => {
+    for (const p of [page, other]) if ((await saved(p)).reminders.filter((r) => !r.deletedAt).length !== 8) return false;
+    return (await button(page, /^(Left|Right) \d/).count()) === 8 && (await button(other, /^(Left|Right) \d/).count()) === 8;
+  });
+  // Both copies on the disk are whole.
+  for (const x of ['a', 'b']) assert.ok(JSON.parse(await page.evaluate((k) => localStorage.getItem(k), `badgr.doc.${x}`)).v === 2);
+});
+
+test('no room to save: it says so, and catches up when there is', async ({ engine, assert, onEnd }) => {
+  const { page } = await start({ engine, now, onEnd, fakeClock: false, doc: doc([]) });
+  await page.evaluate(() => {
+    const real = Storage.prototype.setItem;
+    window.full = true;
+    Storage.prototype.setItem = function (k, v) {
+      if (window.full && k.startsWith('badgr.doc')) throw new DOMException('full', 'QuotaExceededError');
+      return real.call(this, k, v);
+    };
+  });
+  await add(page);
+  await page.getByLabel('Title').fill('Buy a bigger phone');
+  await page.getByTestId('save').click();
+  await page.getByText('There\'s no room to save').waitFor();
+  await page.evaluate(() => { window.full = false; });
+  await page.getByRole('checkbox', { name: 'Finish Buy a bigger phone' }).click();
+  await until('saved after all', async () => (await saved(page)).reminders.length === 1);
+  await until('no longer says so', async () => (await page.getByText('There\'s no room to save').count()) === 0);
+  assert.ok(true);
+});
+
+test('everything erased is really gone from this device', async ({ engine, assert, onEnd }) => {
+  const secret = 'Visit the parole officer';
+  const { page } = await start({ engine, now, onEnd, fakeClock: false, doc: doc([row('a', secret, now + D, { notes: 'at 14 Elm' })]) });
+  await page.evaluate((x) => localStorage.setItem('alarmed.v1', x), secret);
+  await tab(page, 'Settings');
+  await button(page, 'Backups', { exact: true }).click();
+  await arrived(page);
+  await page.getByTestId('backup-now').click();
+  await page.getByText(/made by hand/).waitFor();
+  await page.getByTestId('close').click();
+  for (let d = 2; d <= 5; d++) await page.getByTestId(`dig-${d}`).click();
+  await page.getByRole('textbox', { name: 'Type ERASE' }).fill('ERASE');
+  await button(page, 'Erase it all').click();
+  await page.getByText('Clean burrow').waitFor();
+  const left = await page.evaluate(async () => {
+    const big = await new Promise((ok) => { const r = indexedDB.open('badgr', 1); r.onsuccess = () => { const q = r.result.transaction('big').objectStore('big').getAll(); q.onsuccess = () => ok(q.result); }; });
+    return JSON.stringify([Object.entries(localStorage), big]);
+  });
+  assert.ok(!left.includes('parole') && !left.includes('14 Elm'), 'some of it is still there');
+});
+
+test('a page of notes does not stop the alarms being handed over', async ({ assert, onEnd }) => {
+  const site = await serve();
+  const server = await home(8797, mkdtempSync(join(tmpdir(), 'badgr-home-')), { BADGR_ORIGINS: site.url.slice(0, -1) });
+  const long = 'A very long recipe, step by step. '.repeat(400);
+  const t = Date.now();
+  const { page } = await start({ engine: 'chromium', now: t, onEnd, site, fakeClock: false, doc: { ...doc([row('a', 'Dinner', t + 2 * H, { notes: long }), row('b', 'Pills', t + 3 * H)]), settings: { values: { 'nag.on': false, 'sync.url': server.url, 'voice.notes': 'notes' }, at: {} } }, storage: null });
+  onEnd(server.stop);
+  onEnd(site.stop);
+  // The real push service isn't there in a test, so its part is played: everything on this side of it is real.
+  const fake = () => {
+    const keys = { p256dh: 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', auth: 'BTBZMqHH6r4Tts7J_aSIgg' };
+    const sub = { endpoint: 'https://fcm.googleapis.com/fcm/send/test', options: {}, toJSON: () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/test', keys }) };
+    const reg = { pushManager: { getSubscription: async () => sub, subscribe: async () => sub }, getNotifications: async () => [] };
+    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { ready: Promise.resolve(reg), getRegistration: async () => reg, register: async () => reg, addEventListener: () => {}, controller: null } });
+  };
+  const ctx = page.context();
+  await ctx.addInitScript(fake);
+  await page.evaluate((d) => { localStorage.clear(); localStorage.setItem('seeded', '1'); localStorage.setItem('badgr.head', 'a'); localStorage.setItem('badgr.doc.a', d); }, JSON.stringify({ ...doc([row('a', 'Dinner', t + 2 * H, { notes: long }), row('b', 'Pills', t + 3 * H)]), settings: { values: { 'nag.on': false, 'sync.url': server.url, 'voice.notes': 'notes' }, at: {} } }));
+  const sent = page.waitForResponse((r) => r.url().endsWith('/push') && r.request().method() === 'PUT');
+  await page.reload();
+  const r = await sent;
+  assert.equal(r.status(), 200);
+  const { alarms } = r.request().postDataJSON();
+  assert.equal(alarms.length, 2);
+  assert.ok(alarms.every((a) => a.data.length < 3_600), 'too long for a push');
+  await until('it says so', async () => {
+    await tab(page, 'Settings');
+    await button(page, 'Check-up').click();
+    await page.getByText('Rings when badgr.me is closed').waitFor({ timeout: 3_000 });
+    return true;
+  });
+});

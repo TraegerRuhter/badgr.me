@@ -4,14 +4,14 @@
  */
 import { AppState } from 'react-native';
 import {
-  type Alert, type Doc, type Place, type Where, DAY, MIN, alertMelody, alertText, alertsBetween, backupDue, badgeCount, crossings, fireTime, isAuto, isLive, isOpen, nextAlert, ringOrder,
-  ringRules, soundPlan, splitMissed, stayAwake, ticking, viewTimer, watchedPlaces,
+  type Alert, type Doc, type Place, type Where, DAY, MIN, alertMelody, alertText, alertsBetween, backupDue, badgeCount, crossings, isAuto, isLive, isWaiting, nextAlert, ringOrder,
+  ringRules, soundPlan, splitMissed, stayAwake, stillStands, ticking, watchedPlaces,
 } from '@alarmed/core';
 import { applyOrientation, keepAwake } from '../device/screen';
 import { feel } from '../device/feel';
 import { kv } from '../device/disk';
 import { claim } from '../device/tabs';
-import { armPhone, onAlertTap, setBadge, showNow, type Tap } from '../device/notify';
+import { armOverdue, armPhone, onAlertTap, setBadge, showNow, sweep, type Tap } from '../device/notify';
 import { askRealAlarms, hasRealAlarms } from '../device/realAlarm';
 import { play, stop, tick } from '../device/sound';
 import { onPosition, watchRegions } from '../device/position';
@@ -19,7 +19,7 @@ import { backUp, lastBackupAt } from './backups';
 import { onMay, watchMay } from './may';
 import { beat, onTick } from './clock';
 import { arrived, clearTest, done, freshLines, quiet, snooze, whenFresh } from './do';
-import { edit, getUi, goTab, open, say, setUi } from './ui';
+import { clearTheWay, edit, getUi, goTab, open, say, setUi } from './ui';
 import { flush, get, housekeeping, setting, subscribe } from './store';
 
 const SEEN = 'badgr.seen';
@@ -43,17 +43,6 @@ function findNext(): void {
   nextAt = best;
 }
 
-/** Whether what rang is still waiting on you. */
-function pending(a: Alert, doc: Doc, now: number): boolean {
-  if (a.type === 'timer') {
-    const t = doc.timers.find((x) => x.id === a.itemId && isLive(x));
-    return !!t && t.run.ackAt === null && t.run.startedAt !== null && viewTimer(t, now).state === 'finished';
-  }
-  const r = doc.reminders.find((x) => x.id === a.itemId);
-  const at = r && isOpen(r) && !r.pausedAt ? fireTime(r) : null;
-  return at !== null && at <= now;
-}
-
 /** Full screen, or just a message? Only what needs an answer takes over the screen. */
 function takesOver(a: Alert, doc: Doc): boolean {
   if (a.hushed || a.kind === 'heads' || a.kind === 'step' || a.kind === 'refill') return false;
@@ -64,7 +53,7 @@ function takesOver(a: Alert, doc: Doc): boolean {
 async function ring(alerts: Alert[]): Promise<void> {
   const { doc, s } = get();
   const now = Date.now();
-  const big = alerts.filter((a) => takesOver(a, doc) && pending(a, doc, now));
+  const big = alerts.filter((a) => takesOver(a, doc) && isWaiting(a, doc, now));
   if (big.length) {
     const keep = getUi().ringing.filter((a) => !big.some((b) => b.itemId === a.itemId));
     setUi({ ringing: [...keep, ...big] });
@@ -109,11 +98,13 @@ function look(): void {
     const from = Math.max(seen, now - 60 * DAY);
     const { ring: loud, missed } = splitMissed(alertsBetween(doc, s, from, now), now, s);
     seen = now;
-    if (missed.length) setUi({ missed: [...getUi().missed, ...ringOrder(missed, doc, s)] });
+    if (missed.length) setUi({ missed: [...getUi().missed.filter((a) => !missed.some((b) => b.itemId === a.itemId)), ...ringOrder(missed, doc, s)] });
     if (loud.length) void ring(loud);
     housekeeping(now);
     findNext();
     beat();
+    // Each one that rings frees a place on the phone. With badgr.me open for days, nothing else would fill it.
+    if (now - armedAt > 5 * MIN) arm();
   }
   seen = now;
   if (now - seenSaved > 5_000) saveSeen();
@@ -132,11 +123,13 @@ function saveSeen(): void {
 function everyMinute(now: number): void {
   housekeeping(now);
   clearTest();
+  if (armOverdue(now)) arm(0);
   void setBadge(badgeCount(get().doc, get().s, now));
   if (backupDue(lastBackupAt(), now, get().s)) void claim('backup', 60_000).then((mine) => mine && backUp(true));
 }
 
 let armTimer: ReturnType<typeof setTimeout> | null = null;
+let armedAt = 0;
 let runsOut: number | null = null;
 /** The first moment the phone has nothing for, because it holds only so many. */
 export const phoneRunsOut = (): number | null => runsOut;
@@ -145,7 +138,9 @@ export function arm(wait = 350): void {
   if (armTimer) clearTimeout(armTimer);
   armTimer = setTimeout(async () => {
     armTimer = null;
+    armedAt = Date.now();
     const { doc, s } = get();
+    void sweep((t) => stillStands(t, get().doc, Date.now())).catch(() => {});
     runsOut = await armPhone(doc, s, freshLines()).catch(() => runsOut);
     const watched = watchedPlaces(doc, s, null);
     await watchRegions(watched, s).catch(() => {});
@@ -154,7 +149,8 @@ export function arm(wait = 350): void {
 
 function lookAt(a: Pick<Alert, 'itemId' | 'type'>): void {
   const { doc, s } = get();
-  setUi({ overlays: [], ringing: getUi().ringing.filter((x) => x.itemId !== a.itemId) });
+  setUi({ ringing: getUi().ringing.filter((x) => x.itemId !== a.itemId) });
+  clearTheWay();
   goTab(a.type === 'timer' ? 'timers' : 'reminders');
   const r = doc.reminders.find((x) => x.id === a.itemId);
   if (r && r.notes.trim() && ringRules(s).openNotes) open({ kind: 'notes', id: r.id, of: 'reminders' });
@@ -163,16 +159,20 @@ function lookAt(a: Pick<Alert, 'itemId' | 'type'>): void {
 
 /** A press on a notification, from the phone or from the page's own. */
 function tapped(t: Tap): void {
-  const r = get().doc.reminders.find((x) => x.id === t.itemId);
-  if (t.action === 'done') return r ? done([r.id]) : quiet(t.itemId);
-  if (t.action === 'snooze') return r ? snooze([r.id]) : undefined;
   if (t.type === 'app') return;
+  const r = get().doc.reminders.find((x) => x.id === t.itemId);
+  if (t.action !== 'open') {
+    // It may have been lying there since yesterday. What it was about is done with, and the next one isn't its business.
+    if (!stillStands(t, get().doc, Date.now())) return say('That one was already seen to.');
+    if (t.action === 'snooze') return r ? snooze([r.id]) : undefined;
+    return r ? done([r.id]) : quiet(t.itemId);
+  }
   if (r && r.notes.trim() && ringRules(get().s).openNotes) {
-    setUi({ overlays: [] });
+    clearTheWay();
     return open({ kind: 'notes', id: r.id, of: 'reminders' });
   }
   const a: Alert = { key: `${t.itemId}|tap`, at: Date.now(), kind: t.type === 'timer' ? 'timer' : 'main', type: t.type, itemId: t.itemId, nag: t.nag, level: t.level, round: 0, due: t.due, hushed: false };
-  if (pending(a, get().doc, Date.now())) setUi({ ringing: [a, ...getUi().ringing.filter((x) => x.itemId !== a.itemId)] });
+  if (isWaiting(a, get().doc, Date.now())) setUi({ ringing: [a, ...getUi().ringing.filter((x) => x.itemId !== a.itemId)] });
   else lookAt(a);
 }
 
@@ -230,7 +230,7 @@ export function startWatching(): void {
     findNext();
     arm();
     const now = Date.now();
-    const left = getUi().ringing.filter((a) => pending(a, cur.doc, now));
+    const left = getUi().ringing.filter((a) => isWaiting(a, cur.doc, now));
     if (left.length !== getUi().ringing.length) {
       setUi({ ringing: left });
       if (!left.length) {

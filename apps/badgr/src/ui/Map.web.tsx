@@ -9,6 +9,11 @@ import { T, useTheme } from './theme';
 
 const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 
+const spot = (at: L.LatLng): { lat: number; lng: number } => {
+  const w = at.wrap();
+  return { lat: Math.min(90, Math.max(-90, w.lat)), lng: w.lng };
+};
+
 export function Map({ places, onPlace, onPick, style, fit }: MapProps) {
   const t = useTheme();
   const s = useSettings();
@@ -26,27 +31,38 @@ export function Map({ places, onPlace, onPick, style, fit }: MapProps) {
 
   useEffect(() => {
     let live = true;
-    void import('leaflet').then((m) => live && setLib((m as unknown as { default?: typeof L }).default ?? m));
+    import('leaflet').then((m) => live && setLib((m as unknown as { default?: typeof L }).default ?? m), () => live && setOffline(true));
     return () => {
       live = false;
     };
   }, []);
   useEffect(() => {
     if (!lib || !box.current) return;
-    const m = lib.map(box.current, { zoomControl: false, attributionControl: true }).setView([39.5, -98.35], 3);
+    const el = document.createElement('div');
+    el.style.cssText = 'position:absolute;inset:0';
+    box.current.append(el);
+    const m = lib.map(el, { zoomControl: false, attributionControl: true }).setView([39.5, -98.35], 3);
     lib.control.zoom({ position: 'topright' }).addTo(m);
     m.attributionControl.setPrefix(false);
     lib.tileLayer(TILES, { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>' })
       .on('tileerror', () => setOffline(true)).on('tileload', () => setOffline(false)).addTo(m);
-    m.on('click', (e) => calls.current.onPlace?.({ lat: e.latlng.lat, lng: e.latlng.lng }));
+    // The map goes round and round; the numbers must not. Past the date line it would count on to 190.
+    m.on('click', (e) => calls.current.onPlace?.(spot(e.latlng)));
     layer.current = lib.layerGroup().addTo(m);
     map.current = m;
     const watch = new ResizeObserver(() => m.invalidateSize());
-    watch.observe(box.current);
+    watch.observe(el);
     return () => {
       watch.disconnect();
-      m.remove();
       map.current = null;
+      layer.current = null;
+      el.remove();
+      // Closed in the middle of a zoom, Leaflet trips over its own missing pieces a moment later. So it's
+      // let finish, and then told, in its own private words, that there's nothing left to animate.
+      setTimeout(() => {
+        m.remove();
+        Object.assign(m, { _animatingZoom: false, _animateZoom: () => {}, setZoomAround: () => m });
+      }, 600);
     };
   }, [lib]);
   const sign = JSON.stringify(pins.map((p) => [p.id, p.lat, p.lng, p.radius, p.name]));
@@ -59,7 +75,7 @@ export function Map({ places, onPlace, onPick, style, fit }: MapProps) {
       const icon = lib.divIcon({ className: '', iconSize: [34, 42], iconAnchor: [17, 40], html: `<svg width="34" height="42" viewBox="0 0 24 30"><path d="M12 29C17 22 21 17 21 11a9 9 0 1 0-18 0c0 6 4 11 9 18z" fill="${t.color.accent}" stroke="#141517" stroke-width="1.5"/><path d="M10 4.5h4l-.8 13h-2.4z" fill="#f4f2ea"/></svg>` });
       const mark = lib.marker([p.lat, p.lng], { icon, draggable: !!calls.current.onPlace, title: p.name, alt: p.name || 'Pin', keyboard: true }).addTo(g);
       mark.on('click', () => calls.current.onPick?.(p.id));
-      mark.on('dragend', () => calls.current.onPlace?.({ lat: mark.getLatLng().lat, lng: mark.getLatLng().lng }));
+      mark.on('dragend', () => calls.current.onPlace?.(spot(mark.getLatLng())));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lib, sign, t.color.accent]);

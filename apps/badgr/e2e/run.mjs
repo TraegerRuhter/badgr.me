@@ -25,7 +25,7 @@ for (const { name, f, where } of tests) {
     bad++;
     console.log(`✗ ${name}\n    ${String(e.message ?? e).split('\n').slice(0, 40).join('\n    ')}\n    ${(e.stack ?? '').split('\n').find((l) => l.includes('.e2e.mjs'))?.trim() ?? ''}`);
   }
-  for (const g of ends) await g().catch(() => {});
+  for (const g of ends) await Promise.resolve().then(g).catch(() => {});
 }
 console.log(`\n${ran - bad} of ${ran} passed in ${engine}`);
 process.exit(bad ? 1 : 0);

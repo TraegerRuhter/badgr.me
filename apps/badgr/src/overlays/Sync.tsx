@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { sayAway, sayWhen, syncRules } from '@alarmed/core';
+import { fileDay, sayAway, sayWhen, syncRules } from '@alarmed/core';
+import { looksLikeRecoveryCode } from '@alarmed/crypto';
 import { copy, giveFile, takeFile } from '../device/files';
 import { hello, type Hello } from '../device/home';
 import { useNow } from '../state/clock';
@@ -66,16 +67,15 @@ export function Sync({ onClose, under }: { onClose: () => void; under: boolean }
   const enter = () => run(async () => {
     if (!box) return;
     const words = pass.trim();
-    // The recovery code is long and looks nothing like a passphrase, so either goes in the one box.
-    const isCode = /^[0-9A-Z]{4}([- ][0-9A-Z]{2,5}){6,}$/i.test(words);
-    await join(box.sealed, isCode ? { code: words } : { passphrase: pass });
+    // The recovery code looks nothing like a passphrase, so either goes in the one box.
+    await join(box.sealed, looksLikeRecoveryCode(words) ? { code: words } : { passphrase: pass });
     setPass('');
     setBox(null);
     setStep('start');
     say('In. Your devices will keep up with each other now.');
   });
   const saveFile = () => run(async () => {
-    const how = await giveFile(`badgr.me-${new Date().toISOString().slice(0, 10)}.badgr`, await sealedFile(), 'text/plain');
+    const how = await giveFile(`badgr.me-${fileDay(Date.now())}.badgr`, await sealedFile(), 'text/plain');
     if (how === 'saved') say('Saved to your downloads. It’s locked with your passphrase.');
   });
   const openFile = () => run(async () => {

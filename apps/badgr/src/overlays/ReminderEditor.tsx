@@ -2,14 +2,14 @@
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
-  DAY_NAMES, HOUR, NO_REPEAT, REGISTRY, addDays, appRules, blankReminder, fireTime, iso, isLive, melodyName, ms, nagPlan, notesMode, ownColor, parseEntry, parts, preview, put, roundPreview, sayDate, sayDuration,
-  sayHeadsUp, sayNag, sayRepeat, sayRounds, sayWhen, setDue, shortDay, startNotes, startOfDay, tidyTitle, togglePause, words, type Escalate, type HeadsUp, type Nag, type Reminder, type Repeat, type Rounds,
+  DAY_NAMES, HOUR, NO_REPEAT, REGISTRY, addDays, addItems, appRules, blankReminder, fireTime, iso, isLive, melodyName, ms, nagPlan, notesMode, ownColor, parseEntry, parts, preview, put, rebase, roundPreview, sayDate, sayDuration,
+  sayHeadsUp, sayNag, sayRepeat, sayRounds, sayWhen, setDue, shortDay, startNotes, startOfDay, tidyTitle, togglePause, words, type Doc, type Escalate, type HeadsUp, type Nag, type Reminder, type Repeat, type Rounds,
 } from '@alarmed/core';
 import { askWhere } from '../device/position';
 import { copyReminder, done, drop, undone } from '../state/do';
 import { useNow } from '../state/clock';
 import { askMay } from '../state/may';
-import { use, useSettings } from '../state/store';
+import { commit, use, useSettings } from '../state/store';
 import { act, addPlace, open, say } from '../state/ui';
 import { Chips, Field, Fold, Key, Segments, Switch } from '../ui/kit';
 import { Count, Line, MelodyPicker, Minutes, NotesBox, Rule } from '../ui/parts';
@@ -26,7 +26,7 @@ const ESCALATE: { value: Escalate; label: string }[] = [
   { value: 'none', label: 'Same pace' }, { value: 'tighten', label: 'Closer' }, { value: 'louder', label: 'Louder' }, { value: 'both', label: 'Both' },
 ];
 
-export function ReminderEditor({ draft: from, isNew, start, onClose, under }: { draft: Reminder; isNew: boolean; start?: 'notes' | 'place'; onClose: () => void; under: boolean }) {
+export function ReminderEditor({ draft: from, base = from, isNew, start, onClose, under }: { draft: Reminder; base?: Reminder; isNew: boolean; start?: 'notes' | 'place'; onClose: () => void; under: boolean }) {
   const t = useTheme();
   const s = useSettings();
   const doc = use((x) => x.doc);
@@ -43,6 +43,8 @@ export function ReminderEditor({ draft: from, isNew, start, onClose, under }: { 
   const [more, setMore] = useState(!isNew || !appRules(s).tuckOptions);
   const [kind, setKind] = useState<'time' | 'place' | 'none'>(from.place || start === 'place' ? 'place' : from.dueAt ? 'time' : 'none');
   const [mode, setMode] = useState(notesMode(from.notes, s));
+  /** Typed in the box for the next item, but not added yet. */
+  const [loose, setLoose] = useState('');
   const [opened] = useState(now);
 
   const read = useMemo(() => (literal ? null : parseEntry(text, opened, s, doc)), [literal, text, opened, s, doc]);
@@ -89,25 +91,32 @@ export function ReminderEditor({ draft: from, isNew, start, onClose, under }: { 
     setHands(new Set([...hands, 'when', 'place']));
   };
 
+  const all = loose.trim() ? addItems(r.notes, loose) : r.notes;
+  const final: Reminder = { ...r, title, notes: mode === 'checklist' && all.trim() ? startNotes(all, { ...s, 'add.checklist': 'checklist' }) : all };
+  const changed = JSON.stringify(r) !== JSON.stringify(base) || text !== base.title || loose.trim() !== '';
+  const lost = shownKind === 'place' && !r.place;
+  /** Only what was changed here, on top of whatever happened to it meanwhile. */
+  const keep = (d: Doc, n: number) => put(d, 'reminders', rebase(base, final, d.reminders.find((x) => x.id === final.id)), n);
   const save = () => {
-    if (!canSave) return;
-    const final: Reminder = { ...r, title, notes: mode === 'checklist' && r.notes.trim() ? startNotes(r.notes, { ...s, 'add.checklist': 'checklist' }) : r.notes };
+    if (!canSave || lost) return;
     const at = fireTime(final);
-    act(isNew ? (at !== null && at > now ? `${title}: ${sayWhen(at, now, s)}` : `“${title}” added`) : `“${title}” saved`, (d, n) => put(d, 'reminders', final, n));
+    act(isNew ? (at !== null && at > now ? `${title}: ${sayWhen(at, now, s)}` : `“${title}” added`) : `“${title}” saved`, keep);
     onClose();
     // Asked now, when it's plain why, and never before there's something to ring about.
     void askMay();
     if (final.place) void askWhere();
   };
   const leave = () => {
-    const changed = JSON.stringify(r) !== JSON.stringify(from) || text !== from.title;
     onClose();
     if (!changed || (isNew && !text.trim())) return;
-    say(isNew ? 'Thrown away.' : 'Changes thrown away.', { action: { label: 'Bring it back', run: () => open({ kind: 'reminder', isNew, draft: { ...r, title: text } }) } });
+    say(isNew ? 'Thrown away.' : 'Changes thrown away.', { action: { label: 'Bring it back', run: () => open({ kind: 'reminder', isNew, base, draft: { ...final, title: text } }) } });
+  };
+  /** Pressed with something changed: it's plain you meant that too. */
+  const saveFirst = () => {
+    if (changed && canSave && !lost) commit(null, keep);
   };
 
   const look = preview(r, s, now);
-  const lost = shownKind === 'place' && !r.place;
   return (
     <Sheet
       title={isNew ? 'New reminder' : 'Edit reminder'}
@@ -278,15 +287,15 @@ export function ReminderEditor({ draft: from, isNew, start, onClose, under }: { 
           </Rule>
 
           <Rule label="Notes" value={r.notes.trim() ? r.notes.replace(/- \[[ x]\] /g, '').split('\n').filter(Boolean).join(', ') : 'None'} open={part === 'notes'} onToggle={toggle('notes')}>
-            <NotesBox value={r.notes} onChange={(notes) => set({ notes })} mode={mode} onMode={setMode} />
+            <NotesBox value={r.notes} onChange={(notes) => set({ notes })} mode={mode} onMode={setMode} onLoose={setLoose} />
           </Rule>
 
           <Line label="Paused" help="Stays on the list, makes no noise."><Switch label="Paused" value={r.pausedAt !== null} onChange={() => setOwn(togglePause(r, Date.now()))} /></Line>
         </View>
         {!isNew && (
           <View style={styles.end}>
-            {r.completedAt ? <Key label="Put it back" icon="reopen" onPress={() => { undone(r.id); onClose(); }} style={styles.endKey} /> : <Key label="Done" icon="check" onPress={() => { done([r.id]); onClose(); }} style={styles.endKey} />}
-            <Key label="Copy" icon="copy" onPress={() => { onClose(); copyReminder(r.id); }} style={styles.endKey} />
+            {r.completedAt ? <Key label="Put it back" icon="reopen" onPress={() => { saveFirst(); undone(r.id); onClose(); }} style={styles.endKey} /> : <Key label="Done" icon="check" onPress={() => { saveFirst(); done([r.id]); onClose(); }} style={styles.endKey} />}
+            <Key label="Copy" icon="copy" onPress={() => { onClose(); copyReminder(final); }} style={styles.endKey} />
             <Key label="Delete" icon="trash" tone="late" onPress={() => { drop('reminders', [r.id]); onClose(); }} style={[styles.endKey, { backgroundColor: t.color.key }]} />
           </View>
         )}

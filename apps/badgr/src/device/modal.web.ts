@@ -49,6 +49,14 @@ export function useModal(ref: RefObject<HostInstance | null>, active: boolean, o
   }, [ref, active]);
 }
 
+/** The button that led to the next step went with the last one. Put the keyboard back inside. */
+export function refocus(ref: RefObject<HostInstance | null>): void {
+  const el = ref.current as unknown as HTMLElement | null;
+  if (!el || (document.activeElement && document.activeElement !== document.body)) return;
+  el.tabIndex = -1;
+  el.focus({ preventScroll: true });
+}
+
 /** How much of the window the on-screen keyboard covers. */
 export function useKeyboard(): number {
   const [h, setH] = useState(0);

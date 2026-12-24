@@ -1,11 +1,12 @@
 /** One setting. The table says what kind it is; this draws the right control and wires it to the store. */
-import { memo, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import {
-  DEFAULTS, REGISTRY, isTimeZone, sayClock, sayMinute, step, theme, type Def, type Key as SettingKey, type Settings,
+  DEFAULTS, REGISTRY, isTimeZone, readDistance, sayClock, sayMinute, step, theme, type Def, type Key as SettingKey, type Settings,
 } from '@alarmed/core';
 import { feel } from '../device/feel';
-import { setting, use, useSettings } from '../state/store';
+import { usesMiles } from '../device/locale';
+import { get, setting, use, useSettings } from '../state/store';
 import { Icon } from '../ui/Icon';
 import { Field, IconKey, Key, Segments, Stepper, Switch } from '../ui/kit';
 import { MelodyPicker, Minutes, Rule, readMinutes } from '../ui/parts';
@@ -80,10 +81,10 @@ export const SettingRow = memo(function SettingRow({ id, from }: { id: SettingKe
           onStep={(dir) => set(step(d, n, dir))}
           atMin={step(d, n, -1) === n}
           atMax={step(d, n, 1) === n}
-          typed={d.unit === 'percent' ? String(Math.round(n * 100)) : d.unit === 'min' && n % 60 === 0 && n > 0 ? `${n / 60}h` : String(n)}
+          typed={d.unit === 'meters' ? sayNumber(d, n, s) : d.unit === 'percent' ? String(Math.round(n * 100)) : d.unit === 'min' && n % 60 === 0 && n > 0 ? `${n / 60}h` : String(n)}
           onType={(text) => {
             const plain = Number(text.replace(/[^\d.-]/g, ''));
-            const x = d.unit === 'min' ? (readMinutes(text) ?? (plain === 0 ? 0 : NaN)) : d.unit === 'percent' ? plain / 100 : plain;
+            const x = d.unit === 'min' ? (readMinutes(text) ?? (plain === 0 ? 0 : NaN)) : d.unit === 'percent' ? plain / 100 : d.unit === 'meters' ? Math.round(readDistance(text, s, usesMiles) ?? NaN) : plain;
             if (text.trim() && Number.isFinite(x)) set(Math.min(Math.max(x, stops[0]), stops[stops.length - 1]));
           }}
         />,
@@ -122,10 +123,10 @@ export const SettingRow = memo(function SettingRow({ id, from }: { id: SettingKe
       return fold(<MelodyPicker label={d.label} value={v as string} silent onChange={(m) => m && set(m)} />);
 
     case 'text':
-      return frame(<TextSetting key={v as string} label={d.label} value={v as string} secret={d.secret} url={d.check === 'url'} placeholder={d.placeholder} max={d.maxLength} onChange={set} />, true);
+      return frame(<TextSetting id={id} key={v as string} label={d.label} value={v as string} secret={d.secret} url={d.check === 'url'} placeholder={d.placeholder} max={d.maxLength} onChange={set} />, true);
 
     case 'lines':
-      return frame(<LinesSetting key={(v as string[]).join('\n')} label={d.label} value={v as readonly string[]} placeholder={d.placeholder} onChange={set} />, true);
+      return frame(<LinesSetting id={id} key={(v as string[]).join('\n')} label={d.label} value={v as readonly string[]} placeholder={d.placeholder} onChange={set} />, true);
 
     case 'zone':
       return fold(<ZoneSetting value={v as string} onChange={set} />);
@@ -193,24 +194,48 @@ const stepSeconds = (n: number, dir: 1 | -1): number => {
   return Math.max(5, Math.min(86_400, n + dir * by));
 };
 
+/**
+ * Leaving a box saves it, and so does shutting the page it's on: a phone doesn't always say the box
+ * was left first. Unless the setting has been changed by something else since, which then stands.
+ */
+function useLastWord(id: SettingKey, was: unknown, say: () => void): void {
+  const latest = useRef(say);
+  useEffect(() => {
+    latest.current = say;
+  });
+  useEffect(() => () => {
+    if (JSON.stringify(get().s[id]) === JSON.stringify(was)) latest.current();
+    // Only on the way out: the row is keyed by its value, so a new value is a new box.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+}
+
 /** Saved when you leave the box, not on every letter: half an address isn't an address. */
-function TextSetting({ label, value, secret, url, placeholder, max, onChange }: { label: string; value: string; secret?: boolean; url?: boolean; placeholder?: string; max: number; onChange: (v: string) => void }) {
+function TextSetting({ id, label, value, secret, url, placeholder, max, onChange }: { id: SettingKey; label: string; value: string; secret?: boolean; url?: boolean; placeholder?: string; max: number; onChange: (v: string) => void }) {
   const [text, setText] = useState(value);
   const [show, setShow] = useState(false);
   const bad = url && text.trim() !== '' && !/^https?:\/\/[^\s/]+/.test(text.trim());
+  const done = () => {
+    if (!bad && text.trim() !== value) onChange(text.trim());
+  };
+  useLastWord(id, value, done);
   return (
     <View style={{ gap: 4 }}>
       <View style={styles.many}>
-        <Field label={label} value={text} onChangeText={setText} onBlur={() => !bad && onChange(text.trim())} onSubmitEditing={() => !bad && onChange(text.trim())} secureTextEntry={secret && !show} placeholder={placeholder} maxLength={max} autoCapitalize="none" autoCorrect={false} autoComplete="off" spellCheck={false} keyboardType={url ? 'url' : 'default'} style={styles.fill} />
+        <Field label={label} value={text} onChangeText={setText} onBlur={done} onSubmitEditing={done} secureTextEntry={secret && !show} placeholder={placeholder} maxLength={max} autoCapitalize="none" autoCorrect={false} autoComplete="off" spellCheck={false} keyboardType={url ? 'url' : 'default'} style={styles.fill} />
         {secret && <Key label={show ? 'Hide' : 'Show'} size="small" tone="plain" onPress={() => setShow(!show)} />}
       </View>
       {bad && <T size="small" ink="late" role="alert">That needs to start with https://</T>}
     </View>
   );
 }
-function LinesSetting({ label, value, placeholder, onChange }: { label: string; value: readonly string[]; placeholder: string; onChange: (v: string[]) => void }) {
+function LinesSetting({ id, label, value, placeholder, onChange }: { id: SettingKey; label: string; value: readonly string[]; placeholder: string; onChange: (v: string[]) => void }) {
   const [text, setText] = useState(value.join('\n'));
-  return <Field label={label} multiline value={text} onChangeText={setText} onBlur={() => onChange(text.split('\n').map((x) => x.trim()).filter(Boolean))} placeholder={`${placeholder}\nOne to a line`} />;
+  const done = () => {
+    if (text !== value.join('\n')) onChange(text.split('\n').map((x) => x.trim()).filter(Boolean));
+  };
+  useLastWord(id, value, done);
+  return <Field label={label} multiline value={text} onChangeText={setText} onBlur={done} placeholder={`${placeholder}\nOne to a line`} />;
 }
 
 function ZoneSetting({ value, onChange }: { value: string; onChange: (v: string) => void }) {

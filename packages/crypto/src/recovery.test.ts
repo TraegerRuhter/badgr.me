@@ -142,6 +142,11 @@ describe("a wrong code fails loudly (the point of the checksum)", () => {
 });
 
 describe("looksLikeRecoveryCode", () => {
+  it("still knows one with a slip in it, so the message can say so", () => {
+    const code = formatRecoveryCode(new Uint8Array(32).map((_, i) => i * 7));
+    expect(looksLikeRecoveryCode(`Z${code.slice(1)}`)).toBe(true);
+    expect(looksLikeRecoveryCode(code.slice(0, -1))).toBe(true);
+  });
   it("recognises a code regardless of formatting", () => {
     const code = formatRecoveryCode(key(5));
     expect(looksLikeRecoveryCode(code)).toBe(true);
@@ -151,5 +156,7 @@ describe("looksLikeRecoveryCode", () => {
   it("does not mistake a passphrase for one", () => {
     expect(looksLikeRecoveryCode("correct horse battery staple")).toBe(false);
     expect(looksLikeRecoveryCode("")).toBe(false);
+    expect(looksLikeRecoveryCode("blue cat runs far over the red hill")).toBe(false);
+    expect(looksLikeRecoveryCode("four five nine tens lots more word okay then some and that makes fifty six")).toBe(false);
   });
 });

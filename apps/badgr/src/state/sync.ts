@@ -69,11 +69,19 @@ const run = createCoalescedRunner(async () => {
     set({ busy: false, trouble: plain(e) });
   }
 });
-export async function syncNow(): Promise<void> {
-  if (await claim('sync', 1_000)) await run();
+/** False when another tab is at it this very second. */
+export async function syncNow(): Promise<boolean> {
+  const mine = await claim('sync', 1_000);
+  if (mine) await run();
+  return mine;
 }
 
 let soon: ReturnType<typeof setTimeout> | null = null;
+/** A change made while another tab was busy sending may not have been in what it sent. So ask again. */
+function sendSoon(wait: number): void {
+  if (soon) clearTimeout(soon);
+  soon = setTimeout(() => void syncNow().then((went) => went || sendSoon(1_500)), wait);
+}
 let every: ReturnType<typeof setInterval> | null = null;
 let everyMs = 0;
 function pace(): void {
@@ -93,8 +101,7 @@ export async function startSync(): Promise<void> {
     if (doc === last) return;
     last = doc;
     if (quiet || !vault) return;
-    if (soon) clearTimeout(soon);
-    soon = setTimeout(() => void syncNow(), 2_500);
+    sendSoon(2_500);
   });
   AppState.addEventListener('change', (to) => to === 'active' && void syncNow());
   try {
@@ -136,7 +143,9 @@ export async function boxFromServer(id: string): Promise<Uint8Array> {
   const { s } = get();
   const home = homeServer(s, pageUrl());
   if (!home) throw new Error('No server set.');
-  const r = await fetch(`${home.url}/${id}/current`, { headers: home.headers, cache: 'no-store' });
+  const r = await fetch(`${home.url}/${id}/current`, { headers: home.headers, cache: 'no-store', signal: AbortSignal.timeout(30_000) }).catch(() => {
+    throw new Error('Couldn’t reach the server.');
+  });
   if (!r.ok) throw new Error(`The server answered ${r.status}.`);
   return new Uint8Array(await r.arrayBuffer());
 }

@@ -36,6 +36,14 @@ export function writeChecklist(items: readonly Pick<CheckItem, "text" | "done">[
   return items.map((i) => writeItem(i.text, i.done)).join("\n");
 }
 
+/** More items on the end, one to a line. */
+export function addItems(notes: string, text: string): string {
+  const more = text.split("\n").map((l) => l.trim()).filter(Boolean);
+  if (!more.length) return notes;
+  const have = parseChecklist(isChecklist(notes) || !notes.trim() ? notes : toChecklist(notes));
+  return writeChecklist([...have, ...more.map((t) => ({ text: t, done: false }))]);
+}
+
 /** A line that isn't an item any more (edited elsewhere) is left alone. */
 export function toggleItem(notes: string, line: number): string {
   const rows = notes.split("\n");

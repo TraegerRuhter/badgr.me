@@ -1,7 +1,7 @@
 /** Everything you can do to a reminder or a timer, each with its message and its way back. */
 import {
   acknowledge, addTime, aiRequest, appRules, crossed, doneMelody, edit, finish, fireTime, nudge, pause, put, readAi, remove, reopen, reset, sayDuration, sayTimer, sayWhen, setDue, skip,
-  snoozeChoices, snoozeMinutes, snoozeUntil, soundPlan, stamp, start, togglePause, uid, viewTimer, type FreshLine, type Reminder, type Timer, MIN,
+  rebase, snoozeMinutes, snoozeUntil, soundPlan, stamp, start, togglePause, tomorrowMorning, uid, viewTimer, type FreshLine, type Reminder, type Timer, MIN,
 } from '@alarmed/core';
 import { feel } from '../device/feel';
 import { kv } from '../device/disk';
@@ -17,14 +17,19 @@ const findTimer = (id: string): Timer | undefined => get().doc.timers.find((t) =
 
 /* ------------------------------------------------------------- reminders */
 
-export function done(ids: readonly string[]): void {
+/** A second tap that lands before the row has moved on would finish tomorrow's as well. */
+const justDone = new Map<string, number>();
+export function done(list: readonly string[]): void {
   const { s } = get();
   const now = Date.now();
+  const ids = [...new Set(list)].filter((id) => Math.abs(now - (justDone.get(id) ?? 0)) > 600);
   const first = find(ids[0]);
   if (!first) return;
   const next = fireTime(finish(first, now, s));
   const over = finish(first, now, s).completedAt !== null;
   const label = ids.length > 1 ? `${many(ids.length, 'reminder')} done` : over || next === null ? `${name(first)} done` : `Done. Next: ${sayWhen(next, now, s)}`;
+  justDone.clear();
+  ids.forEach((id) => justDone.set(id, now));
   feel('done');
   const tune = doneMelody(s);
   if (tune) void play(tune, { ...soundPlan(s), loops: 1, fadeMs: 0 });
@@ -48,10 +53,7 @@ export function snooze(ids: readonly string[], until?: number): void {
   ids.forEach((id) => void askAi(id));
 }
 export function snoozeTomorrow(id: string): void {
-  const r = find(id);
-  if (!r) return;
-  const c = snoozeChoices(r, Date.now(), get().s).find((x) => x.name === 'tomorrow');
-  if (c) snooze([id], c.at);
+  snooze([id], tomorrowMorning(Date.now(), get().s));
 }
 
 export function shift(ids: readonly string[], minutes: number): void {
@@ -80,8 +82,9 @@ export function drop(where: 'reminders' | 'timers' | 'places' | 'categories', id
   act(`${ids.length > 1 ? many(ids.length, 'thing') : name({ title: row.title ?? row.name ?? '' })} deleted`, (d, t) => ids.reduce((doc, id) => remove(doc, where, id, t), d));
 }
 
-export function copyReminder(id: string): void {
-  const r = find(id);
+/** From the list, or from an editor with changes in it: then the copy has them, and the first stays as it was. */
+export function copyReminder(from: string | Reminder): void {
+  const r = typeof from === 'string' ? find(from) : from;
   if (!r) return;
   const now = Date.now();
   open({ kind: 'reminder', isNew: true, draft: { ...r, ...stamp(now), completedAt: null, snoozedUntil: null, snoozes: 0, doneCount: 0, source: null, place: r.place ? { ...r.place, firedAt: null } : null } });
@@ -144,6 +147,11 @@ export const whenFresh = (f: () => void): void => {
   onFresh = f;
 };
 
+export function forgetLines(): void {
+  fresh = {};
+  kv.del(FRESH);
+}
+
 async function askAi(id: string): Promise<void> {
   const r = find(id);
   const req = r && aiRequest(r, get().s);
@@ -180,10 +188,11 @@ export function rewind(id: string): void {
   const t = findTimer(id);
   if (t) act(`${t.title ? name(t) : 'Timer'} reset`, (d, now) => edit(d, 'timers', id, (x) => reset(x, now), now));
 }
-export function runNow(draft: Timer): void {
-  commit(`${draft.title || 'Timer'} started`, (d, now) => put(d, 'timers', start(draft, now), now));
+/** `from` is how it was when the editor opened. */
+export function runNow(draft: Timer, from: Timer = draft): void {
+  commit(`${draft.title || 'Timer'} started`, (d, now) => put(d, 'timers', start(rebase(from, draft, d.timers.find((t) => t.id === draft.id)), now), now));
 }
-export function copyTimer(id: string): void {
-  const t = findTimer(id);
+export function copyTimer(from: string | Timer): void {
+  const t = typeof from === 'string' ? findTimer(from) : from;
   if (t) open({ kind: 'timer', isNew: true, draft: { ...t, ...stamp(Date.now()), steps: t.steps.map((x) => ({ ...x, id: uid() })), run: { startedAt: null, bankedMs: 0, addedMs: 0, gate: null, ackAt: null } } });
 }

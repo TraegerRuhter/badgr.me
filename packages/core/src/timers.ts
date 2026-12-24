@@ -21,13 +21,41 @@ export function totalMs(t: Timer): number {
   return t.kind === "up" ? Infinity : passMs(t) * loops(t) + t.run.addedMs;
 }
 
+/** Steps in one pass. A plain countdown is a queue of one. */
+const width = (t: Timer): number => (t.kind === "queue" ? t.steps.length : 1);
+
+const sums = new WeakMap<readonly Step[], number[]>();
+/** Where each step ends within a pass. Kept, because a long workout asks for it hundreds of times a second. */
+function endsOf(steps: readonly Step[]): number[] {
+  let ends = sums.get(steps);
+  if (!ends) {
+    let n = 0;
+    ends = steps.map((s) => (n += stepMs(s)));
+    sums.set(steps, ends);
+  }
+  return ends;
+}
+
 /** End of a step, counting every loop's steps in one line. */
 function stepEnd(t: Timer, flat: number): number {
-  const n = t.steps.length;
+  const n = width(t);
   if (!n) return 0;
-  const inPass = t.steps.slice(0, (flat % n) + 1).reduce((sum, s) => sum + stepMs(s), 0);
-  const last = flat >= n * loops(t) - 1;
-  return Math.floor(flat / n) * passMs(t) + inPass + (last ? t.run.addedMs : 0);
+  const inPass = t.kind === "queue" ? endsOf(t.steps)[flat % n] : passMs(t);
+  let added = 0;
+  let placed = 0;
+  for (const [step, ms] of t.run.adds ?? []) {
+    placed += ms;
+    if (step <= flat) added += ms;
+  }
+  if (flat >= n * loops(t) - 1) added += t.run.addedMs - placed;
+  return Math.floor(flat / n) * passMs(t) + inPass + added;
+}
+/** The step it's on, counting every loop's steps in one line. */
+function flatAt(t: Timer, spent: number): number {
+  const last = width(t) * loops(t) - 1;
+  let flat = 0;
+  while (flat < last && spent >= stepEnd(t, flat) && !(t.run.gate !== null && flat >= t.run.gate)) flat++;
+  return flat;
 }
 
 export function elapsedMs(t: Timer, now: number): number {
@@ -65,17 +93,12 @@ export function viewTimer(t: Timer, now: number): TimerView {
   let loop = 0;
   let shown = left;
   let waiting = false;
-  if (t.kind === "queue" && t.steps.length) {
-    const count = t.steps.length * loops(t);
-    let flat = 0;
-    while (flat < count - 1 && spent >= stepEnd(t, flat) && !(t.run.gate !== null && flat >= t.run.gate)) flat++;
-    step = flat % t.steps.length;
-    loop = Math.floor(flat / t.steps.length);
+  if (width(t)) {
+    const flat = flatAt(t, spent);
+    step = flat % width(t);
+    loop = Math.floor(flat / width(t));
     shown = Math.max(0, stepEnd(t, flat) - spent);
-    waiting = !finished && running && t.run.gate !== null && shown === 0;
-  } else if (t.kind === "down" && loops(t) > 1) {
-    loop = Math.min(loops(t) - 1, Math.floor(spent / Math.max(1, passMs(t))));
-    shown = loop === loops(t) - 1 ? left : (loop + 1) * passMs(t) - spent;
+    waiting = t.kind === "queue" && !finished && running && t.run.gate !== null && shown === 0;
   }
   return {
     state: finished ? "finished" : waiting ? "waiting" : running ? "running" : spent > 0 ? "paused" : "ready",
@@ -117,7 +140,7 @@ export function reset(t: Timer, now: number): Timer {
   return { ...t, run: { ...EMPTY_RUN }, since: t.kind === "up" ? new Date(now).toISOString() : t.since };
 }
 
-/** The + button. Before it starts, this changes the timer; once it's going, only this run. */
+/** The + button. Before it starts, this changes the timer; once it's going, only this run, and the step you're on. */
 export function addTime(t: Timer, addMs: number, now: number): Timer {
   if (t.kind === "up") return t;
   const v = viewTimer(t, now);
@@ -129,7 +152,16 @@ export function addTime(t: Timer, addMs: number, now: number): Timer {
     const spent = totalMs(t);
     return { ...t, run: { ...t.run, addedMs: t.run.addedMs + addMs, bankedMs: spent, startedAt: now, ackAt: null } };
   }
-  return withRun(t, { addedMs: Math.max(elapsedMs(t, now) - passMs(t) * loops(t), t.run.addedMs + addMs) });
+  if (!width(t)) return t;
+  const spent = elapsedMs(t, now);
+  const flat = flatAt(t, spent);
+  // Taking off more than is left ends the step now. It can't end before it began.
+  const add = Math.max(spent - stepEnd(t, flat), addMs);
+  const before = t.run.adds ?? [];
+  const lastOne = before[before.length - 1];
+  const adds = lastOne?.[0] === flat ? [...before.slice(0, -1), [flat, lastOne[1] + add] as const] : [...before, [flat, add] as const];
+  // Counted from here: a step that was over and waiting for you has only the new minute left, not one that's already gone by.
+  return withRun(t, { addedMs: t.run.addedMs + add, adds, bankedMs: spent, startedAt: t.run.startedAt === null ? null : now });
 }
 
 /** On to the next step now, whether or not this one is over. */
@@ -177,7 +209,8 @@ export function timerEvents(t: Timer): TimerEvent[] {
     if (gate !== null && gate < count - 1) return out;
   } else {
     for (let k = 1; k < loops(t); k++) {
-      if (k * passMs(t) > bankedMs) out.push({ at: when(k * passMs(t)), kind: "step", step: 0, loop: k });
+      const end = stepEnd(t, k - 1);
+      if (end > bankedMs) out.push({ at: when(end), kind: "step", step: 0, loop: k });
     }
   }
   out.push({ at: when(total), kind: "finish", step: 0, loop: loops(t) - 1 });

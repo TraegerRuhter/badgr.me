@@ -13,6 +13,8 @@ export function Toast({ bottom }: { bottom: number }) {
   const [shown, setShown] = useState(toast);
   const [hold, setHold] = useState(false);
   if (toast && toast !== shown) setShown(toast);
+  // Tapped away, it can't tell us the pointer has left it. The next one mustn't wait for ever.
+  if (!toast && hold) setHold(false);
   const y = useSharedValue(1);
   const ms = t.motion.ms(170);
   const gone = useRef<ReturnType<typeof setTimeout> | null>(null);
