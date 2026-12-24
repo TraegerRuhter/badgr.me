@@ -695,3 +695,27 @@ test('no date: nothing about ringing is offered, and it comes back with a time, 
   await arrived(page);
   assert.deepEqual(await lines(), ['Badgrs', 'Snooze', 'Sound', 'Category', 'Priority', 'Notes', 'Paused']);
 });
+
+test('the line comes down from the middle of his face, on every page, whatever the size', async ({ engine, assert, onEnd }) => {
+  for (const [values, viewport] of [
+    [{}, { width: 402, height: 714 }],
+    [{ 'look.size': 0.85, 'look.stripe': 2 }, { width: 320, height: 568 }],
+    [{ 'look.size': 1.35, 'look.stripe': 8 }, { width: 402, height: 714 }],
+    [{ 'look.stripe': 3 }, { width: 1280, height: 800 }],
+  ]) {
+    const { page, end } = await start({ engine, now, onEnd, device: { viewport }, doc: { ...doc([row('a', 'Call the vet', now + 2 * H)]), settings: { values, at: {} } } });
+    for (const name of ['Reminders', 'Places', 'Timers', 'Settings']) {
+      await tab(page, name);
+      const off = await page.evaluate((wide) => {
+        const mid = (el) => { const b = el.getBoundingClientRect(); return b.left + b.width / 2; };
+        const face = [...document.querySelectorAll('[data-testid="face"] svg')].find((el) => el.checkVisibility());
+        return [...document.querySelectorAll('#root div')]
+          .filter((el) => el.checkVisibility() && Math.abs(el.getBoundingClientRect().width - wide) < 0.1 && el.getBoundingClientRect().height >= 14 && Math.abs(mid(el) - mid(face)) < 14)
+          .map((el) => mid(el) - mid(face));
+      }, values['look.stripe'] ?? 4);
+      assert.equal(off.length > 0, true, `${name}: no line found`);
+      assert.equal(off.every((n) => Math.abs(n) < 0.1), true, `${name} at ${viewport.width}, ${JSON.stringify(values)}: ${off} off`);
+    }
+    await end();
+  }
+});

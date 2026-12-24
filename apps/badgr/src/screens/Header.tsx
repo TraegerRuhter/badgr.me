@@ -55,13 +55,13 @@ export function Header({ tab, onMark }: { tab: Tab; /** Somebody touched somethi
   return (
     <View style={{ paddingTop: inset.top + 6, zIndex: 2 }}>
       <View style={[styles.top, { paddingLeft: EDGE }]}>
-        <View style={{ width: cols.time - (t.face ? (FACE - RAIL) / 2 + 2 : 0), alignItems: 'flex-end' }}>
+        <View style={{ width: cols.time - (t.face ? (FACE - RAIL) / 2 : 0), alignItems: 'flex-end' }}>
           <T size="time" weight="digits" ink="quiet" aria-label={`It’s ${clock.digits} ${clock.suffix}`}>{clock.digits}</T>
         </View>
         {t.face ? (
           <View style={styles.face} testID="face"><Badger size={FACE} level={level} /></View>
         ) : <Stripe end="top" />}
-        <View style={[styles.words, { marginLeft: t.face ? 6 : 4 }]} role={tab === 'reminders' ? 'tablist' : undefined}>
+        <View style={[styles.words, { marginLeft: 4 }]} role={tab === 'reminders' ? 'tablist' : undefined}>
           {tab === 'reminders' && [
             word('Open', !showDone, () => setUi({ showDone: false, picked: null })),
             word('Done', showDone, () => setUi({ showDone: true, picked: null })),
