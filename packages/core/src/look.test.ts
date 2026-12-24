@@ -172,6 +172,13 @@ describe("odds and ends", () => {
     for (const q of ["dayminder", "nag-me", "actionable snooze", "melody", "autocomplete", "bold graphics", "time zone override", "rotation", "pre-alarm"]) expect(searchSettings(q, "ios").length, q).toBeGreaterThan(0);
     expect(searchSettings("silent mode", "web")).not.toContain("alerts.real");
   });
+  it("they're called badgrs, and the old word still finds them", () => {
+    for (const [k, d] of Object.entries(REGISTRY)) {
+      const seen = `${d.label} ${d.help ?? ""} ${d.kind === "pick" ? d.options.map((o) => o.label).join(" ") : ""}`.replace("Nag-Me", "");
+      expect(seen, k).not.toMatch(/\bnag/i);
+    }
+    for (const q of ["nag", "nags", "nagging", "badgr", "badger"]) expect(searchSettings(q, "ios"), q).toContain("nag.on");
+  });
   it("nothing on the list is lost, however it's grouped", () => {
     const d = doc([rem(at(14, 7)), rem(at(14, 9)), rem(at(15, 9)), rem(at(20, 9)), rem(at(25, 9, 0, 1, 2027)), rem(null), rem(at(14, 9), { categoryId: "deleted-one" })]);
     for (const g of ["time", "category", "priority", "none"] as const) for (const week of [true, false]) {

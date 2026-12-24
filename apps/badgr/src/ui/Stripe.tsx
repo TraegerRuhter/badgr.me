@@ -34,7 +34,7 @@ export function Claws({ n }: { n: number }) {
   if (n <= 0) return null;
   const shown = Math.min(n, n > 6 ? 4 : 6);
   return (
-    <View style={styles.claws} aria-label={`Nagged ${n} ${n === 1 ? 'time' : 'times'}`} role="img">
+    <View style={styles.claws} aria-label={`${n} ${n === 1 ? 'badgr' : 'badgrs'} so far`} role="img">
       <Svg width={shown * 7 + 5} height={24} viewBox={`0 0 ${shown * 7 + 5} 24`} aria-hidden>
         {Array.from({ length: shown }, (_, i) => {
           const x = i * 7;

@@ -11,7 +11,7 @@ import { useNow } from '../state/clock';
 import { askMay } from '../state/may';
 import { commit, use, useSettings } from '../state/store';
 import { act, addPlace, open, say } from '../state/ui';
-import { Chips, Field, Fold, Key, Segments, Switch } from '../ui/kit';
+import { Chips, Field, Fold, IconKey, Key, Segments, Switch } from '../ui/kit';
 import { Count, Line, MelodyPicker, Minutes, NotesBox, Rule } from '../ui/parts';
 import { Icon } from '../ui/Icon';
 import { Sheet, Tight } from '../ui/Sheet';
@@ -29,31 +29,44 @@ const ESCALATE: { value: Escalate; label: string }[] = [
 
 const NAGS = [1, 5, 15, 30, 60] as const;
 /** The point of the whole thing, so it sits right under the time: how often it bugs you until you do it. One tap. */
-function NagRow({ every, label, onPick }: { /** Null when it won't. */ every: number | null; label: string; onPick: (every: number | null) => void }) {
+function NagRow({ every, label, again, says, onPick }: { /** Null when it won't. */ every: number | null; label: string; again: string; says: string; onPick: (every: number | null) => void }) {
   const t = useTheme();
   // Your own number has its place among the usual ones.
   const list = every === null || (NAGS as readonly number[]).includes(every) ? NAGS : [...NAGS, every].sort((a, b) => a - b);
   const key = (value: number | null, text: string, spoken: string) => {
     const on = value === every;
     return (
-      <Key key={text} label={text} say={spoken} role="radio" on={on} onPress={() => onPick(value)} style={[styles.nagKey, on && value !== null && { backgroundColor: t.color.accent }]}>
+      <Key key={text} label={text} say={spoken} role="radio" on={on} onPress={() => onPick(value)} style={[styles.nagKey, { backgroundColor: !on ? 'transparent' : value === null ? t.color.text : t.color.accent }]}>
         <T weight="digits" size="head" numberOfLines={1} color={on ? (value === null ? t.color.ground : t.color.onAccent) : undefined}>{text}</T>
       </Key>
     );
   };
   return (
-    <View role="radiogroup" aria-label={`${label} me every`} style={styles.nagRow} testID="nag-row">
-      <Icon name="bell" size={20} color={every === null ? t.color.quiet : t.color.accent} solid={every !== null} />
-      <T weight="heavy" ink={every === null ? 'quiet' : 'text'} numberOfLines={1}>{label}</T>
-      {key(null, 'Off', 'Off, ring once')}
-      {list.map((m) => key(m, sayShort(m), `${sayShort(m)}, ${label} every ${sayDuration(m)}`))}
+    <View style={{ gap: 8 }} testID="nag-row">
+      <View style={styles.nagTop}>
+        <Icon name="bell" size={20} color={every === null ? t.color.quiet : t.color.accent} solid={every !== null} />
+        <T weight="heavy" size="head">{label}</T>
+        <T ink="quiet" numberOfLines={1} style={styles.nagSays}>{says}</T>
+      </View>
+      <View role="radiogroup" aria-label={`${again} every`} style={[styles.nagBar, { backgroundColor: t.color.key, borderRadius: t.radius.medium }]}>
+        {key(null, 'Off', 'Off, ring once')}
+        {list.map((m) => key(m, sayShort(m), `${sayShort(m)}, ${again} every ${sayDuration(m)}`))}
+      </View>
     </View>
   );
 }
 
-/** Things closer together while the keyboard is up. */
-function Block({ children }: { children: React.ReactNode }) {
-  return <View style={[styles.block, useContext(Tight) && styles.blockTight]}>{children}</View>;
+/** Steps aside while the keyboard is up. */
+function Aside({ when = true, children }: { when?: boolean; children: React.ReactNode }) {
+  return useContext(Tight) && when ? null : <>{children}</>;
+}
+
+/** Said in full when there's room for it, a cross at the end of the row when there isn't. */
+function JustWords({ onPress }: { onPress: () => void }) {
+  const say = "Just the words. Don't read anything into them";
+  return useContext(Tight)
+    ? <IconKey icon="close" size={16} label={say} onPress={onPress} />
+    : <Key label="Just the words" say={say} size="small" tone="plain" onPress={onPress} style={styles.literal} />;
 }
 
 export function ReminderEditor({ draft: from, base = from, isNew, start, onClose, under }: { draft: Reminder; base?: Reminder; isNew: boolean; start?: 'notes' | 'place'; onClose: () => void; under: boolean }) {
@@ -104,7 +117,7 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
     ...(r.nag.mode === 'default' ? { times: s['nag.times'] || null, escalate: s['nag.escalate'] } : {}),
     ...(every === null ? { mode: 'off' } : { mode: 'on', everyMin: every }),
   });
-  const nagRow = <NagRow label={w.nag} every={plan ? plan.everyMs / MIN : null} onPick={nagEvery} />;
+  const nagRow = <NagRow label={w.nag} again={w.again} every={plan ? plan.everyMs / MIN : null} says={plan ? sayNag(plan) : 'Rings once'} onPick={nagEvery} />;
   const rep = (p: Partial<Repeat>) => set({ repeat: { ...r.repeat, ...p } }, 'repeat');
   const rounds = (p: Partial<Rounds>) => set({ rounds: { ...r.rounds, ...p }, roundBase: null, roundIndex: 0 });
   const heads = (p: Partial<HeadsUp>) => set({ headsUp: { ...r.headsUp, ...p } }, 'headsUp');
@@ -168,7 +181,7 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
         onChangeText={setText}
         onSubmitEditing={save}
         returnKeyType="done"
-        placeholder="Bug me about…"
+        placeholder="Badgr me about…"
         maxLength={2000}
         autoCapitalize={s['add.caps'] ? 'sentences' : 'none'}
       />
@@ -178,17 +191,19 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
           {read.understood.map((u, i) => (
             <View key={i} style={[styles.tag, { backgroundColor: t.color.accentWash, borderColor: t.color.accent }]}><T size="small" weight="strong">{u.text}</T></View>
           ))}
-          <Key label="Just the words" say="Just the words. Don't read anything into them" size="small" tone="plain" onPress={() => setLiteral(true)} style={styles.literal} />
+          <JustWords onPress={() => setLiteral(true)} />
         </View>
       )}
 
-      <Block>
-        <Segments
-          label="When it should ring"
-          value={shownKind}
-          onChange={setKindTo}
-          options={[{ value: 'time', label: 'At a time', icon: 'clock' }, { value: 'place', label: 'At a place', icon: 'pin' }, { value: 'none', label: 'No date' }]}
-        />
+      <View style={styles.block}>
+        <Aside when={shownKind === 'time'}>
+          <Segments
+            label="When it should ring"
+            value={shownKind}
+            onChange={setKindTo}
+            options={[{ value: 'time', label: 'At a time', icon: 'clock' }, { value: 'place', label: 'At a place', icon: 'pin' }, { value: 'none', label: 'No date' }]}
+          />
+        </Aside>
         {shownKind === 'time' && <WhenPicker at={due} onChange={(at) => { setOwn(setDue(r, at)); setKind('time'); setHands(new Set([...hands, 'when'])); }}>{nagRow}</WhenPicker>}
         {shownKind === 'place' && (
           <View style={{ gap: 10 }}>
@@ -211,9 +226,9 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
           </View>
         )}
         <T ink={look.sentence.includes("won't") ? 'late' : 'quiet'} aria-live="polite" testID="preview">{look.sentence}{look.times.length ? '.' : ''}</T>
-      </Block>
+      </View>
 
-      {!more && <Key label="More" icon="chevron" tone="ghost" onPress={() => setMore(true)} style={{ marginTop: 6 }} testID="more" />}
+      {!more && <Aside><Key label="More" icon="chevron" tone="ghost" onPress={() => setMore(true)} style={{ marginTop: 14 }} testID="more" /></Aside>}
       <Fold open={more}>
         <View style={[styles.rules, { borderTopColor: t.color.line }]}>
           {r.dueAt && (
@@ -261,7 +276,7 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
             <Segments label={w.nag} value={r.nag.mode} onChange={(m) => nag(m === 'on' && r.nag.mode === 'default' ? { mode: m, everyMin: s['nag.every'], times: s['nag.times'] || null, escalate: s['nag.escalate'] } : { mode: m })} options={[{ value: 'default', label: 'As in Settings' }, { value: 'on', label: 'My way' }, { value: 'off', label: 'Off' }]} />
             {r.nag.mode === 'on' && (
               <>
-                <Line label="Every"><Minutes label={`${w.nag} every`} value={r.nag.everyMin} stops={REGISTRY['nag.every'].stops} max={43_200} onChange={(everyMin) => nag({ everyMin })} /></Line>
+                <Line label="Every"><Minutes label={`${w.again} every`} value={r.nag.everyMin} stops={REGISTRY['nag.every'].stops} max={43_200} onChange={(everyMin) => nag({ everyMin })} /></Line>
                 <Line label="Until it's done"><Switch label="Until it's done" value={r.nag.times === null} onChange={(x) => nag({ times: x ? null : 6 })} /></Line>
                 {r.nag.times !== null && <Line label="How many times"><Count label="How many times" value={r.nag.times} max={1000} onChange={(times) => nag({ times })} /></Line>}
                 <Line label="As I ignore it" stack><Segments label="As I ignore it" value={r.nag.escalate} onChange={(escalate) => nag({ escalate })} options={ESCALATE} /></Line>
@@ -347,9 +362,10 @@ const styles = StyleSheet.create({
   got: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: -2, marginBottom: 6 },
   tag: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 3 },
   literal: { paddingHorizontal: 8, minHeight: 36 },
-  block: { gap: 12, marginTop: 8 },
-  blockTight: { gap: 6, marginTop: 0 },
-  nagRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  block: { gap: 18, marginTop: 10 },
+  nagTop: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  nagSays: { flex: 1, textAlign: 'right' },
+  nagBar: { flexDirection: 'row' },
   nagKey: { flex: 1, paddingHorizontal: 0 },
   rules: { borderTopWidth: 1, marginTop: 14 },
   days: { flexDirection: 'row', gap: 4 },

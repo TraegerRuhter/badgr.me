@@ -1,5 +1,5 @@
 /**
- * "Take out trash Tuesday 7pm every week, nag every 5 min" → a reminder.
+ * "Take out trash Tuesday 7pm every week, badgr every 5 min" → a reminder.
  *
  * Takes out only what it is sure of and leaves the rest in the title. What it understood is shown
  * as chips before anything is saved, so a wrong guess costs one tap.
@@ -106,16 +106,16 @@ export function parseEntry(input: string, now: number, s: Settings, doc: Pick<Do
     ) break;
   }
 
-  /* --- nagging --- */
+  /* --- badgrs: his word, how a phone spells it when you say it, and the old one --- */
   const nagOn = (everyMin: number): Nag => ({ mode: "on", everyMin, times: null, escalate: "none", until: null });
-  grab("(?:no|don'?t|without) nag(?:ging)?(?: me)?", "nag", () => {
+  grab("(?:no|don'?t|without) (?:nag(?:s|ging)?|badge?r(?:s|ing)?)(?: me)?", "nag", () => {
     out.nag = { ...nagOn(s["nag.every"]), mode: "off" };
   }) ||
-    grab(`(?:and )?(?:nag|bug|badger|pester)(?: me)?(?: every(?: ${NUM})?| ${NUM}) ?(min(?:ute)?s?|m|h(?:ou)?rs?|h)(?: ${NUM} times| (\\d+)x)?`, "nag", (m) => {
+    grab(`(?:and |with )?(?:nags?|bug|badge?rs?|pester)(?: me)?(?: every(?: ${NUM})?| ${NUM}) ?(min(?:ute)?s?|m|h(?:ou)?rs?|h)(?: ${NUM} times| (\\d+)x)?`, "nag", (m) => {
       const n = num(m[1] ?? m[2] ?? "1");
       out.nag = { ...nagOn(Math.max(1, n * (unit(m[3]) === "hour" ? 60 : 1))), times: m[4] ? num(m[4]) : m[5] ? Number(m[5]) : null };
     }) ||
-    grab("(?:and )?(?:nag|badger|pester) me", "nag", () => {
+    grab("(?:and )?(?:nag|badge?r|pester) me|with (?:nags|badge?rs)", "nag", () => {
       out.nag = nagOn(s["nag.every"]);
     });
 

@@ -8,7 +8,7 @@ import { use, useSettings } from '../state/store';
 import { Sheet } from '../ui/Sheet';
 import { T, useTheme } from '../ui/theme';
 
-const KIND: Record<AlertKind, string> = { heads: 'Heads-up', main: 'Alarm', round: 'Round', nag: 'Nag', place: 'Place', timer: 'Timer', timerNag: 'Timer nag', step: 'Step', refill: 'Queue low' };
+const KIND: Record<AlertKind, string> = { heads: 'Heads-up', main: 'Alarm', round: 'Round', nag: 'Badgr', place: 'Place', timer: 'Timer', timerNag: 'Timer badgr', step: 'Step', refill: 'Queue low' };
 
 /** Exactly what has been lined up, to the second. */
 export function Queue({ onClose, under }: { onClose: () => void; under: boolean }) {

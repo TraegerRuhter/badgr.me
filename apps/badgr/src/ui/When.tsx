@@ -8,6 +8,7 @@ import { useNow } from '../state/clock';
 import { useSettings } from '../state/store';
 import { Fold, IconKey, Key, useHold } from './kit';
 import { Tight } from './Sheet';
+import { stopTyping } from '../device/modal';
 import { T, useTheme } from './theme';
 
 /** Today's date with a time on it, or the time already chosen on another date. */
@@ -111,7 +112,7 @@ export function WhenPicker({ at, onChange, past = false, children }: { /** Goes 
   const c = clockParts(minuteOfDay(shown), s);
   const { quickTimes } = appRules(s);
   const tight = useContext(Tight);
-  const clock = t.type.huge * (tight ? 1.05 : 1.3);
+  const clock = t.type.huge * 1.3;
   const today = dayNumber(now);
   const gone = !past && at !== null && at <= now;
   const dayName = at === null ? 'No day yet' : dayNumber(at) === today ? 'Today' : dayNumber(at) === today + 1 ? 'Tomorrow' : dayNumber(at) === today - 1 ? 'Yesterday' : DAY_NAMES[parts(at).dow];
@@ -123,40 +124,45 @@ export function WhenPicker({ at, onChange, past = false, children }: { /** Goes 
     onChange(to);
   };
   return (
-    <View style={{ gap: tight ? 6 : 10 }}>
+    <View style={{ gap: 16 }}>
       <View style={styles.big}>
-        <Key label={`Time, ${c.digits} ${c.suffix}. Change it`} tone="plain" expanded={open === 'time'} onPress={() => setOpen(open === 'time' ? null : 'time')} style={styles.clock}>
+        <Key label={`Time, ${c.digits} ${c.suffix}. Change it`} tone="plain" expanded={open === 'time'} onPress={() => { if (tight) stopTyping(); setOpen(open === 'time' && !tight ? null : 'time'); }} style={styles.clock}>
           <T size="huge" weight="digits" color={at === null ? t.color.quiet : gone ? t.color.late : t.color.text} style={{ fontSize: clock, lineHeight: clock }}>{c.digits}</T>
           {c.suffix ? <T size="head" weight="digits" ink="quiet" style={{ marginBottom: 8 }}>{c.suffix}</T> : null}
         </Key>
-        <Key label={`Date, ${dayName}, ${sayDate(shown, now, s, false)}. Change it`} tone="plain" expanded={open === 'month'} onPress={() => setOpen(open === 'month' ? null : 'month')} style={styles.date}>
+        <Key label={`Date, ${dayName}, ${sayDate(shown, now, s, false)}. Change it`} tone="plain" expanded={open === 'month'} onPress={() => (tight ? stopTyping() : setOpen(open === 'month' ? null : 'month'))} style={styles.date}>
           <T size="head" weight="strong" numberOfLines={1}>{dayName}</T>
           <T size="small" ink={gone ? 'late' : 'quiet'} numberOfLines={1}>{gone ? 'Already past' : sayDate(shown, now, s, false)}</T>
         </Key>
+        {tight && <Key label="Change" say="Change the time, the day or the place" size="small" tone="ghost" onPress={stopTyping} style={styles.change} />}
       </View>
-      <Fold open={open === 'time'}><View style={styles.below}><TimePad value={minuteOfDay(shown)} onChange={(m) => onChange(atMinute(at ?? now, m))} /></View></Fold>
-      <Fold open={open === 'month'}><View style={styles.below}><MonthGrid value={at} onPick={(d) => { onChange(onDay(d, at, s)); setOpen(null); }} /></View></Fold>
+      <Fold open={open === 'time' && !tight}><View style={styles.below}><TimePad value={minuteOfDay(shown)} onChange={(m) => onChange(atMinute(at ?? now, m))} /></View></Fold>
+      <Fold open={open === 'month' && !tight}><View style={styles.below}><MonthGrid value={at} onPick={(d) => { onChange(onDay(d, at, s)); setOpen(null); }} /></View></Fold>
       {children}
-      <View style={styles.row} role="group" aria-label="Usual times">
-        {quickTimes.map((m, i) => {
-          const p = clockParts(m, s);
-          return <Key key={i} label={sayMinute(m, s)} on={at !== null && minuteOfDay(at) === m ? true : undefined} role="button" onPress={() => quick(m)} style={styles.quick}><T weight="digits" size="head" color={at !== null && minuteOfDay(at) === m ? t.color.ground : undefined}>{p.digits}{p.suffix ? ` ${p.suffix}` : ''}</T></Key>;
-        })}
-      </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={styles.strip} contentContainerStyle={styles.stripIn} role="group" aria-label="Days">
-        {Array.from({ length: 14 }, (_, i) => {
-          const d = addDays(now, i);
-          const p = parts(d);
-          const on = at !== null && dayNumber(at) === dayNumber(d);
-          return (
-            <Key key={i} label={i === 0 ? 'Today' : i === 1 ? `Tomorrow, ${DAY_NAMES[p.dow]}` : `${DAY_NAMES[p.dow]} ${MONTH_NAMES[p.mo]} ${p.d}`} on={on ? true : undefined} role="button" onPress={() => onChange(onDay(d, at, s))} style={[styles.stripKey, tight && styles.stripTight]}>
-              <T size="small" color={on ? t.color.ground : t.color.quiet}>{i === 0 ? 'Today' : p.d === 1 ? shortMonth(p.mo) : shortDay(p.dow)}</T>
-              <T size="time" weight="digits" color={on ? t.color.ground : undefined}>{p.d}</T>
-            </Key>
-          );
-        })}
-        <Key label="Pick from a calendar" onPress={() => setOpen('month')} icon="calendar" hideLabel style={[styles.stripKey, tight && styles.stripTight]} />
-      </ScrollView>
+      {!tight && (
+        <View style={{ gap: 8 }}>
+          <View style={styles.row} role="group" aria-label="Usual times">
+            {quickTimes.map((m, i) => {
+              const p = clockParts(m, s);
+              return <Key key={i} label={sayMinute(m, s)} on={at !== null && minuteOfDay(at) === m ? true : undefined} role="button" onPress={() => quick(m)} style={styles.quick}><T weight="digits" size="head" color={at !== null && minuteOfDay(at) === m ? t.color.ground : undefined}>{p.digits}{p.suffix ? ` ${p.suffix}` : ''}</T></Key>;
+            })}
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={styles.strip} contentContainerStyle={styles.stripIn} role="group" aria-label="Days">
+            {Array.from({ length: 14 }, (_, i) => {
+              const d = addDays(now, i);
+              const p = parts(d);
+              const on = at !== null && dayNumber(at) === dayNumber(d);
+              return (
+                <Key key={i} label={i === 0 ? 'Today' : i === 1 ? `Tomorrow, ${DAY_NAMES[p.dow]}` : `${DAY_NAMES[p.dow]} ${MONTH_NAMES[p.mo]} ${p.d}`} on={on ? true : undefined} role="button" onPress={() => onChange(onDay(d, at, s))} style={styles.stripKey}>
+                  <T size="small" color={on ? t.color.ground : t.color.quiet}>{i === 0 ? 'Today' : p.d === 1 ? shortMonth(p.mo) : shortDay(p.dow)}</T>
+                  <T size="time" weight="digits" color={on ? t.color.ground : undefined}>{p.d}</T>
+                </Key>
+              );
+            })}
+            <Key label="Pick from a calendar" onPress={() => setOpen('month')} icon="calendar" hideLabel style={styles.stripKey} />
+          </ScrollView>
+        </View>
+      )}
     </View>
   );
 }
@@ -178,6 +184,6 @@ const styles = StyleSheet.create({
   quick: { flex: 1, paddingHorizontal: 2 },
   strip: { marginHorizontal: -18, flexGrow: 0 },
   stripIn: { paddingHorizontal: 18, gap: 6 },
-  stripTight: { minHeight: 48, paddingVertical: 2 },
+  change: { marginLeft: 'auto' },
   stripKey: { width: 54, flexDirection: 'column', gap: 0, paddingHorizontal: 0, minHeight: 58 },
 });

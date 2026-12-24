@@ -13,7 +13,7 @@ import { T, useTheme, useWide } from './theme';
 /** Which open thing this is, so the browser's Back leaves it the way its own × does. */
 export const OverlayKey = createContext<number | null>(null);
 
-/** True while the keyboard is up and there's little room: pieces inside draw themselves closer together. */
+/** True while the keyboard is up and there's little room: what isn't needed to write one steps aside. */
 export const Tight = createContext(false);
 
 export interface SheetProps {

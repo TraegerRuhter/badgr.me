@@ -70,7 +70,7 @@ export type Def = Toggle | Pick<string> | Num | Clock | Numbers | Text | Lines |
 
 export const GROUPS = {
   look: "Looks",
-  nag: "Nagging",
+  nag: "Badgrs",
   voice: "Attitude",
   snooze: "Snoozing",
   alerts: "Alarms",

@@ -23,7 +23,7 @@ import { Ring } from './overlays/Ring';
 import { useLetters } from './ui/fonts';
 
 const TABS: { id: Tab; label: string; icon: IconName; add: string }[] = [
-  { id: 'reminders', label: 'Reminders', icon: 'list', add: 'Bug me about…' },
+  { id: 'reminders', label: 'Reminders', icon: 'list', add: 'Badgr me about…' },
   { id: 'places', label: 'Places', icon: 'pin', add: 'Remind me somewhere…' },
   { id: 'timers', label: 'Timers', icon: 'timer', add: 'Time something…' },
   { id: 'settings', label: 'Settings', icon: 'burrow', add: '' },

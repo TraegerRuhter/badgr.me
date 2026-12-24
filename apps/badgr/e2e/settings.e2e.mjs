@@ -91,8 +91,8 @@ test('the burrow holds every setting exactly once', async ({ engine, assert, onE
 test('changed settings are counted, listed, and all put back at once, with undo', async ({ engine, assert, onEnd }) => {
   const { page } = await start({ engine, now, onEnd });
   await tab(page, 'Settings');
-  await page.getByRole('switch', { name: 'Nag by default' }).click();
-  await button(page, 'Nag every: more').click();
+  await page.getByRole('switch', { name: 'Badgr me by default' }).click();
+  await button(page, 'Badgr me every: more').click();
   await button(page, '2 changed').click();
   await page.getByTestId('set-nag.on').waitFor();
   await button(page, 'Put them all back').click();
@@ -104,7 +104,7 @@ test('changed settings are counted, listed, and all put back at once, with undo'
 test('holding a stepper keeps going, and typing a value works', async ({ engine, assert, onEnd }) => {
   const { page } = await start({ engine, now, onEnd, fakeClock: false });
   await tab(page, 'Settings');
-  const more = button(page, 'Nag every: more');
+  const more = button(page, 'Badgr me every: more');
   const box = await more.boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
@@ -114,7 +114,7 @@ test('holding a stepper keeps going, and typing a value works', async ({ engine,
   assert.ok(held >= 20, `only got to ${held}`);
   await page.waitForTimeout(300);
   assert.equal((await saved(page)).settings.values['nag.every'], held, 'letting go counted as another press');
-  await button(page, /^Nag every: .*Type a value/).click();
+  await button(page, /^Badgr me every: .*Type a value/).click();
   await until('the old value is highlighted, ready to be typed over', () => page.evaluate(() => { const a = document.activeElement; return a?.tagName === 'INPUT' && a.value.length > 0 && a.selectionStart === 0 && a.selectionEnd === a.value.length; }));
   await page.keyboard.type('1h30');
   await page.keyboard.press('Enter');

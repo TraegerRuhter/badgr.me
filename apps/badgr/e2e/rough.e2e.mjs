@@ -310,15 +310,19 @@ test('with the keyboard up, what you are writing gets the room', async ({ engine
     }, way);
     await until('beside the title', async () => (await page.getByTestId('save').boundingBox()).y < 80);
     await page.getByLabel('Title').fill('call mom');
-    // The usual times and the days are both in sight, without scrolling.
-    for (const name of ['5:00 PM', /^Tomorrow, /]) {
-      const b = await button(page, name).first().boundingBox();
-      assert.ok(b.y + b.height <= 388, `${name} is under the keyboard, by ${way} (${Math.round(b.y + b.height)})`);
-    }
+    // The time and how often it nags, with air around them. The pickers have stepped aside.
     const nags = await page.getByTestId('nag-row').boundingBox();
-    assert.ok(nags.y + nags.height <= 388, 'how often it nags is in sight too');
+    assert.ok(nags.y + nags.height <= 388 - 40, `how often it nags is in sight, by ${way} (${Math.round(nags.y + nags.height)})`);
+    assert.ok(await button(page, /^Time, /).isVisible());
+    assert.equal(await button(page, '5:00 PM').count(), 0);
     const box = await dialog(page).boundingBox();
     assert.ok(box.height > 350 && Math.abs(box.y + box.height - 388) < 2, `the sheet ends where the keyboard begins, by ${way} (${JSON.stringify(box)})`);
+    if (way === 'window') {
+      // One tap and the keyboard's gone, and everything is there.
+      await button(page, /^Change the time/).click();
+      await button(page, '5:00 PM').click();
+      await page.getByRole('radio', { name: 'At a place' }).waitFor();
+    }
     await page.getByTestId('save').click();
     await until('added', async () => (await saved(page)).reminders.some((r) => r.title === 'Call mom'));
     await end();
@@ -330,8 +334,8 @@ test('how often it nags is one tap, right under the time', async ({ engine, asse
   const nag = (name) => page.getByTestId('nag-row').getByRole('radio', { name });
   await add(page);
   // As Settings says, until you say otherwise.
-  assert.equal(await nag('5m, Nag every 5 min').getAttribute('aria-checked'), 'true');
-  await nag('1m, Nag every 1 min').click();
+  assert.equal(await nag('5m, Badgr every 5 min').getAttribute('aria-checked'), 'true');
+  await nag('1m, Badgr every 1 min').click();
   await page.getByLabel('Title').fill('feed the cat');
   assert.match(await page.getByTestId('preview').innerText(), /then every min|:01 PM/);
   await page.getByTestId('save').click();
@@ -339,15 +343,15 @@ test('how often it nags is one tap, right under the time', async ({ engine, asse
   assert.deepEqual([r.nag.mode, r.nag.everyMin, r.nag.times], ['on', 1, null], 'until it is done, as in Settings');
   // Typed in words, the row follows.
   await add(page);
-  await page.getByLabel('Title').fill('stretch nag every 30 min');
-  await until('it follows the words', async () => (await nag('30m, Nag every 30 min').getAttribute('aria-checked')) === 'true');
+  await page.getByLabel('Title').fill('stretch badgr every 30 min');
+  await until('it follows the words', async () => (await nag('30m, Badgr every 30 min').getAttribute('aria-checked')) === 'true');
   await nag('Off, ring once').click();
   await page.getByTestId('save').click();
   await until('off', async () => (await saved(page)).reminders.find((x) => x.title === 'Stretch')?.nag.mode === 'off');
   // One with its own number shows it.
   await edit(page, 'Own way');
-  assert.equal(await nag('7m, Nag every 7 min').getAttribute('aria-checked'), 'true');
-  await nag('15m, Nag every 15 min').click();
+  assert.equal(await nag('7m, Badgr every 7 min').getAttribute('aria-checked'), 'true');
+  await nag('15m, Badgr every 15 min').click();
   await page.getByTestId('save').click();
   await until('changed', async () => { const x = await get(page, 'a'); return x.nag.everyMin === 15 && x.nag.times === 3; });
 });

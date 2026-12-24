@@ -16,14 +16,14 @@ Everything either old app could do, and where it is now. "Tested" means a unit o
 | Repeat hourly to yearly, every N, weekdays | both | Same; month by date or weekday, counted from the calendar or from when you finish |
 | Repeat end: forever, now, on a date, after a count | Alarmed | Never, This one, On a day, After |
 | AutoComplete | Alarmed | Same, for repeats and for Rounds |
-| Nag-Me: interval, count, until done | both | Nag; also escalation, shrinking gaps, and a day to give up |
+| Nag-Me: interval, count, until done | both | Badgrs; also escalation, shrinking gaps, and a day to give up |
 | DayMinder / Rounds: every N, by count, by length, until the end of the day, live preview | both | Rounds; also "after I finish", which badgr.me specified and never built |
 | Pre-Alarm / Lead Time, with its own melody, sound and message | both | Heads-up |
 | Actionable Snooze, per reminder | both | Same, plus next hour, tonight, tomorrow, custom |
 | Alert Message and Sound per reminder, 19 melodies | Alarmed | Same, 21 sounds |
 | Checklists and notes, auto-reset, auto-view from an alert | Alarmed | Same |
 | Categories with colours | Alarmed | Same |
-| Quick add | badgr.me | Understands dates, repeats, nags and places as you type |
+| Quick add | badgr.me | Understands dates, repeats, badgrs and places as you type |
 | Voices, tones and AI rewrites | badgr.me | Six voices plus lines you wrote, three speeds of losing patience; AI through your own server |
 
 ## Places

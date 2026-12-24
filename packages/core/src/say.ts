@@ -140,7 +140,10 @@ export function sayClock(msLeft: number, opts: { up?: boolean; tenths?: boolean 
 /* ------------------------------------------------------------------ names */
 
 export interface Words {
+  /** What the rings after the first are called: "No badgrs". */
   nag: string;
+  /** The same, before "every 5 min". */
+  again: string;
   rounds: string;
   headsUp: string;
   snooze: string;
@@ -149,8 +152,8 @@ export interface Words {
   auto: string;
 }
 const WORDS: Record<Settings["voice.words"], Words> = {
-  badgr: { nag: "Nag", rounds: "Rounds", headsUp: "Heads-up", snooze: "Snooze", sound: "Sound", queue: "Queue", auto: "Finishes itself" },
-  alarmed: { nag: "Nag-Me", rounds: "DayMinder", headsUp: "Pre-Alarm", snooze: "Actionable Snooze", sound: "Melody", queue: "Timer Queue", auto: "AutoComplete" },
+  badgr: { nag: "Badgrs", again: "Badgr", rounds: "Rounds", headsUp: "Heads-up", snooze: "Snooze", sound: "Sound", queue: "Queue", auto: "Finishes itself" },
+  alarmed: { nag: "Nag-Me", again: "Nag-Me", rounds: "DayMinder", headsUp: "Pre-Alarm", snooze: "Actionable Snooze", sound: "Melody", queue: "Timer Queue", auto: "AutoComplete" },
 };
 export const words = (s: Pick<Settings, "voice.words">): Words => WORDS[s["voice.words"]];
 
@@ -222,7 +225,7 @@ export function preview(r: Reminder, s: Settings, now: number, show = 4): Previe
   const PEEK = 60;
   const found = take(itemAlerts(r, s, now + 1), PEEK);
   if (!found.length) {
-    return { times: [], more: null, sentence: at <= now ? "That time has passed and it doesn't nag, so it won't ring." : "Its alerts are switched off, so it won't ring." };
+    return { times: [], more: null, sentence: at <= now ? "That time has passed and it has no badgrs left, so it won't ring." : "Its alerts are switched off, so it won't ring." };
   }
   let lastDay = dayOf(now, s);
   const times = found.slice(0, show).map((a) => {

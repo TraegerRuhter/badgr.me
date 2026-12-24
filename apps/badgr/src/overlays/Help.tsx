@@ -22,9 +22,9 @@ export function Help({ onClose, under }: { onClose: () => void; under: boolean }
     <Sheet title="Help" onClose={onClose} under={under} short>
       <T ink="quiet">The short version: tell badgr.me something and when. It rings, and it keeps at it until you deal with it.</T>
       <View style={{ marginTop: 8 }}>
-        {item('type', 'Just type it', 'It reads times', ['“Trash Tuesday 7pm every week” fills in the rest. So does “call mom tomorrow noon nag every 5 min”, “pills in 20 min”, “dentist Dec 28 9:30 1 day before”.', 'Put # before a category and ! for how much it matters, up to three. It shows what it understood before you save. If it’s wrong, tap “Just the words”.'])}
-        {item('row', 'Rows', 'Tap, swipe, hold', ['Tap one to move it, snooze it, edit it. Swipe right when it’s done and left for the rest. Hold to pick several at once.', 'The scratches are how many times it has nagged you.'])}
-        {item('nag', w.nag, 'Keeps ringing', ['After the alarm it rings again every few minutes until you’re done, or until it has said it enough times. Snoozing starts that over.', 'Set how often for everything in Settings, or for one reminder in its own page.'])}
+        {item('type', 'Just type it', 'It reads times', ['“Trash Tuesday 7pm every week” fills in the rest. So does “call mom tomorrow noon badgr every 5 min”, “pills in 20 min”, “dentist Dec 28 9:30 1 day before”.', 'Put # before a category and ! for how much it matters, up to three. It shows what it understood before you save. If it’s wrong, tap “Just the words”.'])}
+        {item('row', 'Rows', 'Tap, swipe, hold', ['Tap one to move it, snooze it, edit it. Swipe right when it’s done and left for the rest. Hold to pick several at once.', 'The scratches count the badgrs so far.'])}
+        {item('nag', w.nag, 'It keeps ringing', ['After the alarm it rings again every few minutes until you’re done, or until it has said it enough times. Each of those is a badgr. Snoozing starts the count over.', 'Set how often for everything in Settings, or for one reminder in its own page.'])}
         {item('rounds', w.rounds, 'Several times a day', ['For pills, water, stretching. It starts at the time you set and comes round every so often: all day, so many times, or for so long.'])}
         {item('heads', w.headsUp, 'A warning first', ['A quieter alert before the real one: ten minutes to leave, a day to buy a card.'])}
         {item('snooze', w.snooze, 'Later, not never', ['It moves only this ring. A daily 9:00 is still 9:00 tomorrow.'])}

@@ -57,6 +57,9 @@ export function refocus(ref: RefObject<HostInstance | null>): void {
   el.focus({ preventScroll: true });
 }
 
+/** Put the keyboard away. */
+export const stopTyping = (): void => (document.activeElement as HTMLElement | null)?.blur();
+
 export interface Room {
   /** How tall the page is, keyboard or not. */
   height: number;
@@ -95,10 +98,14 @@ export function useRoom(): Room {
     v?.addEventListener('resize', read);
     v?.addEventListener('scroll', read);
     addEventListener('resize', read);
+    document.addEventListener('focusin', read);
+    document.addEventListener('focusout', read);
     return () => {
       v?.removeEventListener('resize', read);
       v?.removeEventListener('scroll', read);
       removeEventListener('resize', read);
+      document.removeEventListener('focusin', read);
+      document.removeEventListener('focusout', read);
     };
   }, []);
   return room;

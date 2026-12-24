@@ -104,6 +104,14 @@ describe("quick add: repeats, nags and the rest", () => {
     expect(p("nag mom 5pm")).toMatchObject({ title: "nag mom", nag: null });
     expect(p("oven 5pm nag every hour")).toMatchObject({ title: "oven", nag: { everyMin: 60 } });
   });
+  it("reads badgrs, however they're spelled, and leaves the animal alone", () => {
+    for (const w of ["badgr every 5 min", "badgr me every 5 min", "badger 5m", "with badgrs every 5 min", "badgers every 5 minutes", "nags every 5 min"]) {
+      expect(p(`trash 7pm ${w}`), w).toMatchObject({ title: "trash", nag: { mode: "on", everyMin: 5 } });
+    }
+    for (const w of ["no badgrs", "no badgers", "without badgrs", "don't badgr me", "don't badger me"]) expect(p(`trash 7pm ${w}`), w).toMatchObject({ title: "trash", nag: { mode: "off" } });
+    for (const w of ["badgr me", "with badgrs"]) expect(p(`trash 7pm ${w}`), w).toMatchObject({ title: "trash", nag: { mode: "on", everyMin: S()["nag.every"] } });
+    for (const w of ["feed the badgers", "look at badgr.me", "badger mom"]) expect(p(`${w} 7pm`), w).toMatchObject({ title: w, nag: null });
+  });
   it("reads nagging", () => {
     expect(p("oven 5pm nag me every 2 min").nag).toMatchObject({ mode: "on", everyMin: 2, times: null });
     expect(p("oven 5pm bug me every 10 minutes 3 times")).toMatchObject({ title: "oven", nag: { everyMin: 10, times: 3 } });

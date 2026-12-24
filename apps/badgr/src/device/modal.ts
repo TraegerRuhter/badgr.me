@@ -6,6 +6,9 @@ export const useModal = (_ref: RefObject<HostInstance | null>, _active: boolean,
 
 export const refocus = (_ref: RefObject<HostInstance | null>): void => {};
 
+/** Put the keyboard away. */
+export const stopTyping = (): void => Keyboard.dismiss();
+
 export interface Room {
   /** How tall the page is, keyboard or not. */
   height: number;

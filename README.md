@@ -9,9 +9,9 @@ can't read.
 
 ## What it does
 
-- **Reminders** with nagging that gets ruder, repeats that remember they meant the 31st, rounds
+- **Reminders** with badgrs (the rings after the first) that get ruder, repeats that remember they meant the 31st, rounds
   through the day, heads-ups, snooze to a length or a time, checklists, categories, places.
-- **Quick add** that understands `trash every tue 7pm nag 5m` and shows you what it understood.
+- **Quick add** that understands `trash every tue 7pm badgr 5m` and shows you what it understood.
 - **Timers**: count down, count up, and queues that stay on time while the app is closed.
 - **Places** that ring when you arrive or leave.
 - **142 settings**, dug through five depths: Basic, A bit more, Woah still more, Are you sure?, and

@@ -131,7 +131,7 @@ export function row(r: Reminder, doc: Pick<Doc, "categories">, s: Settings, now:
     // Only when it's different from everyone else's; otherwise every row says the same thing.
     if (r.nag.mode !== "default") {
       const plan = nagPlan(r.nag, s);
-      facts.push(plan ? `${w.nag} every ${sayDuration(plan.everyMs / 60_000)}` : `No ${w.nag.toLowerCase()}`);
+      facts.push(plan ? `${w.again} every ${sayDuration(plan.everyMs / 60_000)}` : `No ${w.nag.toLowerCase()}`);
     }
     if (r.headsUp.on) facts.push(`${w.headsUp} ${sayHeadsUp(r.headsUp)}`);
   }
