@@ -130,6 +130,20 @@ describe("places", () => {
     expect(soon.events).toEqual([]);
     expect(crossings(soon.where, [home], here(900), NOW + 16 * MIN, s).events).toEqual([{ placeId: "h", trigger: "leave" }]);
   });
+  it("told each crossing only once, as iOS does: a quick errand counts, a wobble rings once, and it never gets it backwards", () => {
+    let w = crossings({}, [home], here(0), NOW, s, true).where;
+    const go = (m: number, min: number) => {
+      const x = crossings(w, [home], here(m), NOW + min * MIN, s, true);
+      w = x.where;
+      expect(w.h.inside).toBe(m < 100);
+      return x.events.map((e) => e.trigger).join();
+    };
+    // Out for four minutes, and out again after six.
+    expect([go(900, 10), go(0, 14), go(900, 16)]).toEqual(["leave", "arrive", "leave"]);
+    // Parked right on the edge.
+    expect([go(0, 60), go(900, 61), go(0, 62), go(900, 63), go(0, 64)]).toEqual(["arrive", "leave", "", "", ""]);
+    expect([go(900, 90), go(0, 200)]).toEqual(["leave", "arrive"]);
+  });
   it("never watches a place that has no pin", () => expect(crossings({}, [{ ...home, unplaced: true }], here(0), NOW, s).where).toEqual({}));
 });
 

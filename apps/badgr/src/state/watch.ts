@@ -184,11 +184,11 @@ function tapped(t: Tap): void {
 }
 
 /** Where you are has changed, or been found out. Works out what that means and rings what was waiting for it. */
-function moved(here: { lat: number; lng: number; accuracy: number }, places: Place[]): void {
+function moved(here: { lat: number; lng: number; accuracy: number }, places: Place[], once = false): void {
   const now = Date.now();
   // When it can't be read, it's learned again.
   const where: Where = kept(WHERE);
-  const got = crossings(where, places, here, now, get().s);
+  const got = crossings(where, places, here, now, get().s, once);
   kv.set(WHERE, JSON.stringify({ ...where, ...got.where }));
   if (!got.events.length) return;
   arrived(got.events);
@@ -201,7 +201,7 @@ function moved(here: { lat: number; lng: number; accuracy: number }, places: Pla
 /** iOS says only "inside" or "outside". Said again as a position, so one set of rules decides what counts. */
 export function crossedRegion(placeId: string, inside: boolean): void {
   const p = get().doc.places.find((x) => x.id === placeId);
-  if (p) moved({ lat: inside ? p.lat : p.lat > 0 ? p.lat - 5 : p.lat + 5, lng: p.lng, accuracy: 0 }, [p]);
+  if (p) moved({ lat: inside ? p.lat : p.lat > 0 ? p.lat - 5 : p.lat + 5, lng: p.lng, accuracy: 0 }, [p], true);
 }
 
 /** The switch only stays on if the phone agrees. */

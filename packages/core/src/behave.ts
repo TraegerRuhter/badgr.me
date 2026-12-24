@@ -129,15 +129,18 @@ export function metersBetween(a: { lat: number; lng: number }, b: { lat: number;
   return 2 * 6_371_000 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-/** What this device last knew about each place. */
-export type Where = Record<string, { inside: boolean; at: number; spot?: string }>;
+/** What this device last knew about each place: which side of the edge, since when, and when it last crossed the way it would cross next. */
+export type Where = Record<string, { inside: boolean; at: number; before?: number; spot?: string }>;
 
 /**
  * Which places were just entered or left. The first look only learns where you are: being at home
  * already isn't arriving. The edge has some give in it, and more when the signal is poor.
+ *
+ * `once`: it comes from someone who says each crossing a single time, as iOS does. Then waiting to see whether
+ * it's still so would be waiting for ever. It's taken as true, and only a repeat of the same crossing stays quiet.
  */
 export function crossings(
-  where: Where, places: readonly Place[], here: { lat: number; lng: number; accuracy: number }, now: number, s: Settings,
+  where: Where, places: readonly Place[], here: { lat: number; lng: number; accuracy: number }, now: number, s: Settings, once = false,
 ): { where: Where; events: { placeId: string; trigger: "arrive" | "leave" }[] } {
   const next: Where = {};
   const events: { placeId: string; trigger: "arrive" | "leave" }[] = [];
@@ -151,16 +154,18 @@ export function crossings(
     const give = Math.min(p.radius * 0.5, Math.max(10, here.accuracy * 0.5));
     const inside = was ? (was.inside ? d <= p.radius + give : d <= p.radius) : d <= p.radius;
     if (!was || inside === was.inside) {
-      next[p.id] = { inside, at: was?.at ?? 0, spot };
+      next[p.id] = { inside, at: was?.at ?? 0, ...(was?.before === undefined ? {} : { before: was.before }), spot };
       continue;
     }
-    if (now >= was.at && now - was.at < s["places.again"] * MIN) {
+    const last = once ? (was.before ?? 0) : was.at;
+    const soon = now >= last && now - last < s["places.again"] * MIN;
+    if (soon && !once) {
       // Too soon to believe. Keep the old answer, so it is noticed once the wait is over.
       next[p.id] = { ...was, spot };
       continue;
     }
-    next[p.id] = { inside, at: now, spot };
-    events.push({ placeId: p.id, trigger: inside ? "arrive" : "leave" });
+    next[p.id] = { inside, at: now, before: was.at, spot };
+    if (!soon) events.push({ placeId: p.id, trigger: inside ? "arrive" : "leave" });
   }
   return { where: next, events };
 }
