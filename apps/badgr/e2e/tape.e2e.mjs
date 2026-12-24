@@ -216,3 +216,12 @@ test('put it off until any time you slide to, from the list and from the ringing
   assert.ok(Math.abs(at - (now + 50 * M)) <= 5 * M, `it's ${(at - now) / M} minutes on`);
   assert.equal(await ring.count(), 0);
 });
+
+test('a timer you stopped is not scratched in as one you let go by', async ({ engine, assert, onEnd }) => {
+  const timer = (ackAt) => ({ id: 't', title: 'Tea', kind: 'down', seconds: 60, createdAt: iso(now - H), updatedAt: iso(now - H), run: { startedAt: now - 10 * M, bankedMs: 0, addedMs: 0, gate: null, ackAt } });
+  const one = await start({ engine, now, onEnd, doc: { ...doc([]), timers: [timer(null)] } });
+  assert.equal(await one.page.getByTestId('tape').count(), 1, 'one still waiting on you is');
+  const two = await start({ engine, now, onEnd, doc: { ...doc([]), timers: [timer(now - 8 * M)] } });
+  await button(two.page, 'Search').waitFor();
+  assert.equal(await two.page.getByTestId('tape').count(), 0);
+});

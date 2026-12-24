@@ -6,7 +6,7 @@ import Animated, { Easing, useAnimatedReaction, useAnimatedStyle, useSharedValue
 import { scheduleOnRN } from 'react-native-worklets';
 import Svg, { Path, Rect } from 'react-native-svg';
 import {
-  DAY, DAY_NAMES, HOUR, MIN, clockParts, floorMinute, marksIn, marksOf, minuteOfDay, parts, quietIn, sayDate, sayDay, sayThen, snapTime, tapeAhead, type Mark, type Reminder, type Theme,
+  DAY, DAY_NAMES, HOUR, MIN, clockParts, floorMinute, marksIn, marksOf, minuteOfDay, parts, quietIn, sayDate, sayDay, sayThen, snapTime, tapeAhead, viewTimer, type Mark, type Reminder, type Theme,
 } from '@alarmed/core';
 import { feel } from '../device/feel';
 import { useNow } from '../state/clock';
@@ -62,7 +62,12 @@ export function DayTape({ onPick }: { onPick: (m: Mark) => void }) {
   const scale = ahead === null ? 0 : (wide - zero) / ahead;
   const from = scale ? now - zero / scale : now;
   const to = now + (ahead ?? 0);
-  const marks = useMemo(() => (scale > 0 ? marksIn(doc, s, from, to) : []), [doc, s, from, to, scale]);
+  const marks = useMemo(() => {
+    if (scale <= 0) return [];
+    // One you stopped, or a step that led to the next, isn't something you let go by.
+    const waiting = new Set(doc.timers.filter((q) => q.run.ackAt === null && viewTimer(q, now).state === 'finished').map((q) => q.id));
+    return marksIn(doc, s, from, to).filter((m) => m.at > now || m.type !== 'timer' || waiting.has(m.id));
+  }, [doc, s, from, to, scale, now]);
   const quiet = useMemo(() => (scale > 0 ? quietIn(s, from, to) : []), [s, from, to, scale]);
   if (ahead === null || !marks.length) return null;
 
