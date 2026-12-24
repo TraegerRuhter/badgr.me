@@ -80,7 +80,10 @@ let soon: ReturnType<typeof setTimeout> | null = null;
 /** A change made while another tab was busy sending may not have been in what it sent. So ask again. */
 function sendSoon(wait: number): void {
   if (soon) clearTimeout(soon);
-  soon = setTimeout(() => void syncNow().then((went) => went || sendSoon(1_500)), wait);
+  soon = setTimeout(() => {
+    soon = null;
+    void syncNow().then((went) => went || sendSoon(1_500));
+  }, wait);
 }
 let every: ReturnType<typeof setInterval> | null = null;
 let everyMs = 0;
@@ -103,7 +106,12 @@ export async function startSync(): Promise<void> {
     if (quiet || !vault) return;
     sendSoon(2_500);
   });
-  AppState.addEventListener('change', (to) => to === 'active' && void syncNow());
+  AppState.addEventListener('change', (to) => {
+    // Put away right after a change: send it now, there may be no later.
+    if (to === 'active' || soon) sendSoon(0);
+  });
+  // Back in reach. A phone app hears that by being opened; a page can stand open through it.
+  (globalThis as { addEventListener?: (what: string, f: () => void) => void }).addEventListener?.('online', () => sendSoon(0));
   try {
     vault = await loadVault();
   } catch {

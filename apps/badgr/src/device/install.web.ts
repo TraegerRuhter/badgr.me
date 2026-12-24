@@ -17,7 +17,8 @@ export async function install(): Promise<void> {
   navigator.serviceWorker.addEventListener('controllerchange', () => void outOfDate().then((old) => old && ready?.()));
   try {
     const reg = await navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' });
-    document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void reg.update().catch(() => {}));
+    // Some privacy tools let a page ask for a worker and quietly hand it nothing.
+    if (reg as ServiceWorkerRegistration | undefined) document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void reg.update().catch(() => {}));
   } catch {
     // http on another machine, or a private window. Everything but offline and push still works.
   }
