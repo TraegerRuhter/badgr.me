@@ -45,6 +45,9 @@ makes every decision for both. `docs/parity.md` says where each old feature went
 - Amber means it will ring. Nothing else is amber but the one big button. What's chosen flips black for white.
 - `packages/core/src/tape.ts` says what is on a stretch of time, from `itemAlerts`, and `ui/Tape.tsx` draws it twice: along the
   top of the list, and as the ruler in an editor.
+- On a desktop the panel's room is always kept (from 1,400 px), so opening something never moves the list; empty, it shows `screens/Board.tsx`.
+  What the page itself opens goes through `page.edit`, `page.open` and so on: beside a list that replaces whatever was open,
+  unless its sheet says it is `half` written. From inside a sheet use the plain ones, which stack.
 - When it's crowded, take something away. Don't make everything smaller.
 
 ## Checking your work
@@ -60,6 +63,7 @@ drives it in a simulator with `e2e/iphone.yaml`, and keeps the screenshots.
 
 - `packages/core/src/year.test.ts` works out two years of repeats in nine time zones a second, slower way and compares.
 - `e2e/rough.e2e.mjs` is every bug that once got through: double taps, two tabs, Back, stale editors, junk in storage.
+- `e2e/access.e2e.mjs` runs axe on every screen, dark and light, phone and desktop.
 - `e2e/monkey.e2e.mjs` presses things at random. Run it for longer after a big change:
   `MONKEY=1200 SEED=1,2,3 pnpm --filter @alarmed/badgr e2e chromium monkey`.
 

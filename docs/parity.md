@@ -54,7 +54,7 @@ Everything either old app could do, and where it is now. "Tested" means a unit o
 
 ## Settings
 
-Every old setting is still there, and most have company: 142 in all, 135 on the web and the rest iPhone only.
+Every old setting is still there, and most have company: 144 in all, 137 on the web and the rest iPhone only.
 
 | Depth | Settings |
 | --- | --- |
