@@ -28,6 +28,9 @@ interface Finding {
   fix?: { label: string; run: () => void };
 }
 
+/** The worst first. */
+const rank = (x: Finding): number => (x.ok === false ? 0 : x.ok === null ? 1 : 2);
+
 /** Will it ring? Every reason it might not, checked just now, each with the way to put it right. */
 export function Checkup({ onClose, under }: { onClose: () => void; under: boolean }) {
   const t = useTheme();
@@ -132,7 +135,7 @@ export function Checkup({ onClose, under }: { onClose: () => void; under: boolea
           <T ink="quiet">{g.next ? `Next: ${sayThen(g.next.at, now, s)}, ${g.next.title || 'untitled'}` : 'Nothing lined up right now.'}</T>
         </View>
       </View>
-      {list.map((x) => (
+      {[...list].sort((a, b) => rank(a) - rank(b)).map((x) => (
         <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 8, borderTopWidth: 1, borderTopColor: t.color.line }}>
           <Icon name={x.ok ? 'check' : 'warning'} size={22} color={x.ok ? t.color.good : x.ok === null ? t.color.accent : t.color.late} />
           <View style={{ flex: 1 }}>

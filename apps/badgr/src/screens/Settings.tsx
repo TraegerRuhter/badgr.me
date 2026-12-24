@@ -49,8 +49,10 @@ export function Settings() {
   const [dug, setDug] = useState<Depth>(1);
   const scroll = useRef<ScrollViewInstance>(null);
   const changed = KEYS.filter((k) => isChanged(bag, k) && isShown(k));
+  // Put back the last one by hand and there's no such list any more, nor a button to leave it by.
+  if (mine && !changed.length) setMine(false);
   const hits = useMemo(() => searchSettings(q, HERE), [q]);
-  const flat = q.trim() ? hits : mine ? changed : null;
+  const flat = q.trim() ? hits : mine && changed.length ? changed : null;
   const inTrash = use((x) => trash(x.doc).length);
 
   const undug = dug < 5 ? ((dug + 1) as Depth) : null;
@@ -68,7 +70,7 @@ export function Settings() {
               const d = REGISTRY[k] as Def;
               return <SettingRow key={k} id={k} from={`${DEPTHS[d.depth].name} › ${GROUPS[d.group]}`} />;
             })}
-            {!flat.length && <View style={styles.none}><T size="title" weight="label">No setting for that.</T><T ink="quiet">Yet, anyway. There are {KEYS.length} others.</T></View>}
+            {!flat.length && <View style={styles.none}><T size="title" weight="label">No setting for that.</T><T ink="quiet">Yet, anyway. There are {KEYS.filter(isShown).length} others.</T></View>}
             {!q && changed.length > 0 && <Key label="Put them all back" icon="reopen" style={{ marginTop: 18 }} onPress={() => { resetAll(changed); setMine(false); }} />}
           </View>
         ) : (

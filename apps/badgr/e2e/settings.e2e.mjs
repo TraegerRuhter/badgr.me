@@ -152,3 +152,13 @@ test('the check-up says so when a setting of your own is why it is quiet, and pu
   await until('both back', async () => Object.keys((await saved(page)).settings.values).length === 0);
   assert.equal(await page.getByText('Reminders are switched off').count(), 0);
 });
+
+test('putting back the last changed setting by hand leaves the list of changed ones', async ({ engine, assert, onEnd }) => {
+  const { page } = await start({ engine, now, onEnd });
+  await tab(page, 'Settings');
+  await button(page, 'Badgr me every: more').click();
+  await button(page, '1 changed').click();
+  await button(page, /^Reset to .*Badgr me every/).click();
+  await until('back on the page', () => button(page, 'Check-up').isVisible());
+  assert.equal(await page.getByText('No setting for that.').count(), 0);
+});
