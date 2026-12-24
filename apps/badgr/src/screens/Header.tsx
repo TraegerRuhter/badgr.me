@@ -11,7 +11,7 @@ import type { IconName } from '../ui/icons';
 import { Field, IconKey, Key } from '../ui/kit';
 import { EDGE, RAIL, Stripe, useColumns } from '../ui/Stripe';
 import { DayTape } from '../ui/Tape';
-import { T, useTheme } from '../ui/theme';
+import { T, useFlat, useTheme } from '../ui/theme';
 
 const FACE = 58;
 /** Already the biggest words on the page. Any bigger and they run under the search button. */
@@ -24,6 +24,7 @@ export function Header({ tab, onMark }: { tab: Tab; /** Somebody touched somethi
   const doc = use((x) => x.doc);
   const now = useNow();
   const inset = useSafeAreaInsets();
+  const flat = useFlat();
   const cols = useColumns();
   const query = useUi((u) => u.query);
   const showDone = useUi((u) => u.showDone);
@@ -81,7 +82,7 @@ export function Header({ tab, onMark }: { tab: Tab; /** Somebody touched somethi
           ) : line}
         </View>
       </View>
-      {onMark && query === null && !showDone && <DayTape onPick={onMark} />}
+      {onMark && query === null && !showDone && !flat && <DayTape onPick={onMark} />}
       {tab !== 'settings' && <Notice />}
     </View>
   );

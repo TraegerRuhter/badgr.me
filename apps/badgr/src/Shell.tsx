@@ -14,7 +14,7 @@ import { Icon } from './ui/Icon';
 import { Chips, IconKey, Key, Strip } from './ui/kit';
 import { EDGE, RAIL, useColumns } from './ui/Stripe';
 import { Toast } from './ui/Toast';
-import { T, useTheme, useWide } from './ui/theme';
+import { T, useSmall, useTheme, useWide } from './ui/theme';
 import { Reminders } from './screens/Reminders';
 import { Places } from './screens/Places';
 import { Timers } from './screens/Timers';
@@ -138,11 +138,12 @@ function useCount(tab: Tab): { n: number; late: boolean } {
 }
 function TabKey({ tab, on, first, foot }: { tab: (typeof TABS)[number]; on: boolean; first: boolean; foot: number }) {
   const t = useTheme();
+  const small = useSmall();
   const { n, late } = useCount(tab.id);
   const count = n ? `, ${n} ${late ? 'late' : 'going'}` : '';
   return (
     <Key label={tab.label} say={`${tab.label}${count}`} role="tab" tone="plain" on={on} onPress={() => goTab(tab.id)} style={[styles.tab, { borderRadius: 0, paddingBottom: 6 + foot, minHeight: 54 + foot, borderColor: t.color.edge }, !first && { borderLeftWidth: 1 }]}>
-      <T weight="label" color={on ? t.color.ground : t.color.quiet} maxFontSizeMultiplier={1.15} numberOfLines={1} style={[styles.tabText, { fontSize: Math.min(t.type.body * t.labelScale, 19) }]}>{tab.label}</T>
+      <T weight="label" color={on ? t.color.ground : t.color.quiet} maxFontSizeMultiplier={1.15} numberOfLines={1} style={[styles.tabText, { fontSize: Math.min(t.type.body * t.labelScale, small ? 15 : 19) }]}>{tab.label}</T>
       {n > 0 && <T weight="digits" size="head" color={on ? t.color.ground : late ? t.color.late : t.color.accent} maxFontSizeMultiplier={1.15} style={{ fontSize: Math.min(t.type.head * 1.1, 20) }}>{n}</T>}
     </Key>
   );

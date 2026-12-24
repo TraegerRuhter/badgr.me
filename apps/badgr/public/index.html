@@ -23,7 +23,7 @@
       :focus { outline: none; }
       /* White inside black: it shows on every colour there is, and inside a table that clips. */
       :focus-visible { outline: 2px solid #fff; outline-offset: -2px; box-shadow: inset 0 0 0 4px #000 !important; }
-      [role="dialog"]:focus-visible { outline: none; }
+      [role="dialog"]:focus-visible, input:focus-visible, textarea:focus-visible { outline: none; box-shadow: none !important; }
       [role="button"], [role="switch"], [role="radio"], [role="checkbox"], [role="tab"] { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
       * { scrollbar-width: thin; scrollbar-color: #4a4d54 transparent; }
       input[type="search"]::-webkit-search-cancel-button { display: none; }

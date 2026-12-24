@@ -1,6 +1,6 @@
 /** It's going off. One thing, big, with every way to answer it in reach of a thumb. */
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View, type HostInstance } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions, type HostInstance } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { alertText, appRules, clockParts, minuteOfDay, mood, nextAlert, ringOrder, ringRules, sayAway, sayDuration, sayTime, words } from '@alarmed/core';
@@ -15,7 +15,7 @@ import { heldSound, letItSound, notNow } from '../state/watch';
 import { Badger } from '../ui/Badger';
 import { Foot, Key, Strip } from '../ui/kit';
 import { SnoozeGrid } from '../ui/Snooze';
-import { T, useTheme, useWide } from '../ui/theme';
+import { T, useFlat, useTheme, useWide } from '../ui/theme';
 
 export function Ring() {
   const t = useTheme();
@@ -24,6 +24,8 @@ export function Ring() {
   const ringing = useUi((u) => u.ringing);
   const now = useNow();
   const wide = useWide();
+  const flat = useFlat();
+  const { width } = useWindowDimensions();
   const inset = useSafeAreaInsets();
   const box = useRef<HostInstance>(null);
   const order = ringOrder(ringing, doc, s);
@@ -54,14 +56,14 @@ export function Ring() {
   const face = cross ? t.color.late : t.color.fill;
   const ink = cross ? t.color.onLate : t.color.onFill;
   const c = clockParts(minuteOfDay(a.due), s);
-  const big = Math.min(t.type.huge * 1.7, 96);
+  const big = Math.min(t.type.huge * 1.7, 96, width * 0.21);
   const answer = (f: () => void) => () => {
     stop();
     f();
   };
   return (
     <View ref={box} role="alertdialog" aria-modal aria-label={`${text.title}. ${text.body}`} style={[StyleSheet.absoluteFill, styles.all, { backgroundColor: t.color.ground }]} onPointerDown={heldSound() ? letItSound : undefined}>
-      <View style={[styles.max, wide && styles.card]}>
+      <View style={[styles.max, wide && styles.card, flat && styles.flat]}>
         <View style={[styles.poster, { backgroundColor: face, paddingTop: inset.top + 16 }]}>
           <View style={styles.top}>
             <T weight="digits" size="huge" color={ink} numberOfLines={1} style={{ fontSize: big, lineHeight: big, flexShrink: 0 }}>{c.digits}<T weight="digits" size="title" color={ink}>{c.suffix ? ` ${c.suffix}` : ''}</T></T>
@@ -80,7 +82,8 @@ export function Ring() {
             {heldSound() && <T size="small" weight="strong" color={ink}>Your browser is holding the sound back. Tap anywhere to hear it.</T>}
           </ScrollView>
         </View>
-        <View style={styles.keys}>
+        <View style={flat && styles.half}>
+        <View style={[styles.keys, flat && styles.tight]}>
           {r && <SnoozeGrid r={r} onPick={(at, usual) => answer(() => snooze([r.id], usual ? undefined : at))()} />}
           {timer && (
             <Strip>
@@ -96,6 +99,7 @@ export function Ring() {
           )}
         </View>
         <Foot value={wide ? 0 : Math.max(0, inset.bottom - 10)}><View style={styles.foot}><DoneKey label={timer ? 'Stop' : 'Done'} hold={rules.holdMs} onDone={answer(() => (r ? done([r.id]) : quiet(a.itemId)))} /></View></Foot>
+        </View>
       </View>
     </View>
   );
@@ -148,13 +152,16 @@ const styles = StyleSheet.create({
   poster: { flex: 1, paddingHorizontal: 22, paddingBottom: 18 },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   right: { alignItems: 'flex-end', paddingTop: 8, flexShrink: 1 },
-  middle: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 60 },
+  middle: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 0 },
   words: { flexGrow: 0, flexShrink: 1 },
   keys: { padding: 16, gap: 10 },
+  /** On its side: what it is on the left, what to do about it on the right. */
+  flat: { flexDirection: 'row' },
+  half: { width: '52%', justifyContent: 'flex-end' },
+  tight: { flex: 1, padding: 10, gap: 8 },
   big: { minHeight: 56 },
   foot: { flexDirection: 'row' },
   row: { flexDirection: 'row', gap: 8 },
-  half: { flex: 1, minHeight: 50 },
   done: { minHeight: 68, overflow: 'hidden' },
   fill: { position: 'absolute', left: 0, top: 0, bottom: 0 },
 });

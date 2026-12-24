@@ -71,6 +71,15 @@ export function T({ size = 'body', weight = 'text', ink = 'text', color, center,
 }
 const styles = StyleSheet.create({ center: { textAlign: 'center' } });
 
+/** The smallest phones, where a word matters more than a picture of it. */
+export function useSmall(): boolean {
+  return useWindowDimensions().width < 360;
+}
+/** A phone on its side: hardly any height, so what isn't needed goes. */
+export function useFlat(): boolean {
+  const { width, height } = useWindowDimensions();
+  return height < 480 && width > height;
+}
 /** Room for a panel beside the list. */
 export function useWide(): boolean {
   return useWindowDimensions().width >= 1000;

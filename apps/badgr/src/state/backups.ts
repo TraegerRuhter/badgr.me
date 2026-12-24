@@ -64,6 +64,8 @@ let wipes = 0;
 export async function backUp(auto: boolean): Promise<boolean> {
   const era = wipes;
   const { doc, s } = get();
+  // A copy of nothing is worth nothing, and enough of them would push out the ones that are.
+  if (auto && !live(doc.reminders) && !live(doc.timers) && !live(doc.places)) return false;
   const b: Backup = { id: uid(), at: Date.now(), auto, reminders: live(doc.reminders), timers: live(doc.timers) };
   try {
     await big.set(key(b.id), JSON.stringify(doc));

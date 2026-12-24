@@ -5,7 +5,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } fr
 import { feel } from '../device/feel';
 import { Icon } from './Icon';
 import type { IconName } from './icons';
-import { T, textStyle, useTheme, type Size, type Weight } from './theme';
+import { T, textStyle, useSmall, useTheme, type Size, type Weight } from './theme';
 
 const WEB = Platform.OS === 'web';
 
@@ -81,8 +81,8 @@ export function Key({
         styles.key,
         { backgroundColor: face === 'transparent' && (pressed || over) && !disabled ? c.key : face, borderRadius: joined ? 0 : t.radius.medium, opacity: disabled ? 0.4 : pressed && face !== 'transparent' ? 0.8 : 1 },
         framed && { borderWidth: 1, borderColor: c.edge },
-        stacked && styles.stacked,
         joined && styles.joined,
+        stacked && styles.stacked,
         style,
         foot !== null && { flexGrow: 1, minHeight: 62 + foot, paddingTop: 8, paddingBottom: 8 + foot },
       ]}
@@ -91,14 +91,19 @@ export function Key({
         <>
           {icon && <Icon name={icon} size={stacked ? 21 : Math.round(t.type.body * 1.25)} color={ink} />}
           {!hideLabel && (
-            <T size={size} weight={weight} color={ink} numberOfLines={1} center style={stacked && styles.stackedText}>
-              {label}
-            </T>
+            stacked ? <Under label={label} color={ink} /> : <T size={size} weight={weight} color={ink} numberOfLines={1} center>{label}</T>
           )}
         </>
       )}
     </Pressable>
   );
+}
+
+/** The word under a picture. */
+function Under({ label, color }: { label: string; color: string }) {
+  const t = useTheme();
+  const px = useSmall() ? 13 : Math.min(t.type.body, 18);
+  return <T weight="label" color={color} numberOfLines={1} center style={{ fontSize: px, lineHeight: Math.round(px * 1.15) }}>{label}</T>;
 }
 
 /**
@@ -273,7 +278,8 @@ export interface Option<V extends string | number> {
 /** A few short choices, side by side, all the same width. */
 export function Segments<V extends string | number>({ label, options, value, onChange, columns, flush }: { label: string; options: readonly Option<V>[]; value: V; onChange: (v: V) => void; columns?: number; flush?: boolean }) {
   // The words matter more than the pictures when there isn't room for both.
-  const big = useTheme().type.body > 19;
+  const small = useSmall();
+  const big = useTheme().type.body > 19 || small;
   return (
     <Strip role="radiogroup" label={label} cols={columns} flush={flush}>
       {options.map((o) => <Key key={String(o.value)} label={o.label} say={o.say} icon={big ? undefined : o.icon} role="radio" on={o.value === value} onPress={() => onChange(o.value)} style={styles.segment} />)}
@@ -423,8 +429,7 @@ export function useSpring(): (to: number) => number {
 const styles = StyleSheet.create({
   key: { minHeight: HIT, paddingHorizontal: 14, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
   joined: { flexGrow: 1, alignSelf: 'stretch', paddingHorizontal: 4 },
-  stacked: { flexDirection: 'column', gap: 3, paddingHorizontal: 2, minHeight: 56 },
-  stackedText: { fontSize: 15, lineHeight: 17 },
+  stacked: { flexDirection: 'column', gap: 3, paddingHorizontal: 1, minHeight: 56 },
   iconKey: { width: HIT, height: HIT, paddingHorizontal: 0, paddingVertical: 0, flexGrow: 0 },
   frame: { borderWidth: 1, overflow: 'hidden' },
   flush: { borderTopWidth: 1, borderBottomWidth: 1 },

@@ -4,10 +4,10 @@ import { SEC, finished, remove, sections, type Mark as OnTape, type Reminder } f
 import { done } from '../state/do';
 import { useNow } from '../state/clock';
 import { use, useSettings } from '../state/store';
-import { act, goTab, open, toggleFold, useFolded, useUi } from '../state/ui';
+import { act, addReminder, goTab, open, toggleFold, useFolded, useUi } from '../state/ui';
 import { Badger } from '../ui/Badger';
 import { Icon } from '../ui/Icon';
-import { Key, Mark } from '../ui/kit';
+import { Key, Mark, Strip } from '../ui/kit';
 import { EDGE, RAIL, Stripe, useColumns } from '../ui/Stripe';
 import { useToastRoom } from '../ui/Toast';
 import { T, useTheme } from '../ui/theme';
@@ -154,6 +154,9 @@ function Tail({ done: isDone, ids }: { done: boolean; ids: string[] }) {
   );
 }
 
+/** Between them they show off a day, a time, a repeat and badgrs. */
+const TRY = ['Trash every Tuesday 7pm', 'Pills every day 8am badgr 5m', 'Call mom tomorrow noon'];
+
 function Empty({ query, done: isDone }: { query: string; done: boolean }) {
   const t = useTheme();
   const cols = useColumns();
@@ -166,6 +169,14 @@ function Empty({ query, done: isDone }: { query: string; done: boolean }) {
         {t.face && !query && <View style={{ marginBottom: 10, marginLeft: -6 }}><Badger size={112} level={0} /></View>}
         <T size="title" weight="label">{line}</T>
         <T ink="quiet">{more}</T>
+        {!query && !isDone && (
+          <View style={{ marginTop: 18, gap: 8 }}>
+            <T weight="label" ink="quiet">Say it any way you like:</T>
+            <Strip cols={1}>
+              {TRY.map((x) => <Key key={x} label={x} say={`Start with: ${x}`} onPress={() => addReminder({ title: x })} style={styles.example}><T weight="label" style={styles.fill}>{x}</T><Icon name="plus" size={18} color={t.color.accent} /></Key>)}
+            </Strip>
+          </View>
+        )}
         {!query && !isDone && <Key label="Bring mine from another device" icon="arrive" tone="plain" size="small" onPress={() => open({ kind: 'move' })} style={{ alignSelf: 'flex-start', marginLeft: -12, marginTop: 8 }} />}
       </View>
     </View>
@@ -182,6 +193,7 @@ const styles = StyleSheet.create({
   headText: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingBottom: 6, paddingTop: 16, paddingLeft: 4 },
   dot: { marginBottom: 6 },
   tail: { height: 36, flexDirection: 'row' },
+  example: { justifyContent: 'flex-start', paddingHorizontal: 12, minHeight: 48 },
   clear: { marginHorizontal: 16, marginTop: 12 },
   empty: { paddingTop: 48, paddingRight: 20, minHeight: 300 },
   emptyStripe: { position: 'absolute', top: 0, bottom: 0, flexDirection: 'row' },
