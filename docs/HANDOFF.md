@@ -38,6 +38,15 @@ makes every decision for both. `docs/parity.md` says where each old feature went
 - Clearing site data also clears the browser's rollback memory. The phone keeps its own in the Keychain.
 - Tests use `TEST_KDF`. The real one takes most of a second each time.
 
+## The look
+
+- Everything goes through `packages/core/src/theme.ts` (colours, sizes, letters) and `apps/badgr/src/ui/kit.tsx`. Keys that
+  belong together go in a `Strip`; one of a list is a `Choice`; along the bottom of a sheet, `Foot` makes a key the whole width.
+- Amber means it will ring. Nothing else is amber but the one big button. What's chosen flips black for white.
+- `packages/core/src/tape.ts` says what is on a stretch of time, from `itemAlerts`, and `ui/Tape.tsx` draws it twice: along the
+  top of the list, and as the ruler in an editor.
+- When it's crowded, take something away. Don't make everything smaller.
+
 ## Checking your work
 
 ```bash
@@ -69,6 +78,12 @@ drives it in a simulator with `e2e/iphone.yaml`, and keeps the screenshots.
   a notification goes through `brief`.
 - `history.go` takes a moment. Only `device/history.web.ts` may touch the browser's history; a sheet that closes as another
   opens is why.
+- A browser scrolls the whole page to whatever takes the focus, even something still sliding into place. `Field` focuses without it,
+  and `#root` is clipped.
+- An `<input>` is as wide as twenty letters unless it's told `minWidth: 0`. It pushed the button beside it off the screen.
+- iPhones cut the top off letters whose `lineHeight` is under their size. Browsers don't.
+- The web build leaves out the source text of animations (`babel.config.js`) and turns on Expo's tree shaking (`scripts/build-web.mjs`).
+  If something works in development and not in the build, look there first.
 - On a phone, pressing Save doesn't leave the box you're typing in, so `onBlur` hasn't happened yet.
 
 ## Not proven yet

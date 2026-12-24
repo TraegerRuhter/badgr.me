@@ -11,7 +11,7 @@ export function SnoozeGrid({ r, onPick, columns = 3 }: { r: Reminder; onPick: (a
   const t = useTheme();
   const now = useNow();
   return (
-    <Strip cols={columns} label="Put it off">
+    <Strip cols={t.type.head > 19 ? Math.min(2, columns) : columns} label="Put it off">
       {snoozeChoices(r, now, s).map((c) => {
         const clock = sayTime(c.at, s);
         const name = c.minutes !== null ? sayDuration(c.minutes) : c.name === 'hour' ? 'Next hour' : c.name === 'tonight' ? 'Tonight' : 'Tomorrow';

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View, type HostInstance } from 'react-native';
+import { StyleSheet, View, useWindowDimensions, type HostInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { paint, useKeys } from './device/modal';
@@ -42,6 +42,7 @@ export function Shell() {
   const s = useSettings();
   const wide = useWide();
   const cols = useColumns();
+  const width = Math.min(useWindowDimensions().width, 720);
   const inset = useSafeAreaInsets();
   const ready = useLetters(s['look.font']);
   const tab = useUi((u) => u.tab);
@@ -81,7 +82,7 @@ export function Shell() {
     // The plus stands on the stripe, and the words line up with the titles.
     <Key label={now.add} tone="accent" onPress={() => add(tab)} style={[styles.add, { borderRadius: 0, paddingLeft: EDGE + cols.time - 2 }]} testID="add">
       <Icon name="plus" size={RAIL + 4} color={t.color.onFill} />
-      <T size="title" weight="label" color={t.color.onFill} numberOfLines={1} style={[styles.addText, { fontSize: Math.min(t.type.title * t.labelScale, 33) }]}>{now.add}</T>
+      <T size="title" weight="label" color={t.color.onFill} numberOfLines={1} style={[styles.addText, { fontSize: Math.min(t.type.title * t.labelScale, 33, width * 0.073) }]}>{now.add}</T>
     </Key>
   ) : null;
   const pages = (

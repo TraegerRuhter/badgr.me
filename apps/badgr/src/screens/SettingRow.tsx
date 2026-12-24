@@ -246,7 +246,7 @@ const styles = StyleSheet.create({
   row: { borderBottomWidth: 1, paddingVertical: 8, gap: 2 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
   stack: { flexDirection: 'column', alignItems: 'stretch', gap: 8 },
-  reset: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 32, alignSelf: 'flex-start' },
+  reset: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44, marginTop: -6, marginBottom: -6, alignSelf: 'flex-start' },
   swatch: { flexDirection: 'row', gap: 6, width: 62, height: 30, borderWidth: 1, paddingLeft: 9, overflow: 'hidden' },
   many: { flexDirection: 'row', alignItems: 'center', gap: 6 },
 });

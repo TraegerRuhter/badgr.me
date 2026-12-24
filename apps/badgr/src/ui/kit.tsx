@@ -366,7 +366,7 @@ export function Field({ label, style, big, onFocus, autoFocus, ...rest }: TextIn
       style={[
         textStyle(t, big ? 'title' : 'body', big ? 'heavy' : 'text'),
         // Under 16, iPhones zoom the whole page in when you tap a field.
-        { color: t.color.text, fontSize: Math.max(16, big ? t.type.title : t.type.body), lineHeight: undefined, minHeight: HIT, paddingVertical: 10, outlineWidth: 0 },
+        { color: t.color.text, fontSize: Math.max(16, big ? t.type.title : t.type.body), lineHeight: undefined, minHeight: HIT, paddingVertical: 10, outlineWidth: 0, minWidth: 0 },
         big ? { paddingHorizontal: 0, lineHeight: Math.round(t.type.title * 1.18), ...(WEB ? { height: Math.max(HIT, tall), resize: 'none' } : {}) } as object : { paddingHorizontal: 12, borderRadius: t.radius.medium, borderWidth: 1, borderColor: focus ? t.color.text : t.color.edge },
         rest.multiline && !big && { minHeight: 96, textAlignVertical: 'top' },
         style,
@@ -437,7 +437,7 @@ export function useSpring(): (to: number) => number {
 
 const styles = StyleSheet.create({
   key: { minHeight: HIT, paddingHorizontal: 14, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
-  joined: { flexGrow: 1, alignSelf: 'stretch', paddingHorizontal: 4 },
+  joined: { flexGrow: 1, alignSelf: 'stretch', paddingHorizontal: 2 },
   stacked: { flexDirection: 'column', gap: 3, paddingHorizontal: 1, minHeight: 56 },
   iconKey: { width: HIT, height: HIT, paddingHorizontal: 0, paddingVertical: 0, flexGrow: 0 },
   frame: { borderWidth: 1, overflow: 'hidden' },

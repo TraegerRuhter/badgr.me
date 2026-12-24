@@ -90,11 +90,32 @@ A rule that changed nothing isn't listed.
 - 15–24% of alerts are simply missed → the badger comes back, and `Missed` lists what rang while the app was shut.
 - Due's users love preset times, auto-snooze and bulk edit, and complain about sync → quick times, nagging by default, select-many, and sync you can see working.
 
-## The look: the Stripe
+## 11. Things built to show time
+[Flighty, Apple's "Behind the Design"](https://developer.apple.com/news/?id=970ncww4),
+[Swiss timetables, "making *when* visible"](https://humantransit.org/?p=21943),
+[Teenage Engineering, a reading](https://blakecrosley.com/guides/design/teenage-engineering),
+[Andy Allen, "No more boring apps"](https://notbor.ing/words/no-more-boring-apps),
+[slider accuracy, CHI 2019](https://www.medien.ifi.lmu.de/pubdb/publications/pub/colley2019investigatingthe/colley2019investigatingthe.pdf)
+
+- Departure boards have one line for each thing and the time first, after fifty years of finding out what matters → the list, and headings with a rule under them instead of cards.
+- A timetable makes *when* something you can see → the tape, and the ruler.
+- A colour is for a meaning, not for decoration → amber is "this will ring". What's chosen flips black for white, like the animal.
+- Dragging is quick and not exact → it lands on five minutes, and there is always a tap that does the same: the clock, the usual times, the keyboard.
+- When everything has the same soft edges, nothing says what it is → keys that belong together share one frame.
+
+## The look: the Stripe, and the tape
 
 A badger is a stripe with an animal attached. The badger's face sits on a vertical stripe between the
-time column and the titles. The stripe turns coral beside anything late. Claw marks count real nags.
-A running timer's stripe is its progress bar, with a notch for each step of a queue. Settings are the
-burrow: every depth is a deeper earth colour, and the badger is at the bottom.
+time column and the titles, and **the stripe is now**. Where it crosses the tape along the top, the hours
+ahead run off to the right, every ring and every badgr to scale, and what you slept through is scratched
+in on the left. In an editor the same tape slides under a needle, and what follows the needle is what you
+are letting yourself in for. The stripe turns coral beside anything late. A running timer's stripe is its
+progress bar, with a notch for each step of a queue. Settings are the burrow: every depth is a deeper
+earth colour, and the badger is at the bottom.
 
-Type is Bricolage Grotesque, with Sofia Sans Extra Condensed for digits. The accent is amber.
+Everything pressed is a cell in a table: square, one line round the lot, one between. Pressed or chosen, it
+flips. The big button is the whole width of the screen and says when. "Corner roundness" and "Letters" in
+Settings bring back the earlier, softer look.
+
+Type is Sofia Sans, drawn for the street signs of a city, in three widths: wide to read, narrow for
+anything you press, narrower still for the time.

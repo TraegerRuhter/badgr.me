@@ -12,6 +12,13 @@ appId: me.badgr.app
 - inputText: "Call the vet tomorrow 9am every month"
 - assertVisible: ".*Rings tomorrow 9:00.*"
 - takeScreenshot: 02-new
+# The keyboard goes, and there are the hours, to slide with a finger.
+- tapOn: "Change the time, the day or the place"
+- extendedWaitUntil: { visible: { id: "ruler" }, timeout: 10000 }
+- takeScreenshot: 02-ruler
+- swipe: { from: { id: "ruler" }, direction: LEFT, duration: 700 }
+- extendedWaitUntil: { notVisible: ".*Rings tomorrow 9:00.*", timeout: 10000 }
+- takeScreenshot: 02-slid
 - tapOn: { id: "save" }
 # The first alarm is when it asks.
 - extendedWaitUntil: { visible: "Allow", timeout: 40000 }

@@ -72,7 +72,7 @@ export function Map({ places, onPlace, onPick, style, fit }: MapProps) {
     g.clearLayers();
     for (const p of pins) {
       lib.circle([p.lat, p.lng], { radius: p.radius, color: t.color.accent, weight: 2, fillOpacity: 0.16 }).addTo(g);
-      const icon = lib.divIcon({ className: '', iconSize: [34, 42], iconAnchor: [17, 40], html: `<svg width="34" height="42" viewBox="0 0 24 30"><path d="M12 29C17 22 21 17 21 11a9 9 0 1 0-18 0c0 6 4 11 9 18z" fill="${t.color.accent}" stroke="#141517" stroke-width="1.5"/><path d="M10 4.5h4l-.8 13h-2.4z" fill="#f4f2ea"/></svg>` });
+      const icon = lib.divIcon({ className: '', iconSize: [34, 42], iconAnchor: [17, 40], html: `<svg width="34" height="42" viewBox="0 0 24 30"><path d="M12 29C17 22 21 17 21 11a9 9 0 1 0-18 0c0 6 4 11 9 18z" fill="${t.color.accent}" stroke="#101113" stroke-width="1.5"/><path d="M10 4.5h4l-.8 13h-2.4z" fill="#f4f2ea"/></svg>` });
       const mark = lib.marker([p.lat, p.lng], { icon, draggable: !!calls.current.onPlace, title: p.name, alt: p.name || 'Pin', keyboard: true }).addTo(g);
       mark.on('click', () => calls.current.onPick?.(p.id));
       mark.on('dragend', () => calls.current.onPlace?.(spot(mark.getLatLng())));
@@ -88,9 +88,9 @@ export function Map({ places, onPlace, onPick, style, fit }: MapProps) {
 
   return (
     <View style={[{ overflow: 'hidden', backgroundColor: t.color.key, isolation: 'isolate' } as never, style]}>
-      <style>{`.badgr-dark .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.86) saturate(.55)}.leaflet-container{background:transparent;font:inherit}.leaflet-control-attribution{background:${t.color.raised}cc!important;color:${t.color.quiet}!important;font-size:11px}.leaflet-control-attribution a{color:inherit!important}.leaflet-bar a{background:${t.color.raised}!important;color:${t.color.text}!important;border-color:${t.color.line}!important;width:40px!important;height:40px!important;line-height:40px!important}.leaflet-bar{border:0!important}`}</style>
+      <style>{`.badgr-dark .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.86) saturate(.55)}.leaflet-container{background:transparent;font:inherit}.leaflet-control-attribution{background:${t.color.raised}cc!important;color:${t.color.quiet}!important;font-size:11px}.leaflet-control-attribution a{color:inherit!important}.leaflet-bar a{background:${t.color.raised}!important;color:${t.color.text}!important;border-color:${t.color.line}!important;width:44px!important;height:44px!important;line-height:44px!important;border-radius:0!important}.leaflet-bar{border:0!important;border-radius:0!important}`}</style>
       <div ref={box} className={dark ? 'badgr-dark' : ''} style={{ position: 'absolute', inset: 0 }} role="application" aria-label="Map" />
-      {offline && <View pointerEvents="none" style={{ position: 'absolute', left: 10, bottom: 10, backgroundColor: t.color.raised, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 }}><T size="small">No map right now. The places still work.</T></View>}
+      {offline && <View pointerEvents="none" style={{ position: 'absolute', left: 10, bottom: 10, backgroundColor: t.color.raised, paddingHorizontal: 10, paddingVertical: 5, borderRadius: t.radius.small }}><T size="small">No map right now. The places still work.</T></View>}
     </View>
   );
 }

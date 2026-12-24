@@ -111,6 +111,22 @@ export function useRoom(): Room {
   return room;
 }
 
+/** In a group of choices, or along the tabs, the arrows go to the next one and choose it, as they do in anything a browser draws itself. */
+function arrows(e: KeyboardEvent): boolean {
+  const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+  const el = (e.target as HTMLElement).closest<HTMLElement>('[role="radio"],[role="tab"]');
+  if (!by || !el || e.metaKey || e.ctrlKey || e.altKey) return false;
+  const kind = el.getAttribute('role');
+  const group = el.closest(kind === 'tab' ? '[role="tablist"],[role="navigation"]' : '[role="radiogroup"]');
+  const all = [...(group?.querySelectorAll<HTMLElement>(`[role="${kind}"]`) ?? [])].filter((x) => x.getAttribute('aria-disabled') !== 'true');
+  if (all.length < 2) return false;
+  const next = all[(all.indexOf(el) + by + all.length) % all.length];
+  e.preventDefault();
+  next.focus();
+  next.click();
+  return true;
+}
+
 export function useKeys(keys: (e: { key: string; meta: boolean; shift: boolean; typing: boolean; prevent: () => void }) => void): void {
   const f = useRef(keys);
   useEffect(() => {
@@ -118,6 +134,7 @@ export function useKeys(keys: (e: { key: string; meta: boolean; shift: boolean; 
   });
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
+      if (arrows(e)) return;
       const el = e.target as HTMLElement;
       f.current({ key: e.key, meta: e.metaKey || e.ctrlKey, shift: e.shiftKey, typing: /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable, prevent: () => e.preventDefault() });
     };

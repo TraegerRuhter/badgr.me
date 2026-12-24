@@ -176,7 +176,7 @@ export function ReminderEditor({ draft: from, base = from, isNew, start, onClose
       footer={(small) => (
         <Key label={isNew ? 'Add it' : 'Save'} tone="accent" disabled={!canSave || lost} onPress={save} style={small ? undefined : styles.save} testID="save">
           <T weight="label" size={small ? 'body' : 'title'} color={t.color.onFill}>{isNew ? 'Add it' : 'Save'}</T>
-          {!small && <T weight="label" size="head" color={t.color.onFill} numberOfLines={1}>{shownKind === 'time' && due !== null ? upper(sayThen(due, now, s)) : shownKind === 'place' ? doc.places.find((p) => p.id === r.place?.placeId)?.name ?? '' : ''}</T>}
+          {!small && <T weight="label" size="head" color={t.color.onFill} numberOfLines={1} style={{ flexShrink: 1 }}>{shownKind === 'time' && due !== null ? upper(sayThen(due, now, s)) : shownKind === 'place' ? doc.places.find((p) => p.id === r.place?.placeId)?.name ?? '' : ''}</T>}
         </Key>
       )}
     >
@@ -368,7 +368,7 @@ const styles = StyleSheet.create({
   save: { justifyContent: 'space-between', paddingHorizontal: 18, gap: 16 },
   got: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 6, marginTop: -2, marginBottom: 6 },
   tag: { borderBottomWidth: 2 },
-  literal: { paddingHorizontal: 8, minHeight: 36 },
+  literal: { paddingHorizontal: 8, marginVertical: -4 },
   block: { gap: 18, marginTop: 10 },
   nagTop: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
   nagSays: { flex: 1, textAlign: 'right' },

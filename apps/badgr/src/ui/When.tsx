@@ -134,7 +134,7 @@ export function WhenPicker({ at, onChange, past = false, follow, id, children }:
       <View>
         <View style={styles.big}>
           <Key label={`Time, ${c.digits} ${c.suffix}. Change it`} tone="plain" expanded={open === 'time'} onPress={() => { if (tight) stopTyping(); setOpen(open === 'time' && !tight ? null : 'time'); }} style={styles.clock}>
-            <T size="huge" weight="digits" color={at === null ? t.color.quiet : gone ? t.color.late : t.color.text} style={{ fontSize: clock, lineHeight: clock * 0.92 }}>{c.digits}</T>
+            <T size="huge" weight="digits" color={at === null ? t.color.quiet : gone ? t.color.late : t.color.text} style={{ fontSize: clock, lineHeight: clock, marginVertical: clock * -0.04 }}>{c.digits}</T>
             {c.suffix ? <T size="time" weight="digits" ink="quiet" style={{ marginBottom: clock * 0.06 }}>{c.suffix}</T> : null}
           </Key>
           <Key label={`Date, ${dayName}, ${sayDate(shown, now, s, false)}. Change it`} tone="plain" expanded={open === 'month'} onPress={() => (tight ? stopTyping() : setOpen(open === 'month' ? null : 'month'))} style={styles.date}>

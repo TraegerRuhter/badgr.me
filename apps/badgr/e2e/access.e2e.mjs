@@ -1,7 +1,7 @@
 /** Can everyone use it? axe looks at every screen, in the dark and on paper, and small targets are measured. */
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { add, button, saved, start, tab } from './kit.mjs';
+import { add, button, saved, start, tab, until } from './kit.mjs';
 import { seed } from '../scripts/shots-seed.mjs';
 
 const AXE = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
@@ -69,6 +69,27 @@ for (const mode of ['dark', 'light']) {
     assert.equal(JSON.stringify(found, null, 1), '{}');
   });
 }
+
+test('arrows go through a group of choices, and round the end', async ({ engine, assert, onEnd }) => {
+  const { page } = await start({ engine, now, onEnd, fakeClock: false });
+  const on = () => page.evaluate(() => { const e = document.activeElement; return [e.getAttribute('aria-label') ?? e.textContent, e.getAttribute('aria-checked') ?? e.getAttribute('aria-selected')]; });
+  await page.getByTestId('add').click();
+  await page.getByRole('radio', { name: '5m, Badgr every 5 min' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await until('the next one is chosen', async () => (await on()).join() === '15m, Badgr every 15 min,true');
+  for (const [key, name] of [['ArrowLeft', '5m'], ['ArrowUp', '1m'], ['ArrowLeft', 'Off'], ['ArrowLeft', '1h'], ['ArrowDown', 'Off']]) {
+    await page.keyboard.press(key);
+    await until(`${key} to ${name}`, async () => { const [label, is] = await on(); return label.startsWith(name) && is === 'true'; });
+  }
+  await page.getByTestId('close').click();
+  await page.getByRole('tab', { name: /^Reminders/ }).focus();
+  await page.keyboard.press('ArrowRight');
+  await page.getByRole('heading', { name: 'Places', level: 1 }).waitFor();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await page.getByRole('heading', { name: 'Settings', level: 1 }).waitFor();
+  assert.equal((await on())[0], 'Settings');
+});
 
 test('the ringing screen passes axe, and at 150% text nothing falls off', async ({ engine, assert, onEnd }) => {
   const doc = seed(now);

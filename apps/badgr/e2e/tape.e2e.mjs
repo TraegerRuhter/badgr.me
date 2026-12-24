@@ -121,6 +121,45 @@ test('the tape along the top shows what is coming, and opens what you touch', as
   await until('the far one opened, in sight', async () => { const r = button(page, /^Much later/); const y = (await r.boundingBox())?.y; return (await r.getAttribute('aria-expanded')) === 'true' && y > b.y + b.height && y < 700; });
 });
 
+// Where the clocks change, where they change by half an hour, and where the hour isn't London's.
+const NIGHTS = [
+  ['America/Los_Angeles', '2027-03-13T18:00:00-08:00', 14],
+  ['America/New_York', '2026-10-31T19:00:00-04:00', 13],
+  ['Australia/Lord_Howe', '2027-04-03T15:00:00+11:00', 15],
+  ['Asia/Kolkata', '2026-12-14T09:10:00+05:30', 20],
+  ['Asia/Kathmandu', '2026-12-14T09:10:00+05:45', 20],
+  ['Europe/London', '2027-03-27T20:00:00+00:00', 12],
+];
+test('every hour is where it belongs, in any zone, on the night the clocks change', async ({ engine, assert, onEnd }) => {
+  for (const [timezoneId, when, ahead] of NIGHTS) {
+    const from = new Date(when).getTime();
+    const due = from + ahead * H;
+    const { page, end } = await start({ engine, now: from, onEnd, timezoneId, doc: { ...doc([row('a', 'Nap', due), row('b', 'Before', from + H)], { 'time.clock': '24' }) } });
+    const says = await page.getByTestId('tape').evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return { width: box.width, hours: [...el.querySelectorAll('[dir="auto"]')].filter((x) => /^\d+$/.test(x.textContent)).map((x) => { const r = x.getBoundingClientRect(); return [Number(x.textContent), r.left + r.width / 2 - box.left]; }) };
+    });
+    const local = (t) => { const [h, m] = new Date(t).toLocaleTimeString('en-GB', { timeZone: timezoneId, hour: '2-digit', minute: '2-digit' }).split(':').map(Number); return h + m / 60; };
+    /** Within a pixel or so of that hour. Either side of a change of clocks a pixel is an hour. */
+    const near = (t, hour, slack) => [-slack, 0, slack].some((d) => { const off = Math.abs(local(t + d) - hour); return Math.min(off, 24 - off) < 0.02 + slack / H; });
+    const zero = 12 + 68 + 12;
+    assert.ok(says.hours.length > 1, `${timezoneId}: hours along the top`);
+    for (const [h, x] of says.hours) { const t = from + ((x - zero) * 12 * H) / (says.width - zero); assert.ok(near(t, h, 3 * M), `${timezoneId}: ${h}:00 along the top is at ${local(t).toFixed(2)}`); }
+    await button(page, /^Nap/).click();
+    await button(page, 'Edit', { exact: true }).click();
+    await page.getByTestId('ruler').waitFor();
+    await page.waitForTimeout(500);
+    const seen = await page.getByTestId('ruler').evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const needle = box.left + Math.round(box.width * 0.34);
+      return [...el.querySelectorAll('[dir="auto"]')].filter((x) => /^\d+$/.test(x.textContent)).map((x) => { const r = x.getBoundingClientRect(); return [Number(x.textContent), r.left + r.width / 2 - needle]; });
+    });
+    assert.ok(seen.length >= 24, `${timezoneId}: ${seen.length} hours on the ruler`);
+    for (const [h, x] of seen) { const t = due + (x / HOUR_PX) * H; assert.ok(near(t, h, M), `${timezoneId}: ${h}:00 on the ruler is at ${local(t).toFixed(2)}`); }
+    await end();
+  }
+});
+
 test('no tape when there is nothing on it, or you do not want it, and no ruler either', async ({ engine, assert, onEnd }) => {
   const one = await start({ engine, now, onEnd, doc: doc([row('z', 'Next week', now + 7 * 24 * H)]) });
   await button(one.page, /^Next week/).waitFor();
