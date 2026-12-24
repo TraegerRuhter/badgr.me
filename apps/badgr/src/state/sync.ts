@@ -4,7 +4,7 @@ import { AppState } from 'react-native';
 import { createCoalescedRunner, homeServer, syncRules } from '@alarmed/core';
 import { SyncHttpError, exportDoc, httpBlobStore, importDoc, syncDoc, type DocSyncContext } from '@alarmed/portable-sync';
 import { dearmor } from '@alarmed/crypto';
-import { pageUrl } from '../device/page';
+import { onReach, pageUrl } from '../device/page';
 import { adoptRecord, breathe, changePassphrase, createVaultHere, forgetVault, joinVault, loadVault, random, recoverVault, recoveryCode, seqStore, type DeviceVault } from '../device/vault';
 import { claim } from '../device/tabs';
 import { kv } from '../device/disk';
@@ -112,8 +112,7 @@ export async function startSync(): Promise<void> {
     // Put away right after a change: send it now, there may be no later.
     if (to === 'active' || soon) send();
   });
-  // Back in reach. A phone app hears that by being opened; a page can stand open through it.
-  (globalThis as { addEventListener?: (what: string, f: () => void) => void }).addEventListener?.('online', send);
+  onReach(send);
   try {
     vault = await loadVault();
   } catch {

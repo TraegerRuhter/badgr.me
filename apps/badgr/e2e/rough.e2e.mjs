@@ -458,3 +458,26 @@ test('added and put straight back in the pocket: the server has it all the same'
   });
   assert.equal((await second).request().postDataJSON().alarms.length, 2);
 }, 'chromium');
+
+test('added with no network: handed over the moment it is back', async ({ assert, onEnd }) => {
+  const site = await serve();
+  const server = await home(8799, mkdtempSync(join(tmpdir(), 'badgr-home-')), { BADGR_ORIGINS: site.url.slice(0, -1) });
+  const d = { ...doc([row('a', 'Dinner', Date.now() + 5 * H)]), settings: { values: { 'nag.on': false, 'sync.url': server.url }, at: {} } };
+  const { page, ctx } = await start({ engine: 'chromium', now: Date.now(), onEnd, site, fakeClock: false, doc: d });
+  onEnd(server.stop);
+  onEnd(site.stop);
+  await ctx.addInitScript(fake);
+  const put = () => page.waitForResponse((r) => r.url().endsWith('/push') && r.request().method() === 'PUT', { timeout: 8_000 });
+  const first = put();
+  await page.reload();
+  await first;
+  await page.waitForTimeout(500);
+  await ctx.setOffline(true);
+  await add(page);
+  await page.getByLabel('Title').fill('Oven in 20 min');
+  await page.getByTestId('save').click();
+  await page.waitForTimeout(1_200);
+  const second = put();
+  await ctx.setOffline(false);
+  assert.equal((await second).request().postDataJSON().alarms.length, 2);
+}, 'chromium');

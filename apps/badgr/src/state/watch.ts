@@ -8,6 +8,7 @@ import {
   ringRules, soundPlan, splitMissed, stayAwake, stillStands, ticking, watchedPlaces,
 } from '@alarmed/core';
 import { readClock } from '../device/locale';
+import { onReach } from '../device/page';
 import { applyOrientation, keepAwake } from '../device/screen';
 import { feel } from '../device/feel';
 import { kv } from '../device/disk';
@@ -248,6 +249,8 @@ export function startWatching(): void {
   void setBadge(badgeCount(doc, s, Date.now()));
   arm(0);
 
+  // What was added while out of reach hasn't been handed to anyone who could ring it.
+  onReach(() => void handOver());
   onPosition((here) => moved(here, watchedPlaces(get().doc, get().s, null, Infinity)));
 
   AppState.addEventListener('change', (to) => {
