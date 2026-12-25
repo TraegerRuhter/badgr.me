@@ -121,7 +121,8 @@ jobs:
           use iphone-place
           use iphone-real
           # The test tool loses the phone when the system's alarm takes the screen, so nobody touches it then.
-          sleep 75; xcrun simctl io "$ID" screenshot r03-over-home.png
+          for n in 1 2 3 4 5 6; do sleep 13; xcrun simctl io "$ID" screenshot "r03-over-home-$n.png"; done
+          xcrun simctl spawn "$ID" log show --last 4m --style compact --predicate 'subsystem CONTAINS[c] "alarm" OR process CONTAINS[c] "alarm" OR eventMessage CONTAINS[c] "alarmkit" OR eventMessage CONTAINS "badgr.me:"' | tail -600 > alarm.log || true
           use iphone-real-back
           xcrun simctl ui "$ID" content_size accessibility-medium
           use iphone-big

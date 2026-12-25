@@ -5,7 +5,7 @@ import { heldByPhone, openPhoneSettings, pushState } from '../device/notify';
 import { askWhere, wherePermission, type WherePermission } from '../device/position';
 import { isKept, keepForever } from '../device/disk';
 import { canHear, wakeSound } from '../device/sound';
-import { hasRealAlarms, realAlarmsBlocked } from '../device/realAlarm';
+import { hasRealAlarms, realAlarms, realAlarmsBlocked } from '../device/realAlarm';
 import { useNow } from '../state/clock';
 import { commit, setting, use, useSettings } from '../state/store';
 import { goTab, open, say, setUi } from '../state/ui';
@@ -44,12 +44,14 @@ export function Checkup({ onClose, under }: { onClose: () => void; under: boolea
   const [push, setPush] = useState<Awaited<ReturnType<typeof pushState>> | null>(null);
   const [held, setHeld] = useState<number | null>(null);
   const [kept, setKept] = useState<boolean | null>(true);
+  const [real, setReal] = useState(realAlarms);
   const look = useCallback(async () => {
     await lookMay();
     setWhere(await wherePermission());
     setPush(await pushState());
     setHeld(await heldByPhone());
     setKept(await isKept());
+    setReal(realAlarms());
   }, []);
   useEffect(() => {
     clearTest();
@@ -108,6 +110,8 @@ export function Checkup({ onClose, under }: { onClose: () => void; under: boolea
   if (soon !== null) list.push({ id: 'room', ok: null, title: `Open badgr.me by ${sayThen(soon, now, s)}`, text: 'iPhones hold 64 alarms at a time, and you have plenty. Opening badgr.me sets the next ones. It asks you to if you forget.' });
   if (!WEB && hasRealAlarms() && !s['alerts.real']) list.push({ id: 'real', ok: null, title: 'Silent mode silences alarms', text: 'badgr.me can use the phone’s real alarms instead.', fix: { label: 'Use them', run: () => setting('alerts.real', true) } });
   if (s['alerts.real'] && realAlarmsBlocked()) list.push({ id: 'real', ok: null, title: 'Real alarms are blocked', text: 'They ring as ordinary notifications instead, and silent mode silences those.', fix: { label: 'Settings', run: openPhoneSettings } });
+  else if (s['alerts.real'] && real.trouble) list.push({ id: 'real', ok: false, title: 'The phone turned down a real alarm', text: `It rings as an ordinary notification instead, and silent mode silences those. The phone said: ${real.trouble}` });
+  else if (s['alerts.real'] && real.count) list.push({ id: 'real', ok: true, title: 'Rings through silent mode', text: `The phone has ${real.count} real ${real.count === 1 ? 'alarm' : 'alarms'} set.` });
   if (places && where && where !== 'always') {
     list.push({
       id: 'where', ok: where === 'open' && WEB ? null : false, title: where === 'open' ? 'Places only work while it’s open' : 'badgr.me can’t see where you are',

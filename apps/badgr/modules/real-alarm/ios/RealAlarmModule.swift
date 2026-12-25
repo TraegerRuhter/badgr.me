@@ -25,6 +25,9 @@ struct WantedAlarm: Record {
 }
 
 public class RealAlarmModule: Module {
+  /// Why the system turned one down, the last time it was asked to hold any.
+  static var trouble = ""
+
   public func definition() -> ModuleDefinition {
     Name("RealAlarm")
 
@@ -53,6 +56,14 @@ public class RealAlarmModule: Module {
         for alarm in (try? manager.alarms) ?? [] where alarm.state == .alerting { try? manager.stop(id: alarm.id) }
       }
       #endif
+    }
+
+    /// How many the system has, by its own count, and what it had against the rest.
+    Function("holding") { () -> [String: Any] in
+      #if canImport(AlarmKit)
+      if #available(iOS 26.0, *) { return ["count": ((try? AlarmManager.shared.alarms) ?? []).count, "trouble": Self.trouble] }
+      #endif
+      return ["count": 0, "trouble": ""]
     }
 
     /// Makes the system's alarms match this list. Gives back the keys it is holding.
@@ -87,6 +98,7 @@ public class RealAlarmModule: Module {
 
     let held = Set(have.map(\.id))
     var holding: [String] = []
+    trouble = ""
     for (id, item) in want {
       if held.contains(id) {
         holding.append(item.key)
@@ -102,7 +114,13 @@ public class RealAlarmModule: Module {
       let attributes = AlarmAttributes<BadgrAlarm>(presentation: AlarmPresentation(alert: alert), metadata: BadgrAlarm(), tintColor: Color(red: 0.94, green: 0.64, blue: 0.18))
       let sound: AlertConfiguration.AlertSound = item.sound.map { .named($0) } ?? .default
       let plan = AlarmManager.AlarmConfiguration<BadgrAlarm>.alarm(schedule: .fixed(Date(timeIntervalSince1970: item.at / 1000)), attributes: attributes, stopIntent: nil, secondaryIntent: nil, sound: sound)
-      if (try? await manager.schedule(id: id, configuration: plan)) != nil { holding.append(item.key) }
+      do {
+        _ = try await manager.schedule(id: id, configuration: plan)
+        holding.append(item.key)
+      } catch {
+        trouble = String(describing: error)
+        NSLog("badgr.me: a real alarm was turned down: %@", trouble)
+      }
     }
     return holding
   }

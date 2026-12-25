@@ -6,6 +6,7 @@ interface Native {
   state(): 'yes' | 'no' | 'ask' | 'never';
   ask(): Promise<'yes' | 'no' | 'ask' | 'never'>;
   hush(): void;
+  holding(): { count: number; trouble: string };
   arm(alarms: { key: string; at: number; title: string; sound: string | null }[]): Promise<string[]>;
 }
 const native = requireOptionalNativeModule<Native>('RealAlarm');
@@ -14,6 +15,9 @@ export const hasRealAlarms = (): boolean => native !== null && native.state() !=
 /** Asked, and the answer is no. */
 export const realAlarmsBlocked = (): boolean => native !== null && native.state() === 'no';
 export const askRealAlarms = async (): Promise<boolean> => (native ? (await native.ask()) === 'yes' : false);
+
+/** What the phone says it has, and why it turned one down, if it did. */
+export const realAlarms = (): { count: number; trouble: string } => native?.holding() ?? { count: 0, trouble: '' };
 
 let held: ReadonlySet<string> = new Set();
 /** The phone is making the noise for this one, whether or not badgr.me is open. */

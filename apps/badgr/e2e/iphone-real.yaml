@@ -18,4 +18,9 @@ appId: me.badgr.app
 - tapOn: { text: "Clear", optional: true }
 - tapOn: "Timers(, .*)?"
 - tapOn: "Start 1 min now"
+# By the phone's own count.
+- tapOn: "Settings"
+- tapOn: "Check-up"
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: r02-counted
 - pressKey: Home
