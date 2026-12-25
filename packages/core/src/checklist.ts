@@ -1,72 +1,79 @@
 /**
- * Notes-as-checklist (reference app parity): a task's free-text notes can
- * double as a checklist by writing lines as `- [ ] item` / `- [x] item`
- * (standard Markdown task-list syntax). No new field — this is a pure
- * read/write view over the existing `notes` string, so it needs no schema
- * change and stays fully compatible with notes that are just plain text
- * (or a mix of prose and checklist lines).
+ * Notes as a checklist, over plain text: `- [ ] item` and `- [x] item`. The older apps wrote it
+ * without the dash; both are read, one is written.
  */
-
-export interface ChecklistItem {
-  /** Index into notes.split("\n") — the toggle target. */
-  lineIndex: number;
+export interface CheckItem {
+  line: number;
   text: string;
-  checked: boolean;
+  done: boolean;
 }
 
-// Captures: 1) bullet + leading space, 2) the mark (space or x/X), 3) the
-// single space right after "]" if present, 4) the item text.
-const CHECKLIST_LINE_RE = /^(\s*[-*]\s*)\[([ xX])\](\s?)(.*)$/;
+const LINE = /^(\s*)(?:[-*]\s*)?\[([ xX])\]\s?(.*)$/;
 
-export function parseChecklist(notes: string | null): ChecklistItem[] {
-  if (!notes) return [];
-  const items: ChecklistItem[] = [];
-  notes.split("\n").forEach((line, lineIndex) => {
-    const match = CHECKLIST_LINE_RE.exec(line);
-    if (match) {
-      items.push({ lineIndex, text: match[4], checked: match[2].toLowerCase() === "x" });
-    }
+export function parseChecklist(notes: string): CheckItem[] {
+  const items: CheckItem[] = [];
+  notes.split("\n").forEach((raw, line) => {
+    const m = LINE.exec(raw);
+    if (m) items.push({ line, text: m[3], done: m[2] !== " " });
   });
   return items;
 }
 
-export function hasChecklist(notes: string | null): boolean {
-  return parseChecklist(notes).length > 0;
+/** Every non-empty line is an item, so it can be edited as a list without losing prose. */
+export function isChecklist(notes: string): boolean {
+  const written = notes.split("\n").filter((l) => l.trim());
+  return written.length > 0 && written.every((l) => LINE.test(l));
 }
 
-export interface ChecklistProgress {
-  done: number;
-  total: number;
-}
-
-export function checklistProgress(notes: string | null): ChecklistProgress {
+export function checklistProgress(notes: string): { done: number; total: number } {
   const items = parseChecklist(notes);
-  return { done: items.filter((i) => i.checked).length, total: items.length };
+  return { done: items.filter((i) => i.done).length, total: items.length };
 }
 
-/**
- * Flips one line's checkbox and returns the full new notes string, leaving
- * every other line (including non-checklist prose) untouched. A stale or
- * out-of-range lineIndex (e.g. the notes changed elsewhere between render
- * and tap) is a no-op rather than corrupting the text.
- */
-export function toggleChecklistItem(notes: string, lineIndex: number): string {
-  const lines = notes.split("\n");
-  const line = lines[lineIndex];
-  if (line === undefined) return notes;
+export const writeItem = (text: string, done = false): string => `- [${done ? "x" : " "}] ${text}`;
 
-  const match = CHECKLIST_LINE_RE.exec(line);
-  if (!match) return notes;
-
-  const [, bullet, mark, spacer, text] = match;
-  const nextMark = mark.toLowerCase() === "x" ? " " : "x";
-  lines[lineIndex] = `${bullet}[${nextMark}]${spacer}${text}`;
-  return lines.join("\n");
+export function writeChecklist(items: readonly Pick<CheckItem, "text" | "done">[]): string {
+  return items.map((i) => writeItem(i.text, i.done)).join("\n");
 }
 
-/** Appends a fresh, unchecked checklist line — the editor's "add item" action. */
-export function appendChecklistItem(notes: string | null, text = ""): string {
-  const trimmedBase = notes ? notes.replace(/\n+$/, "") : "";
-  const line = `- [ ] ${text}`;
-  return trimmedBase ? `${trimmedBase}\n${line}` : line;
+/** More items on the end, one to a line. */
+export function addItems(notes: string, text: string): string {
+  const more = text.split("\n").map((l) => l.trim()).filter(Boolean);
+  if (!more.length) return notes;
+  const have = parseChecklist(isChecklist(notes) || !notes.trim() ? notes : toChecklist(notes));
+  return writeChecklist([...have, ...more.map((t) => ({ text: t, done: false }))]);
 }
+
+/** A line that isn't an item any more (edited elsewhere) is left alone. */
+export function toggleItem(notes: string, line: number): string {
+  const rows = notes.split("\n");
+  const m = rows[line] === undefined ? null : LINE.exec(rows[line]);
+  if (!m) return notes;
+  rows[line] = `${m[1]}${writeItem(m[3], m[2] === " ")}`;
+  return rows.join("\n");
+}
+
+export const resetChecklist = (notes: string): string =>
+  notes
+    .split("\n")
+    .map((raw) => {
+      const m = LINE.exec(raw);
+      return m && m[2] !== " " ? `${m[1]}${writeItem(m[3])}` : raw;
+    })
+    .join("\n");
+
+export const toChecklist = (notes: string): string =>
+  notes
+    .split("\n")
+    .filter((l) => l.trim())
+    .map((l) => (LINE.test(l) ? l : writeItem(l.trim())))
+    .join("\n");
+
+export const toPlain = (notes: string): string =>
+  notes
+    .split("\n")
+    .map((l) => {
+      const m = LINE.exec(l);
+      return m ? m[1] + m[3] : l;
+    })
+    .join("\n");

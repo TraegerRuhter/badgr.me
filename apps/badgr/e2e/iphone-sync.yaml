@@ -1,0 +1,41 @@
+# The iPhone locks its list and keeps it on a home server, then reads its own box back.
+# Needs the one in services/home on port 8788 of the same machine, and goes after iphone.yaml.
+appId: me.badgr.app
+---
+- launchApp: { permissions: { notifications: allow, location: always } }
+- extendedWaitUntil: { visible: { id: "add" }, timeout: 90000 }
+- tapOn: { id: "ring-done", optional: true }
+- tapOn: "Settings"
+- tapOn: "Find a setting"
+- inputText: "home server"
+# The box, not the words in the search above it.
+- tapOn: { id: "set-sync.url", point: "40%,75%" }
+- inputText: "http://localhost:8788"
+- pressKey: Enter
+- takeScreenshot: s01-server
+- tapOn: "Clear"
+- tapOn: "Sync"
+# An iPhone reads the whole line as one: what it is, and how it is.
+- extendedWaitUntil: { visible: "Home server, Found", timeout: 20000 }
+- tapOn: { id: "new-vault" }
+- inputText: "wet dog under the porch"
+- tapOn: "Passphrase again"
+- inputText: "wet dog under the porch"
+- takeScreenshot: s02-passphrase
+- tapOn: { id: "make-vault" }
+# However long the lock takes without a fast engine. The log has the times.
+- extendedWaitUntil: { visible: "Write this down", timeout: 120000 }
+- takeScreenshot: s03-recovery
+- tapOn: "I’ve written it down"
+- extendedWaitUntil: { visible: "In step", timeout: 60000 }
+# The second time there's a box on the server, so it has to be opened first.
+- tapOn: { id: "sync-now" }
+- waitForAnimationToEnd: { timeout: 5000 }
+- assertVisible: "In step"
+- takeScreenshot: s04-in-step
+- tapOn: { id: "close" }
+# Packed up with a code for another device, and brought back here with the same one.
+- tapOn: "Move"
+- tapOn: { id: "get-code" }
+- extendedWaitUntil: { visible: { id: "move-code" }, timeout: 120000 }
+- takeScreenshot: s05-move

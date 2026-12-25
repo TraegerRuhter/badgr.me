@@ -1,76 +1,71 @@
-/**
- * Repeat options (spec parity item): a task can recur on a simple fixed
- * cadence. Deliberately not RRULE — four cadences cover the reference app's
- * "Repeat" field for this app's purposes, stored as a plain string in the
- * existing (until now unused) `repeatRule` column.
- */
+/** When a repeating reminder comes round again. Always worked out from the anchor, never from the last result. */
+import type { Repeat } from "./model";
+import { DAY, HOUR, addDays, addMonths, dayNumber, daysInMonth, make, parts } from "./time";
 
-export type RepeatRule = "daily" | "weekly" | "monthly" | "yearly";
+const every = (r: Repeat): number => Math.max(1, Math.floor(r.every) || 1);
 
-export const REPEAT_RULES: readonly RepeatRule[] = [
-  "daily",
-  "weekly",
-  "monthly",
-  "yearly",
-];
-
-export const REPEAT_LABELS: Record<RepeatRule, string> = {
-  daily: "Daily",
-  weekly: "Weekly",
-  monthly: "Monthly",
-  yearly: "Yearly",
-};
-
-export function isRepeatRule(value: unknown): value is RepeatRule {
-  return (
-    typeof value === "string" &&
-    (REPEAT_RULES as readonly string[]).includes(value)
-  );
+function nthWeekday(y: number, mo: number, dow: number, nth: number): number {
+  const first = new Date(Date.UTC(y, mo, 1)).getUTCDay();
+  const day = 1 + ((dow - first + 7) % 7) + (nth - 1) * 7;
+  // A fifth Friday that isn't there becomes the last one.
+  return day <= daysInMonth(y, mo) ? day : day - 7;
 }
 
-/** Days-in-month, leap-year aware. */
-function daysInMonth(year: number, monthIndex0: number): number {
-  return new Date(year, monthIndex0 + 1, 0).getDate();
+/** The nth month step from the anchor, on the right day. */
+function monthStep(anchor: number, months: number, by: Repeat["monthBy"]): number {
+  if (by === "date") return addMonths(anchor, months);
+  const a = parts(anchor);
+  const total = a.mo + months;
+  const y = a.y + Math.floor(total / 12);
+  const mo = ((total % 12) + 12) % 12;
+  const d = by === "last" ? daysInMonth(y, mo) : nthWeekday(y, mo, a.dow, Math.ceil(a.d / 7));
+  return make(y, mo, d, a.h, a.mi, a.s);
 }
 
-/** Same time-of-day, `months` calendar months later, clamped to a valid day. */
-function addMonthsClamped(date: Date, months: number): Date {
-  const totalMonths = date.getMonth() + months;
-  const targetYear = date.getFullYear() + Math.floor(totalMonths / 12);
-  const targetMonth = ((totalMonths % 12) + 12) % 12;
-  const clampedDay = Math.min(date.getDate(), daysInMonth(targetYear, targetMonth));
-  const result = new Date(date);
-  result.setFullYear(targetYear, targetMonth, clampedDay);
-  return result;
-}
-
-/**
- * Advances a fire time by exactly one period of `rule`, from `fireAt`
- * itself — not from "now". A repeating task that's overdue when completed
- * moves one period forward and may still be overdue; that's intentional
- * (matches iOS Reminders — the reminder resurfaces in Past instead of
- * silently catching up to today), and it keeps this function loop-free
- * regardless of how long a task has sat unopened.
- *
- * Monthly/yearly clamp to the target month's last valid day instead of
- * overflowing (Jan 31 + 1 month lands on Feb 28/29, not Mar 3).
- */
-export function nextRepeatFireAt(fireAt: string, rule: RepeatRule): string {
-  const d = new Date(fireAt);
-  if (Number.isNaN(d.getTime())) {
-    throw new Error("nextRepeatFireAt: fireAt is not a valid date");
-  }
-
-  switch (rule) {
-    case "daily":
-      d.setDate(d.getDate() + 1);
-      return d.toISOString();
-    case "weekly":
-      d.setDate(d.getDate() + 7);
-      return d.toISOString();
-    case "monthly":
-      return addMonthsClamped(d, 1).toISOString();
-    case "yearly":
-      return addMonthsClamped(d, 12).toISOString();
+/** The first occurrence strictly after `after`, or null when it doesn't repeat. */
+export function nextOccurrence(anchor: number, r: Repeat, after: number, weekStart = 1): number | null {
+  const n = every(r);
+  switch (r.unit) {
+    case "none":
+      return null;
+    case "hour": {
+      const step = n * HOUR;
+      return anchor + Math.max(1, Math.floor((after - anchor) / step) + 1) * step;
+    }
+    case "day": {
+      let k = Math.max(1, Math.floor((dayNumber(after) - dayNumber(anchor)) / n));
+      while (addDays(anchor, k * n) <= after) k++;
+      return addDays(anchor, k * n);
+    }
+    case "week": {
+      const a = parts(anchor);
+      const days = r.days.length ? [...new Set(r.days)] : [a.dow];
+      // Day number of the start of the anchor's week, so "every 2 weeks" keeps its phase.
+      const week0 = dayNumber(anchor) - ((a.dow - weekStart + 7) % 7);
+      let day = Math.max(dayNumber(anchor), dayNumber(after));
+      for (let guard = 0; guard < n * 7 + 14; guard++, day++) {
+        const weeks = Math.floor((day - week0) / 7);
+        if (weeks % n !== 0) {
+          // Jump to the start of the next week that counts.
+          day = week0 + (weeks + (n - (weeks % n))) * 7 - 1;
+          continue;
+        }
+        const dow = new Date(day * DAY).getUTCDay();
+        if (!days.includes(dow)) continue;
+        const t = addDays(anchor, day - dayNumber(anchor));
+        if (t > after && t > anchor) return t;
+      }
+      return addDays(anchor, n * 7);
+    }
+    case "month":
+    case "year": {
+      const months = r.unit === "year" ? n * 12 : n;
+      const by = r.unit === "year" ? "date" : r.monthBy;
+      const a = parts(anchor);
+      const b = parts(after);
+      let k = Math.max(1, Math.floor(((b.y - a.y) * 12 + b.mo - a.mo) / months));
+      while (monthStep(anchor, k * months, by) <= after) k++;
+      return monthStep(anchor, k * months, by);
+    }
   }
 }

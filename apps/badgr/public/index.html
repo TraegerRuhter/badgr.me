@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>badgr.me</title>
+    <meta name="description" content="Reminders that don't let it go." />
+    <meta name="theme-color" content="#101113" />
+    <meta name="color-scheme" content="dark light" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="./favicon-32.png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="badgr.me" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <style>
+      html, body { height: 100%; margin: 0; background: #101113; color-scheme: dark; -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
+      body { overflow: hidden; }
+      /* Clipped, not just hidden: a sheet still on its way up must not give the page somewhere to scroll to. */
+      #root { display: flex; height: 100%; height: 100dvh; flex: 1; overflow: hidden; overflow: clip; }
+      /* Only for the keyboard: a tap or a click never draws a ring. */
+      :focus { outline: none; }
+      /* White inside black: it shows on every colour there is, and inside a table that clips. */
+      :focus-visible { outline: 2px solid #fff; outline-offset: -2px; box-shadow: inset 0 0 0 4px #000 !important; }
+      [role="dialog"]:focus-visible, input:focus-visible, textarea:focus-visible { outline: none; box-shadow: none !important; }
+      [role="button"], [role="switch"], [role="radio"], [role="checkbox"], [role="tab"] { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+      * { scrollbar-width: thin; scrollbar-color: #4a4d54 transparent; }
+      input[type="search"]::-webkit-search-cancel-button { display: none; }
+    </style>
+  </head>
+  <body>
+    <noscript>badgr.me needs JavaScript to run.</noscript>
+    <div id="root"></div>
+    <script>
+      // The colours, the badger and the big button from last time, where they were, while the code is still being read.
+      try {
+        const f = JSON.parse(localStorage.getItem('badgr.first'));
+        const root = document.documentElement;
+        root.style.backgroundColor = document.body.style.backgroundColor = f.ground;
+        root.style.colorScheme = f.dark ? 'dark' : 'light';
+        document.querySelector('meta[name="theme-color"]').content = f.ground;
+        if (f.at[0] === innerWidth) {
+          const first = document.createElement('div');
+          first.id = 'first';
+          first.setAttribute('aria-hidden', 'true');
+          first.style.cssText = 'position:fixed;inset:0;pointer-events:none';
+          const put = ([x, y, w, h], colour) => {
+            const el = document.createElement('div');
+            el.style.cssText = `position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+            if (colour) el.style.backgroundColor = colour;
+            first.append(el);
+            return el;
+          };
+          if (f.face) {
+            const [x, y, w, h] = f.face[0];
+            put([x + w / 2 - f.stripe[1] / 2, y + h * 0.8, f.stripe[1], 60], f.stripe[0]);
+            put(f.face[0]).innerHTML = f.face[1];
+          }
+          // Safari's own bars come and go, and take the foot of the page with them.
+          if (f.add && f.at[1] === innerHeight) put(...f.add);
+          document.body.append(first);
+        }
+      } catch {}
+    </script>
+  </body>
+</html>

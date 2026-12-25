@@ -264,10 +264,10 @@ describe("failing closed", () => {
     );
   });
 
-  it("rejects a file that isn't a badgr envelope at all", async () => {
+  it("rejects a file that isn't a badgr.me envelope at all", async () => {
     const target = contextFor(memoryTaskStore());
     await expect(importSnapshotText(target, "my shopping list\n- eggs")).rejects.toThrow(
-      /Not a badgr sync file/
+      /Not a badgr.me sync file/
     );
   });
 

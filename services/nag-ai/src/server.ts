@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { createServer as createHttpServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { z } from "zod";
 
@@ -14,6 +15,8 @@ export interface ServerOptions {
   model?: string;
   /** When set, requests must send a matching `Authorization: Bearer <secret>` header. */
   sharedSecret?: string | null;
+  /** Web pages elsewhere that may call this. The phone app doesn't need to be listed. */
+  origins?: readonly string[];
 }
 
 // One short nag-copy request is well under a KB; cap generously and reject
@@ -24,7 +27,7 @@ class BodyTooLargeError extends Error {}
 
 function readBody(req: IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
-    let data = "";
+    const parts: Buffer[] = [];
     let bytes = 0;
     req.on("data", (chunk: Buffer | string) => {
       bytes += Buffer.byteLength(chunk);
@@ -35,9 +38,10 @@ function readBody(req: IncomingMessage): Promise<string> {
         reject(new BodyTooLargeError());
         return;
       }
-      data += chunk;
+      // Joined at the end, not one by one: a letter can be cut in half between two pieces.
+      parts.push(Buffer.from(chunk));
     });
-    req.on("end", () => resolve(data));
+    req.on("end", () => resolve(Buffer.concat(parts).toString("utf8")));
     req.on("error", reject);
   });
 }
@@ -53,7 +57,8 @@ function isAuthorized(req: IncomingMessage, sharedSecret?: string | null): boole
   // array, which would never === the expected string. Normalize to the first.
   const header = req.headers.authorization;
   const value = Array.isArray(header) ? header[0] : header;
-  return value === `Bearer ${sharedSecret}`;
+  const digest = (s: string) => createHash("sha256").update(s).digest();
+  return timingSafeEqual(digest(value ?? ""), digest(`Bearer ${sharedSecret}`));
 }
 
 /**
@@ -64,6 +69,16 @@ function isAuthorized(req: IncomingMessage, sharedSecret?: string | null): boole
  */
 export function createServer(options: ServerOptions) {
   return createHttpServer((req, res) => {
+    const origin = req.headers.origin;
+    if (origin && options.origins?.includes(origin)) {
+      res.setHeader("access-control-allow-origin", origin);
+      res.setHeader("vary", "origin");
+      if (req.method === "OPTIONS") {
+        res.writeHead(204, { "access-control-allow-methods": "POST", "access-control-allow-headers": "authorization, content-type", "access-control-max-age": "600" }).end();
+        return;
+      }
+    }
+
     // Unauthenticated liveness probe for deployment platforms.
     if (req.method === "GET" && req.url === "/healthz") {
       sendJson(res, 200, { ok: true });
@@ -104,9 +119,9 @@ export function createServer(options: ServerOptions) {
           );
           sendJson(res, 200, result);
         } catch (err) {
-          sendJson(res, 502, {
-            error: err instanceof Error ? err.message : "generation failed",
-          });
+          // What went wrong upstream can quote the key or the account. That stays here.
+          console.error("nag-ai:", err instanceof Error ? err.message : err);
+          sendJson(res, 502, { error: "generation failed" });
         }
       })
       .catch((err) => {

@@ -1,0 +1,22 @@
+# The same phone with its text size turned well up in the iPhone's own Settings. The workflow does that part.
+# A tab says how many are late or going, too: "Reminders, 1 late".
+appId: me.badgr.app
+---
+- launchApp: { permissions: { notifications: allow, location: always } }
+- extendedWaitUntil: { visible: { id: "add" }, timeout: 90000 }
+- tapOn: { id: "ring-done", optional: true }
+- tapOn: "Reminders(, .*)?"
+- tapOn: "Call the vet, .*"
+- extendedWaitUntil: { visible: "Edit", timeout: 10000 }
+- takeScreenshot: x01-drawer
+- tapOn: "Edit"
+- extendedWaitUntil: { visible: "Edit reminder", timeout: 10000 }
+- takeScreenshot: x02-editor
+- tapOn: { id: "close" }
+- tapOn: "Timers(, .*)?"
+- tapOn: { id: "add" }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: x03-timer
+- tapOn: { id: "close" }
+- tapOn: "Settings"
+- takeScreenshot: x04-settings

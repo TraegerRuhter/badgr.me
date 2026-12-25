@@ -95,11 +95,20 @@ function encodeKdfParams(kdf: KdfParams, into: Uint8Array, at: number): void {
 
 function decodeKdfParams(suite: number, bytes: Uint8Array, at: number): KdfParams {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  // These come from outside, before anything has been authenticated. A header asking for
+  // terabytes would take the app down with it, so nothing far beyond what we write is tried.
+  const sane = (ok: boolean) => {
+    if (!ok) throw new Error("This envelope asks for more work than any real one does");
+  };
   if (suite === SUITE_ARGON2ID) {
-    return { suite: SUITE_ARGON2ID, m: view.getUint32(at, false), t: bytes[at + 4], p: bytes[at + 5] };
+    const [m, t, p] = [view.getUint32(at, false), bytes[at + 4], bytes[at + 5]];
+    sane(m <= 256 * 1024 && t >= 1 && t <= 32 && p >= 1 && p <= 16);
+    return { suite: SUITE_ARGON2ID, m, t, p };
   }
   if (suite === SUITE_SCRYPT) {
-    return { suite: SUITE_SCRYPT, logN: bytes[at], r: bytes[at + 1], p: bytes[at + 2] };
+    const [logN, r, p] = [bytes[at], bytes[at + 1], bytes[at + 2]];
+    sane(logN >= 1 && logN <= 18 && r >= 1 && r <= 16 && p >= 1 && p <= 16);
+    return { suite: SUITE_SCRYPT, logN, r, p };
   }
   throw new Error(`Unsupported cipher suite ${suite}`);
 }
@@ -122,7 +131,7 @@ export function encodeHeader(h: EnvelopeHeader): Uint8Array {
 export function decodeHeader(blob: Uint8Array): EnvelopeHeader {
   if (blob.length < HEADER_BYTES) throw new Error("Envelope is shorter than its header");
   for (let i = 0; i < MAGIC.length; i++) {
-    if (blob[OFF.magic + i] !== MAGIC[i]) throw new Error("Not a badgr sync envelope");
+    if (blob[OFF.magic + i] !== MAGIC[i]) throw new Error("Not a badgr.me sync envelope");
   }
   const version = blob[OFF.version];
   if (version !== FORMAT_VERSION) {
@@ -243,7 +252,8 @@ export function unlockWithRecoveryCode(blob: Uint8Array, code: string): VaultKey
   };
 
   try {
-    openEnvelope(vault, blob);
+    // Only authentication matters here; what's inside may be tasks or a badgr.me 2 document.
+    gcm(vault.dataKey, h.payloadNonce, blob.slice(0, HEADER_BYTES)).decrypt(blob.slice(HEADER_BYTES));
   } catch {
     throw new Error(
       "That recovery code is valid, but it doesn't open this vault — it may belong to a different one"
@@ -341,12 +351,20 @@ function headerFor(record: VaultRecord, seq: bigint, payloadNonce: Uint8Array): 
  * Date.now(), which would make sealing non-deterministic and stamp the seal
  * time into the payload.
  */
+function packText(text: string): Uint8Array {
+  return frame(gzipSync(new TextEncoder().encode(text), { mtime: 0 }));
+}
+
+function unpackText(inner: Uint8Array): string {
+  return new TextDecoder().decode(gunzipSync(unframe(inner)));
+}
+
 function packPayload(tasks: readonly Task[]): Uint8Array {
-  return frame(gzipSync(new TextEncoder().encode(canonicalNdjson(tasks)), { mtime: 0 }));
+  return packText(canonicalNdjson(tasks));
 }
 
 function unpackPayload(inner: Uint8Array): Task[] {
-  return parseNdjson(new TextDecoder().decode(gunzipSync(unframe(inner))));
+  return parseNdjson(unpackText(inner));
 }
 
 export function seal(
@@ -380,9 +398,24 @@ export async function sealWith(
   seq: bigint,
   random: AsyncRandomSource = webCryptoRandomAsync
 ): Promise<Uint8Array> {
+  return sealTextWith(record, aead, canonicalNdjson(tasks), seq, random);
+}
+
+/**
+ * The same envelope around any text. The header, padding, nonce and AAD rules
+ * do not depend on what is inside, so the payload can change without touching
+ * the format: badgr.me 2 puts a whole document here instead of a task list.
+ */
+export async function sealTextWith(
+  record: VaultRecord,
+  aead: Aead,
+  text: string,
+  seq: bigint,
+  random: AsyncRandomSource = webCryptoRandomAsync
+): Promise<Uint8Array> {
   const header = headerFor(record, seq, await random(NONCE_BYTES));
   const payloadNonce = header.slice(OFF.payloadNonce, OFF.payloadNonce + NONCE_BYTES);
-  const ciphertext = await aead.encrypt(payloadNonce, header, packPayload(tasks));
+  const ciphertext = await aead.encrypt(payloadNonce, header, packText(text));
 
   const out = new Uint8Array(header.length + ciphertext.length);
   out.set(header, 0);
@@ -415,6 +448,12 @@ export function openEnvelope(vault: VaultKeys, blob: Uint8Array): OpenedEnvelope
  * anywhere throws, and no partial data is ever returned (I3).
  */
 export async function openEnvelopeWith(aead: Aead, blob: Uint8Array): Promise<OpenedEnvelope> {
+  const { text, seq } = await openTextWith(aead, blob);
+  return { tasks: parseNdjson(text), seq };
+}
+
+/** `openEnvelopeWith` before anyone decides what the text means. */
+export async function openTextWith(aead: Aead, blob: Uint8Array): Promise<{ text: string; seq: bigint }> {
   const h = decodeHeader(blob);
   const header = blob.slice(0, HEADER_BYTES);
   const ciphertext = blob.slice(HEADER_BYTES);
@@ -425,5 +464,5 @@ export async function openEnvelopeWith(aead: Aead, blob: Uint8Array): Promise<Op
   } catch {
     throw new Error("Envelope failed authentication: wrong key, or it was modified");
   }
-  return { tasks: unpackPayload(inner), seq: h.seq };
+  return { text: unpackText(inner), seq: h.seq };
 }

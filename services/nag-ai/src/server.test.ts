@@ -162,3 +162,22 @@ describe("createServer /v1/nag-copy", () => {
     expect(res.status).toBe(413);
   });
 });
+
+describe("being asked from a web page", () => {
+  it("answers the ones on the list, preflight included, and nobody else", async () => {
+    server = createServer({ llmClient: fakeClient("line"), origins: ["https://badgr.example"] });
+    baseUrl = await listen(server);
+    const ask = (origin: string, method = "POST") =>
+      fetch(`${baseUrl}/v1/nag-copy`, { method, headers: { origin, "content-type": "application/json" }, body: method === "POST" ? JSON.stringify({ title: "x", level: 0 }) : undefined });
+    expect((await ask("https://badgr.example", "OPTIONS")).status).toBe(204);
+    expect((await ask("https://badgr.example")).headers.get("access-control-allow-origin")).toBe("https://badgr.example");
+    expect((await ask("https://elsewhere.example")).headers.get("access-control-allow-origin")).toBeNull();
+  });
+  it("keeps what went wrong upstream to itself", async () => {
+    server = createServer({ llmClient: failingClient() });
+    baseUrl = await listen(server);
+    const res = await fetch(`${baseUrl}/v1/nag-copy`, { method: "POST", body: JSON.stringify({ title: "x", level: 0 }) });
+    expect(res.status).toBe(502);
+    expect(await res.text()).not.toContain("groq");
+  });
+});

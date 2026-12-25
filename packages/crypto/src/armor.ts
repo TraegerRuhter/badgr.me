@@ -83,7 +83,7 @@ export function armor(blob: Uint8Array): string {
 }
 
 /**
- * Recovers the blob from armored text. Throws on anything that isn't a badgr
+ * Recovers the blob from armored text. Throws on anything that isn't a badgr.me
  * envelope — including a plain file the user picked by mistake, which is the
  * common case and deserves a message that says so.
  */
@@ -92,7 +92,7 @@ export function dearmor(text: string): Uint8Array {
   const newline = trimmed.indexOf("\n");
   const label = (newline === -1 ? trimmed : trimmed.slice(0, newline)).trim();
   if (label !== ARMOR_LABEL) {
-    throw new Error(`Not a badgr sync file (expected a "${ARMOR_LABEL}" header)`);
+    throw new Error(`Not a badgr.me sync file (expected a "${ARMOR_LABEL}" header)`);
   }
   if (newline === -1) throw new Error("Armored envelope has a header but no body");
   return base64UrlDecode(trimmed.slice(newline + 1));

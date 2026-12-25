@@ -1,0 +1,51 @@
+# Going somewhere: once with badgr.me open and allowed to look only then, once with it put away.
+appId: me.badgr.app
+---
+- setLocation: { latitude: 45.5202, longitude: -122.6742 }
+- launchApp: { permissions: { notifications: allow, location: inuse } }
+- extendedWaitUntil: { visible: { id: "add" }, timeout: 90000 }
+- tapOn: { id: "ring-done", optional: true }
+- tapOn: "Places"
+- tapOn: "Add a place"
+- tapOn: "Use where I am"
+- waitForAnimationToEnd: { timeout: 6000 }
+# The street fills itself in, and this goes in front of it.
+- tapOn: "Name"
+- inputText: "Corner"
+- takeScreenshot: p01-place
+- tapOn: { id: "save" }
+- waitForAnimationToEnd: { timeout: 3000 }
+# Somewhere else when it's added, so that going there is arriving.
+- setLocation: { latitude: 45.6, longitude: -122.9 }
+- tapOn: "New reminder at .*Corner.*"
+- inputText: "Eggs"
+- tapOn: { id: "save" }
+- extendedWaitUntil: { visible: "only here to wait a bit", timeout: 10000, optional: true }
+- takeScreenshot: p02-waiting
+- setLocation: { latitude: 45.5202, longitude: -122.6742 }
+- extendedWaitUntil: { visible: { id: "ring-done" }, timeout: 60000, optional: true }
+- takeScreenshot: p03-there-open
+- tapOn: { id: "ring-done", optional: true }
+# Another place, and this time iOS does the watching.
+- setLocation: { latitude: 45.5312, longitude: -122.6512 }
+- launchApp: { permissions: { notifications: allow, location: always } }
+- extendedWaitUntil: { visible: { id: "add" }, timeout: 90000 }
+- tapOn: "Places"
+- scrollUntilVisible: { element: { text: "Add a place" }, direction: DOWN, timeout: 20000 }
+- tapOn: "Add a place"
+- tapOn: "Use where I am"
+- waitForAnimationToEnd: { timeout: 6000 }
+- tapOn: "Name"
+- inputText: "Second"
+- tapOn: { id: "save" }
+- waitForAnimationToEnd: { timeout: 3000 }
+- setLocation: { latitude: 45.6, longitude: -122.9 }
+- scrollUntilVisible: { element: { text: "New reminder at .*Second.*" }, direction: DOWN, timeout: 20000 }
+- tapOn: "New reminder at .*Second.*"
+- inputText: "Keys"
+- tapOn: { id: "save" }
+- extendedWaitUntil: { visible: "only here to wait a bit", timeout: 15000, optional: true }
+- pressKey: Home
+- setLocation: { latitude: 45.5312, longitude: -122.6512 }
+- extendedWaitUntil: { visible: ".*Keys.*", timeout: 120000, optional: true }
+- takeScreenshot: p04-there-away

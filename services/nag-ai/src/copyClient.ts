@@ -1,5 +1,9 @@
 import type OpenAI from "openai";
-import type { CopyResult } from "@alarmed/core";
+
+export interface CopyResult {
+  title: string;
+  body: string;
+}
 
 /**
  * Default model: Groq's Llama 3.1 8B Instant — free tier, sub-100ms latency,

@@ -1,0 +1,19 @@
+{
+  "name": "@alarmed/home",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "scripts": {
+    "start": "node src/index.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "lint": "echo \"(no lint configured for home)\""
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/node": "^24.12.3",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

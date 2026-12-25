@@ -10,5 +10,10 @@ build/
 web-build/
 .turbo/
 coverage/
-ios/
-android/
+# Made by `expo prebuild`. The native code in modules/ is ours and stays.
+/apps/*/ios/
+/apps/*/android/
+/apps/*/dd/
+/apps/*/shots/
+/apps/*/Payload/
+*.ipa

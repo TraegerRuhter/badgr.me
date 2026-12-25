@@ -1,0 +1,143 @@
+# Builds the iPhone app twice: once for a simulator, where it is opened and used, and once for a real
+# phone without a signature, for SideStore or AltStore to sign with your own free Apple ID.
+name: iPhone
+
+on:
+  pull_request:
+    paths: ['apps/badgr/**', 'packages/**', 'pnpm-lock.yaml', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        for: [phone, simulator]
+    defaults:
+      run:
+        working-directory: apps/badgr
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4
+        id: made
+        with:
+          path: apps/badgr/out
+          # Everything that ends up inside the app. A change to the test script alone reuses the last build. Changed the build steps below? Count up.
+          key: v1-${{ matrix.for }}-${{ hashFiles('pnpm-lock.yaml', 'apps/badgr/package.json', 'apps/badgr/app.config.js', 'apps/badgr/index.ts', 'apps/badgr/metro.config.js', 'apps/badgr/src/**', 'apps/badgr/modules/**', 'apps/badgr/assets/**', 'packages/**', '!**/node_modules/**') }}
+      - if: steps.made.outputs.cache-hit != 'true'
+        uses: pnpm/action-setup@v4
+      - if: steps.made.outputs.cache-hit != 'true'
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Turn it into an Xcode project
+        if: steps.made.outputs.cache-hit != 'true'
+        run: |
+          pnpm install --frozen-lockfile
+          npx expo prebuild --platform ios --no-install
+          (cd ios && pod install)
+          mkdir -p out
+      - name: Build for a real phone, unsigned
+        if: matrix.for == 'phone' && steps.made.outputs.cache-hit != 'true'
+        run: |
+          set -o pipefail
+          xcodebuild -workspace ios/badgr.xcworkspace -scheme badgr -configuration Release -sdk iphoneos \
+            -derivedDataPath dd CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | tee build.log | grep -E "error:|warning: .*RealAlarm|BUILD" || { tail -60 build.log; exit 1; }
+          mkdir Payload
+          cp -R dd/Build/Products/Release-iphoneos/badgr.app Payload/
+          zip -qr out/badgr-unsigned.ipa Payload
+      - name: Build for a simulator
+        if: matrix.for == 'simulator' && steps.made.outputs.cache-hit != 'true'
+        run: |
+          set -o pipefail
+          xcodebuild -workspace ios/badgr.xcworkspace -scheme badgr -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath dd ARCHS=arm64 build | tee build.log | grep -E "error:|BUILD" || { tail -60 build.log; exit 1; }
+          tar -czf out/badgr-simulator.tgz -C dd/Build/Products/Release-iphonesimulator badgr.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.for == 'phone' && 'badgr-unsigned-ipa' || 'badgr-simulator' }}
+          path: apps/badgr/out
+
+  use:
+    name: Open it and use it
+    needs: build
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          # Only for the home server, which needs no packages.
+          package-manager-cache: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: badgr-simulator
+          path: app
+      - name: Start a phone
+        run: |
+          tar -xzf app/badgr-simulator.tgz -C app
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; p=[x for k in sorted(d) if 'iOS-26' in k or 'iOS-27' in k for x in d[k]]; print([x['udid'] for x in p if x['name']=='iPhone 17 Pro'][-1])")
+          echo "ID=$ID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$ID"
+          xcrun simctl bootstatus "$ID" -b | tail -1
+          xcrun simctl ui "$ID" appearance dark
+          xcrun simctl install "$ID" app/badgr.app
+      - name: Use it
+        env:
+          MAESTRO_VERSION: 2.0.10
+          MAESTRO_CLI_NO_ANALYTICS: 1
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: 240000
+        run: |
+          export PATH="$PATH:$HOME/.maestro/bin"
+          curl -fsSL https://get.maestro.mobile.dev | bash >/dev/null
+          mkdir -p shots
+          BADGR_DATA="$RUNNER_TEMP/home" PORT=8788 node services/home/src/index.ts > shots/home.log 2>&1 &
+          cd shots
+          bad=0
+          # Without it, a script that failed would count as fine for having been written down.
+          set -o pipefail
+          # Now and then the test tool can't get hold of the phone at all. That says nothing about the app, so it gets another go.
+          use() {
+            maestro --udid "$ID" test "../apps/badgr/e2e/$1.yaml" 2>&1 | tee "$RUNNER_TEMP/said" && return
+            grep -q "driver not ready" "$RUNNER_TEMP/said" && maestro --udid "$ID" test "../apps/badgr/e2e/$1.yaml" && return
+            bad=1
+          }
+          use iphone
+          # The tour goes round either way. Its pictures are worth having most when something is wrong.
+          use iphone-tour
+          use iphone-sync
+          use iphone-import
+          use iphone-place
+          use iphone-real
+          # The test tool loses the phone when the system's alarm takes the screen, so nobody touches it then.
+          for n in 1 2 3 4 5 6; do sleep 13; xcrun simctl io "$ID" screenshot "r03-over-home-$n.png"; done
+          xcrun simctl spawn "$ID" log show --last 4m --style compact --predicate 'subsystem CONTAINS[c] "alarm" OR process CONTAINS[c] "alarm" OR eventMessage CONTAINS[c] "alarmkit" OR eventMessage CONTAINS "badgr.me:"' | tail -600 > alarm.log || true
+          use iphone-real-back
+          xcrun simctl ui "$ID" content_size accessibility-medium
+          use iphone-big
+          curl -fsS localhost:8788/hello | tee home-hello.json
+          grep -q '"bytes":[1-9]' home-hello.json || bad=1
+          cd ..
+          [ $bad = 0 ] || {
+            xcrun simctl io "$ID" screenshot shots/failed.png
+            xcrun simctl spawn "$ID" log show --last 15m --predicate 'process == "badgr"' --style compact > shots/app.log
+            cp -R ~/.maestro/tests shots/maestro || true
+            cp ~/Library/Logs/DiagnosticReports/*badgr* shots/ 2>/dev/null || true
+            exit 1
+          }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iphone-screens
+          path: shots

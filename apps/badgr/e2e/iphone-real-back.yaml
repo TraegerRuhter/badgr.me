@@ -1,0 +1,16 @@
+# Goes after iphone-real.yaml and a minute's wait, with the alarm going off over the Home Screen.
+appId: me.badgr.app
+---
+- launchApp: { stopApp: false }
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: r04-back-in
+- tapOn: { id: "ring-done", optional: true }
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: r05-answered
+# And with badgr.me open the whole time: one alarm, not two.
+- tapOn: { text: "Start 1 min now", optional: true }
+- extendedWaitUntil: { visible: { id: "ring-done" }, timeout: 100000, optional: true }
+- takeScreenshot: r06-while-open
+- tapOn: { id: "ring-done", optional: true }
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: r07-answered

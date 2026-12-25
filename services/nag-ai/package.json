@@ -13,12 +13,12 @@
     "lint": "echo \"(no lint configured for nag-ai)\""
   },
   "dependencies": {
-    "@alarmed/core": "workspace:*",
     "openai": "^6.45.0",
     "zod": "^3.23.8"
   },
   "devDependencies": {
-    "typescript": "^5.5.4",
-    "vitest": "^2.1.9"
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2",
+    "@types/node": "^24.12.3"
   }
 }

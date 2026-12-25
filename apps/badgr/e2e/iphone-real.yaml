@@ -1,0 +1,26 @@
+# The phone's own alarms, the ones that ring with the ringer off. Whether they do needs a real phone; here
+# it's that they are allowed, set, shown over everything, and stopped by an answer in the app.
+appId: me.badgr.app
+---
+- launchApp: { permissions: { notifications: allow, location: always } }
+- extendedWaitUntil: { visible: { id: "add" }, timeout: 90000 }
+- tapOn: { id: "ring-done", optional: true }
+- tapOn: "Settings"
+- tapOn: "Find a setting"
+- inputText: "silent mode"
+- pressKey: Enter
+- tapOn: { id: "set-alerts.real", point: "92%,50%" }
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: r01-asks
+- tapOn: { text: "Allow", optional: true }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: r02-on
+- tapOn: { text: "Clear", optional: true }
+- tapOn: "Timers(, .*)?"
+- tapOn: "Start 1 min now"
+# By the phone's own count.
+- tapOn: "Settings"
+- tapOn: "Check-up"
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: r02-counted
+- pressKey: Home
